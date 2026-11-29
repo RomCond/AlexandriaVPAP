@@ -1798,24 +1798,32 @@ test('uses Unbounded and Inter, and follows the phone\'s light or dark setting',
       assert.equal(styles.background, background, `${colorScheme} background`);
       assert.equal(await page.locator('#theme-btn, #look-dialog').count(), 0, 'there is no theme picker');
 
-      // The record logo uses the brighter blue in dark mode, and turns only while it's hovered
-      const vinylColor = await page.locator('#logo-vinyl stop').nth(1).evaluate((el) => getComputedStyle(el).stopColor);
-      assert.equal(vinylColor, colorScheme === 'dark' ? 'rgb(91, 133, 255)' : 'rgb(31, 77, 255)');
-      const spinState = () => page.locator('.logo-spin').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationPlayState));
-      assert.deepEqual(await spinState(), ['paused', 'paused']);
+      // The Temple logo uses the brighter blue in dark mode, where its record gets a lighter edge.
+      // Its shine goes round only while it's hovered.
+      const logoColors = await page.evaluate(() => {
+        const [roof] = document.querySelectorAll('#logo-record > path');
+        const beam = document.querySelector('#logo-record rect');
+        return { record: getComputedStyle(roof).fill, edge: getComputedStyle(roof).stroke, blue: getComputedStyle(beam).fill };
+      });
+      assert.deepEqual(logoColors, colorScheme === 'dark'
+        ? { record: 'rgb(26, 31, 44)', edge: 'rgb(89, 97, 122)', blue: 'rgb(91, 130, 255)' }
+        : { record: 'rgb(17, 20, 28)', edge: 'none', blue: 'rgb(31, 77, 255)' });
+      assert.equal(await page.locator('#logo-record rect[height="11"]').count(), 4, 'four columns');
+      const spinState = () => page.locator('.brand .logo-spin').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationPlayState));
+      assert.deepEqual(await spinState(), ['paused']);
       await page.hover('.brand');
-      assert.deepEqual(await spinState(), ['running', 'running'], 'the record and its label turn together');
+      assert.deepEqual(await spinState(), ['running']);
       await page.mouse.move(500, 500);
-      assert.deepEqual(await spinState(), ['paused', 'paused']);
+      assert.deepEqual(await spinState(), ['paused']);
 
-      // The empty shelf and the empty wishlist draw the header's record, whole
+      // The empty shelf and the empty wishlist draw the header's Temple, whole: 55 wide from floor end to floor end
       for (const view of ['collection', 'wishlist']) {
         if (view === 'wishlist') await openTab(page, 'wishlist');
-        const emptyRecord = await page.locator(`#${view}-empty .empty-logo use`).evaluate((use) => ({
+        const emptyLogo = await page.locator(`#${view}-empty .empty-logo use`).evaluate((use) => ({
           isHeaderLogo: !!document.querySelector(use.getAttribute('href'))?.closest('.brand'),
           width: Math.round(use.getBBox().width),
         }));
-        assert.deepEqual(emptyRecord, { isHeaderLogo: true, width: 60 }, `${view} (${colorScheme})`);
+        assert.deepEqual(emptyLogo, { isHeaderLogo: true, width: 55 }, `${view} (${colorScheme})`);
       }
 
       assert.deepEqual(errors, []);
@@ -1825,7 +1833,66 @@ test('uses Unbounded and Inter, and follows the phone\'s light or dark setting',
     // With reduced motion on, the logo never turns
     const { context, page } = await openApp(browser, { reducedMotion: 'reduce' });
     await page.hover('.brand');
-    assert.deepEqual(await page.locator('.logo-spin').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName)), ['none', 'none']);
+    assert.deepEqual(await page.locator('.brand .logo-spin').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName)), ['none']);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('installs as Alexandria from the web app manifest, with the Temple icons', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser);
+    const head = await page.evaluate(() => {
+      const attr = (selector, name) => document.querySelector(selector)?.getAttribute(name);
+      return {
+        title: document.title,
+        manifest: document.querySelector('link[rel=manifest]')?.href,
+        icon: document.querySelector('link[rel=icon]')?.href,
+        touchIcon: document.querySelector('link[rel=apple-touch-icon]')?.href,
+        appleTitle: attr('meta[name=apple-mobile-web-app-title]', 'content'),
+        appleCapable: attr('meta[name=apple-mobile-web-app-capable]', 'content'),
+        themeColors: [...document.querySelectorAll('meta[name=theme-color]')].map((m) => [m.media, m.content]),
+        ogTitle: attr('meta[property="og:title"]', 'content'),
+        ogImage: attr('meta[property="og:image"]', 'content'),
+        twitterCard: attr('meta[name="twitter:card"]', 'content'),
+      };
+    });
+    assert.equal(head.title, 'Alexandria');
+    assert.equal(head.appleTitle, 'Alexandria');
+    assert.equal(head.appleCapable, 'yes');
+    assert.deepEqual(head.themeColors, [['(prefers-color-scheme: light)', '#f3f5fb'], ['(prefers-color-scheme: dark)', '#07090f']]);
+    assert.equal(head.ogTitle, 'Alexandria');
+    assert.equal(head.ogImage, 'https://romcond.github.io/AlexandriaVPAP/icons/og-image.png');
+    assert.equal(head.twitterCard, 'summary_large_image');
+
+    // The page is opened from a file here, where the browser won't fetch the manifest, so read it from disk
+    const root = path.join(__dirname, '..');
+    const fileOf = (url) => require('node:url').fileURLToPath(url);
+    const manifestPath = fileOf(head.manifest);
+    assert.equal(manifestPath, path.join(root, 'manifest.webmanifest'));
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(manifest.name, 'Alexandria');
+    assert.equal(manifest.short_name, 'Alexandria');
+    assert.equal(manifest.display, 'standalone');
+    // Relative, so it works under /AlexandriaVPAP/ on GitHub Pages
+    assert.equal(manifest.start_url, './');
+    assert.equal(manifest.scope, './');
+    assert.deepEqual(manifest.icons.map((i) => [i.src, i.sizes, i.purpose]), [
+      ['icons/icon-192.png', '192x192', 'any'],
+      ['icons/icon-512.png', '512x512', 'any'],
+      ['icons/icon-maskable-512.png', '512x512', 'maskable'],
+    ]);
+
+    // Every icon file is there, and its PNG size matches what the manifest says
+    const pngSize = (file) => { const b = fs.readFileSync(file); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
+    for (const icon of manifest.icons) assert.equal(pngSize(path.join(root, icon.src)), icon.sizes, icon.src);
+    assert.equal(pngSize(fileOf(head.touchIcon)), '180x180');
+    assert.equal(pngSize(path.join(root, 'icons/og-image.png')), '1200x630');
+    assert.match(fs.readFileSync(fileOf(head.icon), 'utf8'), /^<svg /);
+
+    assert.deepEqual(errors, []);
     await context.close();
   } finally {
     await browser.close();

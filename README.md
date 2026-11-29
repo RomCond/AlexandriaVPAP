@@ -14,7 +14,9 @@ Lookups use [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](h
 
 Chrome on Android reads barcodes itself. Other browsers, such as Safari on iPhone and Firefox, can't, so the first scan in them loads the [barcode-detector](https://github.com/Sec-ant/barcode-detector) library from jsDelivr. That is a script and a WebAssembly file of about 15 KB and 410 KB compressed. The app asks for exact versions and gives the browser a SHA-384 hash for each file, so the browser refuses a file that has changed. The app fetches the WebAssembly file itself, rather than letting the library fetch it, so that the browser checks that hash too. If the library can't load, the app says so and tries again on the next scan.
 
-The colors are electric blue on cool white, or near-black in dark mode. The app follows the phone's light or dark setting. Headings use Inter Tight and text uses Inter, both from Google Fonts. Without a connection, they fall back to the system font.
+The colors are electric blue on cool white, or near-black in dark mode. The app follows the phone's light or dark setting. The name and headings use Unbounded and text uses Inter, both from Google Fonts. Without a connection, they fall back to the system font.
+
+The logo is the Temple: half a vinyl record as the roof of a library front with four columns. The header and the empty shelf draw it with the page's colors, so it follows dark mode. The tab icon is the same drawing simplified for 16 pixels, and the home-screen icon is a white temple under the record on Alexandria blue. `node scripts/brand-icons.js` draws the tab icon, the home-screen and install icons and the link preview image again from the logo.
 
 ## Running it
 
@@ -25,6 +27,8 @@ npm start   # python3 -m http.server 8080, then open http://localhost:8080
 ```
 
 Any static host, such as GitHub Pages or Netlify, works too.
+
+To put the app on a phone's home screen, open it in Safari on iPhone and tap **Share**, then **Add to Home Screen**, or in Chrome on Android tap the menu, then **Add to home screen** or **Install app**. It opens as Alexandria with the Temple icon and no address bar. The app has no service worker, so it still needs a connection to open, as it does in the browser. Its records stay on the phone either way. On iPhone, the home-screen app keeps its own records, apart from Safari's, so use sync or a backup to bring them across.
 
 Browsers allow the camera only on HTTPS pages and on `localhost`. A phone that opens `npm start` at your computer's address on Wi-Fi gets plain HTTP, so **Scan barcode** doesn't show. To try scanning on a phone, use a host with HTTPS. On Android, you can instead forward the port from `chrome://inspect` on your computer so the phone opens the app at `localhost:8080`.
 

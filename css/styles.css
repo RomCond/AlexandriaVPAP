@@ -31,12 +31,10 @@
   --heading-tracking: -0.01em;
   --album-strong: 70%;
   --album-soft: 35%;
-  --logo-light: #5a80ff;
-  --logo-mid: #1f4dff;
-  --logo-deep: #1336c9;
-  --logo-groove: #071a6b;
-  --logo-label: #f7f8fc;
-  --logo-print: #1f4dff;
+  --logo-record: #11141c;
+  --logo-edge: none;
+  --logo-groove: #2c3244;
+  --logo-blue: #1f4dff;
   color-scheme: light;
 }
 
@@ -61,11 +59,10 @@
     --shadow: 0 1px 2px rgb(0 0 0 / 0.5);
     --album-strong: 55%;
     --album-soft: 25%;
-    --logo-light: #9cb5ff;
-    --logo-mid: #5b85ff;
-    --logo-deep: #3a5fe0;
-    --logo-groove: #06103d;
-    --logo-print: #3a64ff;
+    --logo-record: #1a1f2c;
+    --logo-edge: #59617a;
+    --logo-groove: #353c52;
+    --logo-blue: #5b82ff;
     color-scheme: dark;
   }
 }
@@ -154,15 +151,18 @@ a { color: var(--accent); }
   text-decoration: none;
 }
 
-/* The blue record logo. Its colors are variables so it follows dark mode. */
+/* The Temple logo: half a record as the roof of a library front with four columns. Its colors are
+   variables so it follows dark mode. In dark mode a lighter edge keeps the record from sinking into
+   the background. */
 .logo {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
 }
 
-/* On hover the record turns at 33 1/3 rpm (one turn every 1.8 seconds) while its reflections stay
-   still, like a real record. When the pointer leaves it stops where it is rather than snapping back. */
+/* On hover the shine on the record goes round once every 1.8 seconds, the speed of a record at
+   33 1/3 rpm, and shows only while it crosses the roof. When the pointer leaves it stops where it is
+   rather than snapping back. */
 .logo-spin {
   transform-box: view-box;
   transform-origin: 32px 32px;
@@ -1058,7 +1058,7 @@ button.wished {
 .empty h2 { margin-bottom: 6px; font-size: 1.4rem; }
 .empty p { margin: 0 0 18px; }
 
-/* The header logo, drawn again from the same markup through <use href="#logo-record">. */
+/* The header's Temple logo, drawn again from the same markup through <use href="#logo-record">. */
 .empty-logo {
   display: block;
   width: 96px;
