@@ -329,16 +329,24 @@ async function openApp(browser, { setup, ...options } = {}) {
  * `install(account, { signedIn: true })` opens the page already signed in.
  * `calls` lists every call any device made. A device listens to its version document by asking for
  * it with the serial number of the last one it got. The answer waits until there is a newer one, so
- * each write reaches every listening device of that account at once.
+ * each write reaches every listening device of that account at once. Every signed-in device listens
+ * to fake.settings, the owner's switch in settings/sync, the same way, and only fake.owner can write it.
  */
 const OWNER = { id: 'test-account-id', name: 'Site Owner', email: 'owner@example.com' };
 const ANA = { id: 'ana-account-id', name: 'Ana Lima', email: 'ana@example.com' };
 const BEN = { id: 'ben-account-id', name: 'Ben Ortiz', email: 'ben@example.com' };
 
 function fakeSyncService() {
-  const fake = { owner: OWNER, buckets: new Map(), versions: new Map(), access: new Map(), fail: null, calls: [] };
+  const fake = { owner: OWNER, buckets: new Map(), versions: new Map(), access: new Map(), fail: null, calls: [], settings: null };
   const serials = new Map();
   const waiting = [];
+  let settingsSerial = 0;
+  const settingsWaiting = [];
+  fake.setSettings = (value) => {
+    fake.settings = value;
+    settingsSerial += 1;
+    for (const waiter of settingsWaiting.splice(0)) waiter({ settings: fake.settings, serial: settingsSerial });
+  };
   const snapshot = (id) => ({ versions: fake.versions.get(id) || null, serial: serials.get(id) || 0 });
   function wrote(id) {
     serials.set(id, (serials.get(id) || 0) + 1);
@@ -377,6 +385,15 @@ function fakeSyncService() {
       if (!syncs) return denied;
       if ((serials.get(account.id) || 0) !== arg) return snapshot(account.id);
       return new Promise((resolve) => waiting.push({ id: account.id, resolve }));
+    }
+    if (action === 'watchSettings') {
+      if (settingsSerial !== arg) return { settings: fake.settings, serial: settingsSerial };
+      return new Promise((resolve) => settingsWaiting.push(resolve));
+    }
+    if (action === 'writeSettings') {
+      if (!isOwner || typeof arg.paused !== 'boolean') return denied;
+      fake.setSettings({ paused: arg.paused, pausedAt: new Date().toISOString(), message: '' });
+      return {};
     }
     if (action === 'list') return isOwner ? { people: [...fake.access.values()] } : denied;
     if (action === 'mine') return { access: mine || null };
@@ -449,6 +466,28 @@ function fakeSyncService() {
               on = false;
             };
           },
+          watchSettings(onSettings, onError) {
+            let on = true;
+            (async () => {
+              let serial = -1;
+              while (on) {
+                let reply;
+                try {
+                  reply = await call('watchSettings', serial);
+                } catch (error) {
+                  if (on) onError(error);
+                  return;
+                }
+                if (!on) return;
+                serial = reply.serial;
+                onSettings(reply.settings);
+              }
+            })();
+            return () => {
+              on = false;
+            };
+          },
+          writeSettings: (settings) => call('writeSettings', settings),
           async exchange(plan) {
             const { versions, buckets } = await call('read');
             const ids = plan.need(versions);
@@ -1386,7 +1425,8 @@ test('a guest asks for access, the owner approves, and the guest syncs only thei
     await openSync(owner.page);
     await owner.page.click('#sync-sign-in');
     await owner.page.locator('#sync-requests [data-person]').waitFor({ timeout: 5000 });
-    assert.equal(await owner.page.locator('#sync-count').isVisible(), true);
+    // The count shows once the access check and the sync after it are done.
+    await owner.page.locator('#sync-count').waitFor({ timeout: 5000 });
     assert.equal(await text(owner.page, '#sync-count'), '1');
     assert.equal(await syncName(owner.page), 'Sync: synced just now, 1 request waiting');
     assert.match(await text(owner.page, '#sync-requests'), /Ana Lima\s+ana@example.com/);
@@ -1638,6 +1678,95 @@ test('a record added on one device shows up on another that is open, with no tap
     assert.deepEqual([...pc.errors, ...phone.errors], []);
     await pc.context.close();
     await phone.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the owner pauses sync for everyone, a friend sees why, and both sync again on resume', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const fake = fakeSyncService();
+    fake.access.set(ANA.id, { ...ANA, status: 'approved', requestedAt: new Date().toISOString(), decidedAt: new Date().toISOString() });
+    const owner = await openApp(browser, { setup: fake.install(OWNER, { signedIn: true }) });
+    const ana = await openApp(browser, { setup: fake.install(ANA, { signedIn: true }), viewport: { width: 390, height: 844 } });
+    await owner.page.waitForFunction(() => document.querySelector('#sync-button').getAttribute('aria-label') === 'Sync: synced just now');
+    await ana.page.waitForFunction(() => document.querySelector('#sync-button').getAttribute('aria-label') === 'Sync: synced just now');
+
+    await openSync(ana.page);
+    assert.equal(await ana.page.locator('#sync-pause').count(), 0, 'a friend has no switch');
+    await ana.page.click('#sync-close');
+
+    await openSync(owner.page);
+    const toggle = owner.page.locator('#sync-pause');
+    assert.equal(await toggle.isChecked(), false);
+    assert.equal(await toggle.getAttribute('role'), 'switch');
+    await toggle.click();
+    await owner.page.locator('#sync-status', { hasText: 'Sync is paused for everyone, you included.' }).waitFor({ timeout: 5000 });
+    assert.equal(await owner.page.locator('#sync-pause').isChecked(), true);
+    assert.equal(fake.settings.paused, true);
+    assert.equal(await syncName(owner.page), 'Sync: paused for everyone');
+
+    await ana.page.waitForFunction(() => document.querySelector('#sync-button').getAttribute('aria-label') === 'Sync: paused by the owner', null, { timeout: 5000 });
+    await owner.page.click('#sync-close');
+    await addByHand(ana.page, 'Can', 'Tago Mago');
+    await addByHand(owner.page, 'Steely Dan', 'Aja');
+    await ana.page.waitForTimeout(6500);
+    assert.equal(await syncName(ana.page), 'Sync: paused by the owner, changes will sync when it resumes');
+    assert.equal(await ana.page.locator('#sync-button').getAttribute('data-tone'), 'paused');
+    await openSync(ana.page);
+    assert.equal(await text(ana.page, '#sync-status'), 'Sync is paused by the owner. Your records are saved on this device and will sync when it resumes.');
+    const writes = fake.calls.filter((call) => call === 'write' || call === 'read').length;
+    await ana.page.click('#sync-now');
+    await ana.page.locator('#sync-now:not([disabled])').waitFor();
+    assert.equal(fake.calls.filter((call) => call === 'write' || call === 'read').length, writes, 'Check again reads and writes no buckets while paused');
+    assert.equal(fake.texts(ANA.id).join('').includes('Tago Mago'), false, 'nothing synced while paused');
+    assert.equal(fake.texts(OWNER.id).join('').includes('Aja'), false, "the owner's change waits too");
+
+    await openSync(owner.page);
+    await owner.page.locator('#sync-pause').click();
+    const synced = (page) => page.waitForFunction(() => document.querySelector('#sync-button').getAttribute('aria-label') === 'Sync: synced just now', null, { timeout: 8000 });
+    await synced(owner.page);
+    await synced(ana.page);
+    await owner.page.locator('#sync-status', { hasText: 'Synced just now.' }).waitFor();
+    await ana.page.locator('#sync-status', { hasText: 'Synced just now.' }).waitFor();
+    assert.equal(fake.settings.paused, false);
+    assert.ok(fake.texts(ANA.id).join('').includes('Tago Mago'), "the friend's change synced on resume");
+    assert.ok(fake.texts(OWNER.id).join('').includes('Aja'), "the owner's change synced on resume");
+    assert.equal(await syncName(ana.page), 'Sync: synced just now');
+
+    assert.deepEqual([...owner.firebaseCalls, ...ana.firebaseCalls], []);
+    assert.deepEqual([...owner.errors, ...ana.errors], []);
+    await owner.context.close();
+    await ana.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the app keeps syncing when the rules refuse to read the pause setting', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const fake = fakeSyncService();
+    fake.settings = { paused: true, pausedAt: new Date().toISOString(), message: '' };
+    const { context, page, errors } = await openApp(browser, {
+      setup: async (ctx) => {
+        await fake.install(OWNER, { signedIn: true })(ctx);
+        // Rules from before the setting refuse the read.
+        await ctx.addInitScript(() => {
+          window.Alexandria.syncService.watchSettings = (onSettings, onError) => {
+            setTimeout(() => onError(Object.assign(new Error('Fake sync: permission-denied'), { code: 'permission-denied' })), 0);
+            return () => {};
+          };
+        });
+      },
+    });
+    await page.waitForFunction(() => document.querySelector('#sync-button').getAttribute('aria-label') === 'Sync: synced just now', null, { timeout: 5000 });
+    await openSync(page);
+    assert.equal(await page.locator('#sync-pause').isChecked(), false);
+    assert.equal(await page.locator('#sync-problem').count(), 0);
+    assert.deepEqual(errors, []);
+    await context.close();
   } finally {
     await browser.close();
   }

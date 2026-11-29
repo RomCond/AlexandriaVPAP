@@ -46,6 +46,21 @@ service cloud.firestore {
       allow delete: if signedInAs(uid) && resource.data.status == 'pending';
     }
 
+    // The owner's switch that pauses sync for everyone. Every signed-in account reads it once when the
+    // app opens, and the app syncs nothing while `paused` is true. Only the owner writes it, with
+    // `pausedAt` set to the time of the write and an optional short `message`. It can't be deleted.
+    match /settings/sync {
+      allow get: if request.auth != null;
+
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasAll(['paused', 'pausedAt'])
+        && request.resource.data.keys().hasOnly(['paused', 'pausedAt', 'message'])
+        && request.resource.data.paused is bool
+        && request.resource.data.pausedAt == request.time
+        && (!('message' in request.resource.data)
+          || (request.resource.data.message is string && request.resource.data.message.size() <= 280));
+    }
+
     // A collection is 16 buckets, 0 to f, and a version document that counts each bucket's writes.
     // The owner's check costs no read. Everyone else's costs one read of their access document.
     match /users/{uid}/sync/{id} {

@@ -162,6 +162,21 @@ async function main() {
         await service.readAccess();
       }
     }));
+    // The pause setting, read by its listener's first snapshot once per page open. Its rule looks
+    // nothing up, so it is one read for the owner and for a friend.
+    if (mode === 'new') {
+      report('pause setting when the page opens', await measure(() => new Promise((resolve, reject) => {
+        let stop = null;
+        let done = false;
+        const finish = () => {
+          done = true;
+          if (stop) stop();
+          resolve();
+        };
+        stop = service.watchSettings((settings) => finish(settings), reject);
+        if (done) stop();
+      })));
+    }
     if (mode === 'new') await measureListener(who, a, b, syncOf);
   }
 

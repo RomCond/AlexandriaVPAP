@@ -10,6 +10,8 @@ This guide takes about 20 minutes. You need a Google account. Firebase's free Sp
 
 Live updates need no new rules. The rules that let you read `versions` already let you listen to it. If your published rules mention `versions`, you have nothing to publish for live updates.
 
+**Already set up sync, and your published rules don't mention `settings`?** Publish the new rules to use the pause switch, as in [Publish the rules for the pause switch](#publish-the-rules-for-the-pause-switch). Sync keeps working as before until you do.
+
 **Already set up sync, and your published rules don't mention `versions`?** Publish the new access rules from `firestore.rules`, as in [step 7](#7-publish-the-access-rules), as soon as the updated app is live. Until you do, every sync fails with "Firebase didn't allow that." [Update the rules after an app update](#update-the-rules-after-an-app-update) explains why.
 
 Sync needs the app to be served over the web, such as from GitHub Pages, or from `npm start` at `http://localhost:8080`. It doesn't work when you open `index.html` as a file.
@@ -102,6 +104,7 @@ The app stops listening:
 - when you lose access, or were never approved
 - when the day's free reads run out, until you tap **Sync now**
 - when sync is turned off with `enabled: false`
+- while you have paused sync for everyone
 - once the app has been out of view for a minute
 
 A minute out of view covers a quick look at another app, which costs nothing. After that, a hidden page would pay a read for every change another device makes. Starting to listen again when you come back costs one read, about what the sync on coming back used to cost, and the first counts it gets bring anything that changed while you were away. So coming back no longer syncs unless the counts say something changed, or this device has changes waiting.
@@ -130,6 +133,35 @@ What you do:
 
 Then your friend taps **Check again**. Once you've approved, their collection syncs. If you denied the request, the window says they don't have access.
 
+## Pause sync for everyone
+
+You can stop all syncing for a while, for example while you sort out a problem or keep an eye on the day's reads.
+
+1. Tap the cloud button.
+2. Turn on **Pause sync for everyone**. Only you see the switch.
+
+While sync is paused, nobody syncs, you included. Each app stops reading and writing its collection in Firebase and stops listening for changes. People can still add, edit and remove records, which stay on their devices. Their window says "Sync is paused by the owner. Your records are saved on this device and will sync when it resumes." Their cloud button shows a grey dot, and its label says sync is paused. Approving, denying and removing people still works.
+
+To resume, turn the switch off. Every app that is open syncs within a second or two, and the changes made while paused go up and merge as usual. An app that was closed syncs when it opens.
+
+The app knows you're the owner because Firebase lets only you list every access request. Nothing in the app names your account.
+
+The switch is the document `settings/sync`. Each person's app reads it once when it opens, and then hears about it only when you turn the switch, which costs one read for each open app. The rules let anyone signed in read it and only you write it.
+
+### Publish the rules for the pause switch
+
+The switch needs the rules from this version of `firestore.rules`. Until you publish them, the switch can't save, with "Firebase didn't allow that.", and every app syncs as before, since it can't read the setting.
+
+1. Wait until the updated app is live on your site. GitHub Pages takes a few minutes after the merge.
+2. Open `firestore.rules` in this repository and copy all of it.
+3. In the Firebase console, open **Firestore Database**, then the **Rules** tab.
+4. Replace everything in the editor with what you copied.
+5. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, the one under **Setting up this site?** in the app, and keep the quotes around it.
+6. Click **Publish**.
+7. In the app, tap the cloud button, turn **Pause sync for everyone** on, check that the window says sync is paused, and turn it off again.
+
+Keep the filled-in rules in the console only. Don't commit them.
+
 ## Remove someone's access
 
 Tap the cloud button. Under **People who sync**, tap **Remove access** next to the person, then **Remove access** again to confirm. Their next sync stops, and the records on their devices stay there. Their copy in Firebase stays too, and only the Firebase console can delete it, under `users/<their account id>/`.
@@ -151,6 +183,8 @@ A sync reads one small document first, `versions`, which counts how often each p
 | A new device | 16 | 17 | 33 to 48 | 35 to 51 |
 
 On top of that, when the page opens and when you tap **Sync now**, the app checks who has access. That costs you one read for each person who has asked, and at least one. It costs a friend one or two. Syncs after a change or when you switch back skip the check.
+
+The pause switch costs one more read each time the page opens, for you and for a friend. The app keeps listening to it while the page is open, which costs nothing more until you turn the switch, and then one read for each open app. **Sync now** doesn't read it again. While sync is paused, opening the page costs the access check and that one read, and nothing else.
 
 Listening to `versions` costs one read each time Firebase sends it. For a friend, the rules also look up their access document each time the listener starts or gets new counts, and that lookup is another read. These are the reads for the listener alone, measured in the Firestore emulator:
 
@@ -210,10 +244,11 @@ To run the app only on each device, with nothing loaded from Firebase, open `js/
 | --- | --- |
 | `access/<account id>` | One document per person who asked: `status` (pending, approved or denied), their `name` and `email` from Google, `requestedAt`, and `decidedAt` once you decide. You have none, since the rules name you. |
 | `users/<account id>/sync/0` to `f` | That person's collection, wishlist, vinyl confirmations and deletions, in 16 documents. Each has `state`, a text of up to 400,000 characters, and `version`, how many times it has been written. |
+| `settings/sync` | The pause switch: `paused`, true or false, `pausedAt`, when you last turned it, and an optional `message` of up to 280 characters. The app doesn't write a message, but shows one you add in the console while sync is paused. |
 | `users/<account id>/sync/versions` | One count for each of the 16 documents, under fields `0` to `f`. A sync reads this first and reads only the documents whose count changed. The counts never go down. |
 
 Deleting someone's sync documents in the console doesn't delete anything from their devices. Their next sync writes them again, if they still have access. If you delete only `versions`, the next sync reads all 16 documents and writes `versions` again.
 
 ## Check the rules on your computer
 
-`npm run test:rules` runs the rules in Firebase's emulator, on your computer, against cases such as a stranger reading someone else's collection, a guest approving themselves, a pending guest syncing, a count going down, and a write from the old app. It also runs the app's own Firebase calls through a request, an approval and a removal. It needs Java and `npm install`, and the first run downloads the emulator. It never touches your Firebase project.
+`npm run test:rules` runs the rules in Firebase's emulator, on your computer, against cases such as a stranger reading someone else's collection, a guest approving themselves, a pending guest syncing, a count going down, a write from the old app, and anyone but you writing the pause switch. It also runs the app's own Firebase calls through a request, an approval, a removal, and pausing and resuming sync. It needs Java and `npm install`, and the first run downloads the emulator. It never touches your Firebase project.
