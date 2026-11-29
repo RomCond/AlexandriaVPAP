@@ -40,7 +40,9 @@ Live updates need no new access rules.
 
 **If the rules you published in the Firebase console don't mention `versions`, publish the new ones from `firestore.rules` once this version of the app is live.** Until you do, syncs fail with "Firebase didn't allow that." [Update the rules after an app update](docs/firebase-setup.md#update-the-rules-after-an-app-update) has the steps.
 
-Friends and family can sync their own collections through your Firebase project too. They sign in and tap **Request access**, and you approve or deny each request from the same window. You can remove someone's access later. Each person syncs a separate collection, and nobody can read anyone else's. The access rules you publish in the Firebase console enforce this, and they're the only place your account id goes.
+**If your published rules don't mention `settings`, publish the new ones too.** Sync keeps working until you do, but the pause switch can't save, and nobody's app can read it. [Publish the rules for the pause switch](docs/firebase-setup.md#publish-the-rules-for-the-pause-switch) has the steps.
+
+Friends and family can sync their own collections through your Firebase project too. They sign in and tap **Request access**, and you approve or deny each request from the same window. You can remove someone's access later. You can also pause sync for everyone, yourself included, with **Pause sync for everyone** in the same window. Records stay on each device and sync when you resume. Each person syncs a separate collection, and nobody can read anyone else's. The access rules you publish in the Firebase console enforce this, and they're the only place your account id goes.
 
 Until `js/sync-config.js` is filled in, the app hides sync and loads nothing from Firebase. Setting `enabled: false` in that file turns sync off, so the app runs only on each device.
 
@@ -114,7 +116,7 @@ npm run test:e2e     # browser tests with Playwright
 npm run test:rules   # the access rules, in Firebase's emulator
 ```
 
-The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with a test account standing in for your id, and run the app's own Firebase calls through a request, an approval and a removal.
+The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with a test account standing in for your id, and run the app's own Firebase calls through a request, an approval, a removal, and pausing and resuming sync.
 
 To measure what each kind of sync reads, run `scripts/sync-reads/measure.js` in the emulator. Its first lines show the command.
 
