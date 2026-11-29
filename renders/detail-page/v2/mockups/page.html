@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record page v2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="../../../../css/styles.css">
+<link rel="stylesheet" href="../../mockups/mockup.css">
+<link rel="stylesheet" href="v2.css">
+<style>
+  main.detail { padding-top: 12px; padding-bottom: 40px; }
+  .crumbs { justify-content: space-between; }
+  .hero { padding: 18px 0 4px; }
+  .hero .chips { justify-content: center; }
+  .right { margin-top: 18px; }
+  @media (min-width: 900px) {
+    .wrap { max-width: 1040px; }
+    .page-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
+    .left { position: sticky; top: 84px; }
+    .hero { padding-top: 0; }
+    .hero .hero-inner { text-align: left !important; }
+    .hero .chips { justify-content: flex-start; }
+    .hero .duo { width: 100%; }
+    .right { margin-top: 0; }
+    .d-title { font-size: 1.75rem; }
+    /* On a PC the tracklist shows two sides per row, with lengths. */
+    .cols-2 .track { grid-template-columns: 32px 1fr auto; font-size: 0.95rem; }
+    .cols-2 .track-len { display: inline; }
+    .cols-2 { gap: 0 24px; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="../../mockups/data.js"></script>
+<script src="../../mockups/shared.js"></script>
+<script src="sections.js"></script>
+<script>
+  const { S, REC, crumbs } = V2;
+  const wide = innerWidth >= 900;
+  const pick = (s) => S[s][M.params.get(s) || (s === 'tracklist' && wide ? 'B' : REC[s])].html();
+  document.getElementById('app').innerHTML = `
+    ${M.header(M.params.get('tab') || 'collection')}
+    <div class="album-fade" style="--album:${M.album.coverColor}">
+      <main class="wrap detail">
+        ${crumbs()}
+        <div class="page-grid">
+          <div class="left"><div class="hero">${pick('top')}</div></div>
+          <div class="right">${['pressing', 'tracklist', 'photos', 'credits', 'notes', 'links', 'bottom'].map(pick).join('')}</div>
+        </div>
+      </main>
+    </div>`;
+</script>
+</body>
+</html>

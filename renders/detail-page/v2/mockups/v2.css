@@ -1,0 +1,124 @@
+/*
+ * v2 additions on top of the app's css/styles.css and v1's mockup.css.
+ * Dark mode uses the soft pastel blue from the app's dark theme for accents.
+ */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #9cb5ff;
+    --accent-hover: #b6c8ff;
+    --accent-ink: #050814;
+    --accent-soft: #18224a;
+    --accent-mid: #7a9cff;
+  }
+}
+
+/* Two buttons now that Spin it is gone. */
+.actions { grid-template-columns: 1fr 1fr; }
+
+.primary:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
+
+/* ---------- Section boards: two or three labeled options side by side ---------- */
+
+body.board { padding: 24px 28px 32px; }
+.board h1 { font-size: 1.35rem; }
+.board .sub { margin: 6px 0 18px; color: var(--muted); font-size: 0.925rem; max-width: 900px; }
+.options { display: grid; grid-template-columns: repeat(var(--n, 3), 390px); gap: 22px; justify-content: start; align-items: start; }
+.opt-label { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-family: var(--font-heading); font-size: 0.95rem; }
+.opt-label .tag { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 0.75rem; }
+.opt-note { margin: 0 0 10px; min-height: 2.8em; color: var(--muted); font-size: 0.85rem; }
+.rec { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-family: var(--font-body); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.phone {
+  position: relative;
+  overflow: hidden;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--bg);
+}
+.phone > .d-card:last-child { margin-bottom: 0; }
+
+/* ---------- Section variants ---------- */
+
+/* Top: cover only */
+.top-cover img.big-cover { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; box-shadow: 0 14px 34px rgb(0 0 0 / 0.4); margin-bottom: 16px; }
+/* Top: disc only */
+.top-disc .disc { width: 86%; margin: 4px auto 16px; }
+.title-row { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; text-align: left; }
+.title-row img { width: 56px; height: 56px; border-radius: 4px; object-fit: cover; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3); }
+.title-row .d-title { font-size: 1.25rem; }
+.title-row .d-artist { margin-top: 0; font-size: 0.95rem; }
+
+/* Pressing: facts list */
+.facts { display: grid; gap: 0; margin: 0; }
+.facts div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 0.925rem; }
+.facts div:first-child { border-top: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+/* Pressing: label photo */
+.press-photo { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: center; }
+.press-photo img { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); }
+.press-photo .pressing-line { font-size: 1rem; }
+.full-btn { width: 100%; margin-top: 12px; }
+
+/* Tracklist: tabs and collapsible */
+.side-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.side-tabs button { min-height: 36px; padding: 4px 14px; border-radius: 999px; font-size: 0.875rem; }
+.side-tabs button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.fold { border-top: 1px solid var(--line); }
+.fold:first-of-type { border-top: 0; }
+.fold-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; font-weight: 600; }
+.fold-head .muted { font-weight: 400; font-size: 0.85rem; }
+.fold-head .chev { width: 18px; height: 18px; color: var(--muted); }
+.fold .tracks { padding-bottom: 6px; }
+.cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.cols-2 .side + .side { margin-top: 0; }
+.cols-2 .track { grid-template-columns: 24px 1fr; font-size: 0.85rem; }
+.cols-2 .track-len { display: none; }
+
+/* Photos: grid and viewer */
+.photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.photo-grid figure { margin: 0; }
+.photo-grid img { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
+.photo-grid img.round { border-radius: 50%; }
+.photo-grid figcaption, .viewer figcaption { margin-top: 4px; color: var(--muted); font-size: 0.78rem; }
+.viewer figure { margin: 0; }
+.viewer .main { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
+.thumbs { display: flex; gap: 8px; margin-top: 10px; }
+.thumbs img { width: 56px; height: 56px; border-radius: 5px; object-fit: cover; opacity: 0.6; }
+.thumbs img.on { opacity: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
+.thumbs img.round { border-radius: 50%; }
+
+/* Credits: one paragraph */
+.credit-line { margin: 0; font-size: 0.95rem; line-height: 1.6; }
+.credit-line b { font-weight: 600; }
+.more-link { margin-top: 8px; padding-left: 0 !important; }
+
+/* Notes */
+.note-box { width: 100%; min-height: 88px; }
+.saved { margin: 6px 0 0; color: var(--muted); font-size: 0.8rem; }
+
+/* Links as rows */
+.link-rows { margin: 0; padding: 0; list-style: none; }
+.link-rows li a { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.link-rows li:first-child a { border-top: 0; }
+.link-rows .muted { display: block; font-size: 0.8rem; }
+.link-rows svg { width: 18px; height: 18px; color: var(--muted); }
+.text-links { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.text-links a { font-weight: 600; text-decoration: none; }
+
+/* Bottom actions */
+.bottom-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bottom-buttons .danger { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
+.menu-sheet { margin-top: 10px; padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 16px 40px rgb(0 0 0 / 0.4); }
+.menu-sheet button { display: flex; justify-content: flex-start; width: 100%; border: 0; background: transparent; gap: 12px; font-weight: 600; }
+.menu-sheet button + button { border-top: 1px solid var(--line); border-radius: 0; }
+.menu-sheet .icon { width: 18px; height: 18px; }
+
+.phone.album-fade {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--album) var(--album-strong), var(--bg)) 0,
+    color-mix(in srgb, var(--album) var(--album-soft), var(--bg)) 190px,
+    var(--bg) 330px);
+}
+.hero-inner .chips, .top-cover .chips { justify-content: center; }

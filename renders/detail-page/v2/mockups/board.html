@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section options</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="../../../../css/styles.css">
+<link rel="stylesheet" href="../../mockups/mockup.css">
+<link rel="stylesheet" href="v2.css">
+</head>
+<body class="board">
+<div id="app"></div>
+<script src="../../mockups/data.js"></script>
+<script src="../../mockups/shared.js"></script>
+<script src="sections.js"></script>
+<script>
+  const { S, REC } = V2;
+  const key = M.params.get('s') || 'top';
+  const sec = S[key];
+  const opts = ['A', 'B', 'C'].filter((k) => sec[k]);
+  const intro = {
+    top: 'What you see first. Each option keeps the title, artist, year, format and the Edit and Discography buttons.',
+    pressing: 'Which copy you own. Change opens the list of every vinyl pressing of the album.',
+    tracklist: 'A double LP with four sides, where the differences are largest. On a PC the page uses B.',
+    photos: 'Front, back and both labels from the Cover Art Archive. Tapping a photo opens it full screen.',
+    credits: 'From MusicBrainz: producers, engineers, studios, artwork.',
+    notes: 'Your own notes about the copy, and when you added it.',
+    links: 'Out to other sites. The artist discography inside the app stays on the artist name at the top.',
+    bottom: 'Move to wishlist and Delete. Delete always shows an Undo, as today.',
+  }[key];
+  document.getElementById('app').innerHTML = `
+    <h1>${sec.label}: options</h1><p class="sub">${intro} Phone width, ${M.album.title}.</p>
+    <div class="options" style="--n:${opts.length}">${opts.map((k) => `<div>
+      <p class="opt-label"><span class="tag">${k}</span>${sec[k].name}${REC[key] === k ? '<span class="rec">Recommended</span>' : ''}</p>
+      <p class="opt-note">${sec[k].note}</p>
+      <div class="phone${key === 'top' ? ' album-fade' : ''}" style="--album:${M.album.coverColor}">${sec[k].html()}</div></div>`).join('')}</div>`;
+</script>
+</body>
+</html>

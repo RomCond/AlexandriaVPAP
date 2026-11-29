@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaving and coming back</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="../../../../css/styles.css">
+<link rel="stylesheet" href="../../mockups/mockup.css">
+<link rel="stylesheet" href="v2.css">
+<style>
+  .row { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; }
+  .shot { flex: none; text-align: center; }
+  .frame { width: 215px; height: 466px; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); }
+  .frame iframe { width: 390px; height: 844px; border: 0; transform: scale(0.551); transform-origin: 0 0; }
+  .cap { margin: 8px 0 0; font-size: 0.85rem; font-weight: 600; }
+  .cap .muted { display: block; font-weight: 400; font-size: 0.78rem; }
+  .arrow { flex: 1; min-width: 70px; text-align: center; color: var(--accent); font-size: 0.8rem; font-weight: 600; }
+  .arrow::after { content: ""; display: block; height: 2px; margin: 6px 0 0; background: linear-gradient(90deg, var(--accent) 0 calc(100% - 10px), transparent 0); position: relative; }
+  .arrow span { display: block; color: var(--muted); font-weight: 400; }
+  .arrow.ret { color: var(--ok); }
+  .arrow.ret::after { background: var(--ok); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.c, th.c { text-align: center; }
+  .n { display: inline-grid; place-items: center; min-width: 28px; height: 24px; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.8rem; font-weight: 700; }
+  .n.na { background: transparent; color: var(--muted); font-weight: 400; }
+  .best td { background: color-mix(in srgb, var(--ok-soft) 60%, transparent); }
+</style>
+</head>
+<body class="board">
+<div id="app"></div>
+<script src="../../mockups/data.js"></script>
+<script src="../../mockups/shared.js"></script>
+<script>
+  const view = M.params.get('v') || 'leave';
+  const f = (src, cap, sub) => `<div class="shot"><div class="frame"><iframe src="${src}" scrolling="no"></iframe></div><p class="cap">${cap}<span class="muted">${sub}</span></p></div>`;
+  const ar = (t, s, back) => `<div class="arrow${back ? ' ret' : ''}">${t}<span>${s}</span></div>`;
+  const app = document.getElementById('app');
+  if (view === 'leave') {
+    app.innerHTML = `<h1>Leaving the page and coming back</h1>
+      <p class="sub">The record page is a real page in the browser's history (#record/&lt;id&gt;), so the back button in the page, Android's back gesture and the browser's back button all do the same thing: return to where you were, at the same scroll spot. The header tabs stay on the page and work as everywhere else.</p>
+      <div class="row">
+        ${f('entry.html?e=dialog', 'Collection', 'Tap a cover: the edit dialog, as today')}
+        ${ar('Details', '1 tap')}
+        ${f('page.html?album=rumours', 'Record page', 'Back button says where it goes')}
+        ${ar('Back', 'button, gesture or browser', true)}
+        ${f('entry.html?e=back', 'Collection again', 'Same scroll spot, dialog closed, the record outlined for a moment')}
+      </div>
+      <div class="row">
+        ${f('entry.html?e=random', 'Random', 'Details under the pick')}
+        ${ar('Details', '1 tap')}
+        ${f('page.html?album=rumours&from=Random', 'Record page', 'Back reads "Random"')}
+        ${ar('Back', '1 tap', true)}
+        ${f('entry.html?e=random', 'Random again', 'The same pick, not a new one')}
+      </div>
+      <table><thead><tr><th>From the record page</th><th>What happens</th></tr></thead><tbody>
+        <tr><td>Back button, Android back, browser back</td><td>Returns to the screen you came from, scrolled where you left it. From the Collection the edit dialog does not reopen.</td></tr>
+        <tr><td>Header tab (Collection, Add, Random, Discography)</td><td>Goes to that tab, like anywhere else. Back from there returns to the record page.</td></tr>
+        <tr><td>Artist name or Discography</td><td>Opens the artist's discography. Back returns to the record page.</td></tr>
+        <tr><td>Edit</td><td>Opens the edit dialog over the page. Save or Cancel leaves you on the page.</td></tr>
+        <tr><td>Delete</td><td>Deletes, returns to where you came from and shows Undo. Undo brings the record back.</td></tr>
+        <tr><td>Opened from a shared or saved link</td><td>The back button reads "Collection" and goes there, since there is nothing to go back to.</td></tr>
+      </tbody></table>`;
+  } else {
+    // Tap counts for each entry point. Long-press counts as one tap.
+    const rows = [
+      ['1. Details in the dialog a tap opens today', 'Tap the cover, then Details', '2', 'n/a, the wishlist has no dialog', 'n/a', '3', true],
+      ['2. Info button on each cover and row', 'Tap the (i) on the cover', '1', '1', '1 on the sleeve', '2', false],
+      ['3. Long-press or ⋯ menu', 'Long-press (phone) or ⋯ (PC), then Details', '2', '2', '2', '3', false],
+      ['4. Details under the pick on Random', 'Tap Details', 'n/a', 'n/a', '1 once a record is picked', '3 (Random, Pick, Details)', true],
+      ['5. Details link on wishlist rows', 'Tap Details beside Remove', 'n/a', '1', 'n/a', '3 (Collection, Wishlist, Details)', true],
+    ];
+    const n = (v) => /^n\/a/.test(v) ? `<span class="n na">${v}</span>` : `<span class="n">${v.split(' ')[0]}</span>${v.includes(' ') ? ` <span class="muted small">${v.slice(v.indexOf(' ') + 1)}</span>` : ''}`;
+    app.innerHTML = `<h1>Entry points: tap counts</h1>
+      <p class="sub">Tapping a record still opens the edit dialog. Each option adds a button for the record page. Counts are from the screen named; the last column is from anywhere in the app. All stay within 3 taps. Rows in green are the recommended set.</p>
+      <table><thead><tr><th>Entry point</th><th>How</th><th class="c">From Collection</th><th class="c">From Wishlist</th><th class="c">From Random</th><th class="c">From anywhere, worst case</th></tr></thead>
+      <tbody>${rows.map(([a, b, c, d, e, g, best]) => `<tr class="${best ? 'best' : ''}"><td><b>${a}</b></td><td class="muted">${b}</td><td class="c">${n(c)}</td><td class="c">${n(d)}</td><td class="c">${n(e)}</td><td class="c">${n(g)}</td></tr>`).join('')}</tbody></table>
+      <p class="sub" style="margin-top:18px">Recommended: 1, 4 and 5 together. Each screen gets one clear Details button where you already look at a single record, the grid stays clean, and a tap keeps its quick edit. Option 3 can come later as a shortcut for people who expect long-press. Option 2 is the fastest but puts a small button on every cover, which crowds a three-across phone grid and is easy to hit by mistake.</p>`;
+  }
+</script>
+</body>
+</html>
