@@ -610,6 +610,14 @@ test('a Discogs record MusicBrainz has nothing for comes back with no results', 
   assert.equal(calls.mb.length, 2);
 });
 
+test('albums MusicBrainz finds for Discogs\' name show only when the title matches', async (t) => {
+  const other = { ...unrealUnearth('rel-other', '12" Vinyl'), title: 'Wasteland, Baby!', 'release-group': { id: 'rg-wb', title: 'Wasteland, Baby!', 'primary-type': 'Album', 'secondary-types': [] } };
+  fakeServices(t, { discogs: { results: [discogsResult('Hozier - Unreal Unearth', ['Vinyl', 'LP'])] }, byName: [other] });
+  const out = await mb.search('602455238054');
+  assert.deepEqual(out.results, [], 'another album by the same artist is not a match');
+  assert.equal(out.discogs.title, 'Unreal Unearth');
+});
+
 test('a barcode Discogs lists only on CD is not searched by name', async (t) => {
   const calls = fakeServices(t, { discogs: { results: [discogsResult('Hozier - Unreal Unearth', ['CD', 'Album'])] } });
   const out = await mb.search('602455237989');

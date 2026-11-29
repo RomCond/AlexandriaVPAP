@@ -471,10 +471,17 @@
       if (!answer) return { ...found, ...none };
       const discogs = answer.record;
       if (!discogs || !discogs.vinyl) return { ...found, ...none, discogs, discogsAnswered: true };
-      // If MusicBrainz can't be searched by name just now, Discogs' name still fills in Add it by hand.
+      // The text search matches loosely, so it keeps only albums whose title is the one Discogs gave,
+      // allowing for an edition note or a subtitle on either side. With none, or if MusicBrainz can't
+      // be searched just now, Discogs' name fills in Add it by hand instead.
       let named = [];
       try {
-        named = (await searchReleaseGroups(`${discogs.artist} ${discogs.title}`, signal, small)).results;
+        const wanted = plain(discogs.title);
+        named = (await searchReleaseGroups(`${discogs.artist} ${discogs.title}`, signal, small)).results
+          .filter((result) => {
+            const title = plain(result.title);
+            return wanted && title && (title.includes(wanted) || wanted.includes(title));
+          });
       } catch (e) {
         if (e.name === 'AbortError') throw e;
       }
