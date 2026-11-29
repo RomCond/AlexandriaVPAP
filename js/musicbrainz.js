@@ -12,6 +12,7 @@
 
   const API = 'https://musicbrainz.org/ws/2/';
   const COVERS = 'https://coverartarchive.org/release-group/';
+  const CAA_RELEASES = 'https://coverartarchive.org/release/';
   const MIN_GAP_MS = 1100;
   const MAX_DISCOGRAPHY_PAGES = 15;
   // 5,000 releases. The Beatles have 2,308 official and promotional albums, EPs and singles.
@@ -563,6 +564,74 @@
     return { ...discography, ...done, groups: [...byId.values()], allGroups: true };
   }
 
+  // ---------- Pressings ----------
+
+  /*
+   * One release as the pressing picker shows it. note and annotation are the text that may name the
+   * vinyl's color. extraArt says the Cover Art Archive holds more than a front and back cover, so a
+   * photo of the disc may be among them.
+   */
+  function pressingFromRelease(release) {
+    // "Columbia / Legacy 19075883491" when two labels share a catalog number.
+    const byNumber = new Map();
+    for (const info of release['label-info'] || []) {
+      const number = info['catalog-number'] && info['catalog-number'] !== '[none]' ? info['catalog-number'] : '';
+      const name = info.label && info.label.name !== '[no label]' ? info.label.name : '';
+      const names = byNumber.get(number) || [];
+      if (name && !names.includes(name)) names.push(name);
+      byNumber.set(number, names);
+    }
+    const labels = [...byNumber].map(([number, names]) => [names.join(' / '), number].filter(Boolean).join(' ')).filter(Boolean);
+    const art = release['cover-art-archive'] || {};
+    return {
+      id: release.id,
+      title: release.title || '',
+      date: release.date || '',
+      country: release.country || '',
+      labels: labels.join(', '),
+      media: mediaLabel(formatsOf(release)),
+      disambiguation: release.disambiguation || '',
+      annotation: release.annotation || '',
+      extraArt: Number(art.count) > Number(Boolean(art.front)) + Number(Boolean(art.back)),
+    };
+  }
+
+  const PRESSING_INC = 'media+annotation+labels';
+  const isVinylRelease = (release) => formatsOf(release).some((format) => ANY_VINYL.test(format)) && release.status !== 'Pseudo-Release';
+
+  // An album's vinyl pressings, 100 releases at a time. onPage gets the pressings found so far, and
+  // how many of the album's releases have been read out of how many.
+  async function getPressings(releaseGroupId, onPage, { signal } = {}) {
+    const found = [];
+    let loaded = 0;
+    for (let page = 0; page < MAX_RELEASE_PAGES; page++) {
+      const data = await get('release', { 'release-group': releaseGroupId, inc: PRESSING_INC, limit: 100, offset: loaded }, signal);
+      const batch = data.releases || [];
+      found.push(...batch.filter(isVinylRelease).map(pressingFromRelease));
+      loaded += batch.length;
+      const total = data['release-count'] || loaded;
+      if (onPage) onPage(found.slice(), { loaded, total });
+      if (!batch.length || loaded >= total) break;
+    }
+    return found;
+  }
+
+  // One pressing, as getPressings describes it.
+  async function getPressing(releaseId, { signal } = {}) {
+    return pressingFromRelease(await get(`release/${releaseId}`, { inc: PRESSING_INC }, signal));
+  }
+
+  // The id of a release's first Cover Art Archive image of the disc ("Medium"), or null when it has
+  // none. The archive has no rate limit like MusicBrainz's, so this doesn't wait in its queue.
+  async function findDiscPhoto(releaseId, { signal } = {}) {
+    const res = await fetch(`${CAA_RELEASES}${releaseId}`, { signal });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`The Cover Art Archive returned an error (${res.status}).`);
+    const data = await res.json();
+    const image = (data.images || []).find((img) => (img.types || []).includes('Medium'));
+    return image ? String(image.id) : null;
+  }
+
   function coverUrl(releaseGroupId, size) {
     return `${COVERS}${releaseGroupId}/front-${size}`;
   }
@@ -577,6 +646,9 @@
     getDiscography,
     addAllReleaseGroups,
     coverUrl,
+    getPressings,
+    getPressing,
+    findDiscPhoto,
     yearOf,
     internals: { field, formatFromMedia, mediaLabel, creditName },
   };
