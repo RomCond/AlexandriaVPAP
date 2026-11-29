@@ -1040,3 +1040,149 @@ test('changing the artist name drops the old MusicBrainz artist link', () => {
   assert.equal(store.update(record.id, { artist: 'Little Feat' }).artistId, null);
   assert.equal(store.update(record.id, { artist: 'Little Feet', artistId: 'lf' }).artistId, 'lf');
 });
+
+// ---------- Vinyl colors and pressings ----------
+
+const kindOfBlue = { id: 'kob', artist: 'Miles Davis', title: 'Kind of Blue', releaseGroupId: 'rg-kob', releaseId: 'rel-kob' };
+const lookedUp = (extra = {}) => ({ id: 'rel-kob', colors: ['#1f5fbf'], pattern: 'marbled', note: 'Blue marbled', about: '2018 · XE · Columbia', label: null, ...extra });
+const labelFound = { image: '44145879720', crop: [0.5, 0.5, 0.49], color: '#c53444' };
+
+test('a record keeps your vinyl color and what was looked up about its pressing', () => {
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  const record = store.add({ artist: 'Radiohead', title: 'Kid A' });
+  assert.equal(record.vinyl, null, 'black until you or the pressing say otherwise');
+  assert.equal(record.pressing, null);
+
+  store.update(record.id, { vinyl: { color: '#c8102e', pattern: 'splatter' } });
+  assert.deepEqual(S.createStore(storage).get(record.id).vinyl, { color: '#c8102e', pattern: 'splatter' });
+  store.update(record.id, { vinyl: null });
+  assert.equal(store.get(record.id).vinyl, null, 'back to automatic');
+  assert.equal(store.add({ artist: 'Can', title: 'Tago Mago', vinyl: { color: 'url(x)' }, pressing: { colors: [] } }).vinyl, null);
+
+  // Records saved before these fields existed still load.
+  storage.setItem('alexandria.records.v1', JSON.stringify([{ id: 'old', artist: 'Can', title: 'Ege Bamyasi', addedAt: at(1) }]));
+  const old = S.createStore(storage).get('old');
+  assert.equal(old.vinyl, undefined);
+  const touched = S.createStore(storage).update('old', { notes: 'x' });
+  assert.equal(touched.vinyl, null);
+  assert.equal(touched.pressing, null);
+});
+
+test('setPressing fills in the pressing without counting as a change, and only for the record\'s own pressing', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(at(1)) });
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  store.add(kindOfBlue);
+  let changes = 0;
+  store.onChange(() => changes++);
+  t.mock.timers.setTime(Date.parse(at(2)));
+  store.setPressing('kob', lookedUp());
+  assert.equal(changes, 1, 'the disc on screen redraws');
+  const saved = S.createStore(storage).get('kob');
+  assert.deepEqual(saved.pressing, lookedUp());
+  assert.equal(saved.updatedAt, at(1), 'not a change you made');
+
+  store.setPressing('kob', lookedUp());
+  assert.equal(changes, 1, 'the same lookup again changes nothing');
+  store.setPressing('kob', lookedUp({ id: 'rel-other' }));
+  assert.deepEqual(store.get('kob').pressing, lookedUp(), 'a lookup for a pressing you moved away from is dropped');
+  store.setPressing('no-such-record', lookedUp());
+});
+
+test('choosing another pressing or album clears what was looked up for the old one', () => {
+  const store = S.createStore(S.memoryStorage());
+  store.add({ ...kindOfBlue, vinyl: { color: '#111111', pattern: 'solid' } });
+  store.setPressing('kob', lookedUp({ label: labelFound }));
+  store.setCoverColor('kob', 'rgb(1 2 3)');
+  assert.deepEqual(store.update('kob', { notes: 'Mint' }).pressing.label, labelFound);
+
+  const moved = store.update('kob', { releaseId: 'rel-2' });
+  assert.equal(moved.pressing, null);
+  assert.equal(moved.coverColor, 'rgb(1 2 3)', 'same album, same cover');
+
+  const chosen = store.update('kob', { releaseId: 'rel-3', pressing: lookedUp({ id: 'rel-3' }) });
+  assert.equal(chosen.pressing.id, 'rel-3', 'a pressing chosen with its lookup keeps it');
+
+  const other = store.update('kob', { releaseGroupId: 'rg-other' });
+  assert.equal(other.releaseId, null, 'a pressing belongs to its album');
+  assert.equal(other.pressing, null);
+  assert.equal(other.coverColor, null);
+  assert.deepEqual(other.vinyl, { color: '#111111', pattern: 'solid' }, 'your own color describes your copy, so it stays');
+});
+
+test('backups carry vinyl colors and pressings', () => {
+  const store = S.createStore(S.memoryStorage());
+  store.add({ ...kindOfBlue, vinyl: { color: '#c8102e', pattern: 'clear' } });
+  store.setPressing('kob', lookedUp({ label: labelFound }));
+  const copy = S.createStore(S.memoryStorage());
+  restore(copy, store.exportJSON());
+  assert.deepEqual(copy.get('kob').vinyl, { color: '#c8102e', pattern: 'clear' });
+  assert.deepEqual(copy.get('kob').pressing, lookedUp({ label: labelFound }));
+});
+
+test('a pressing looked up in the background never undoes a color chosen on another device', () => {
+  const base = { ...kindOfBlue, format: 'LP', addedAt: at(1), updatedAt: at(1) };
+  // The phone sets red vinyl. The computer, not yet synced, looks up the pressing a month later.
+  const phone = syncState({ records: [{ ...base, vinyl: { color: '#c8102e', pattern: 'solid' }, updatedAt: at(2) }] });
+  const computer = syncState({ records: [{ ...base, pressing: lookedUp({ label: labelFound }) }] });
+  const merged = S.mergeSyncStates(phone, computer);
+  assert.deepEqual(merged.records[0].vinyl, { color: '#c8102e', pattern: 'solid' }, 'your choice wins');
+  assert.deepEqual(merged.records[0].pressing, lookedUp({ label: labelFound }), 'and the lookup comes along');
+  assert.deepEqual(S.mergeSyncStates(computer, phone), merged, 'either order');
+  assert.deepEqual(S.mergeSyncStates(merged, computer), merged, 'merging again');
+  assert.deepEqual(S.mergeSyncStates(merged, phone), merged);
+
+  // The more complete lookup wins when both devices looked it up, and an old one for another pressing doesn't come along.
+  const halfway = syncState({ records: [{ ...base, pressing: lookedUp() }] });
+  assert.deepEqual(S.mergeSyncStates(halfway, computer).records[0].pressing.label, labelFound);
+  assert.deepEqual(S.mergeSyncStates(computer, halfway).records[0].pressing.label, labelFound);
+  const repicked = syncState({ records: [{ ...base, releaseId: 'rel-new', updatedAt: at(3) }] });
+  assert.ok(!S.mergeSyncStates(repicked, computer).records[0].pressing);
+});
+
+test('two stores that sync keep a color chosen on one and a pressing looked up on the other', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(at(1)) });
+  const phone = S.createStore(S.memoryStorage());
+  phone.add(kindOfBlue);
+  const computer = S.createStore(S.memoryStorage());
+  computer.applySyncState(phone.syncState());
+  t.mock.timers.setTime(Date.parse(at(2)));
+  phone.update('kob', { vinyl: { color: '#f5d000', pattern: 'splatter' } });
+  t.mock.timers.setTime(Date.parse(at(3)));
+  computer.setPressing('kob', lookedUp({ label: labelFound }));
+  computer.applySyncState(JSON.parse(JSON.stringify(phone.syncState())));
+  phone.applySyncState(JSON.parse(JSON.stringify(computer.syncState())));
+  assert.deepEqual(phone.all(), computer.all());
+  assert.deepEqual(phone.get('kob').vinyl, { color: '#f5d000', pattern: 'splatter' });
+  assert.deepEqual(phone.get('kob').pressing.label, labelFound);
+});
+
+test('a second vinyl color is kept through saving, backups and sync, and choices without one still load', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(at(1)) });
+  const storage = S.memoryStorage();
+  const phone = S.createStore(storage);
+  phone.add(kindOfBlue);
+  const computer = S.createStore(S.memoryStorage());
+  computer.applySyncState(phone.syncState());
+
+  t.mock.timers.setTime(Date.parse(at(2)));
+  const redGreen = { color: '#c8102e', color2: '#2e8b3a', pattern: 'splatter' };
+  phone.update('kob', { vinyl: redGreen });
+  assert.deepEqual(S.createStore(storage).get('kob').vinyl, redGreen, 'saved');
+
+  const copy = S.createStore(S.memoryStorage());
+  restore(copy, phone.exportJSON());
+  assert.deepEqual(copy.get('kob').vinyl, redGreen, 'in a backup');
+
+  computer.applySyncState(JSON.parse(JSON.stringify(phone.syncState())));
+  assert.deepEqual(computer.get('kob').vinyl, redGreen, 'synced');
+
+  // A newer one-color choice on the other device replaces the pair as a whole.
+  t.mock.timers.setTime(Date.parse(at(3)));
+  computer.update('kob', { vinyl: { color: '#1f5fbf', pattern: 'solid' } });
+  phone.applySyncState(JSON.parse(JSON.stringify(computer.syncState())));
+  assert.deepEqual(phone.get('kob').vinyl, { color: '#1f5fbf', pattern: 'solid' });
+
+  assert.deepEqual(phone.update('kob', { vinyl: { color: '#c8102e', color2: 'green', pattern: 'split' } }).vinyl, { color: '#c8102e', pattern: 'split' }, 'a second color that is not a hex code is dropped');
+});

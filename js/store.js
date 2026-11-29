@@ -1,13 +1,13 @@
 /*
  * Record storage and matching helpers.
- * Loaded as a plain script in the browser (window.Alexandria.store), after js/xlsx.js, and with require() in Node tests.
+ * Loaded as a plain script in the browser (window.Alexandria.store), after js/xlsx.js and js/vinyl.js, and with require() in Node tests.
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./xlsx.js') : root.Alexandria.xlsx);
+  const api = node ? factory(require('./xlsx.js'), require('./vinyl.js')) : factory(root.Alexandria.xlsx, root.Alexandria.vinyl);
   if (node) module.exports = api;
   else (root.Alexandria = root.Alexandria || {}).store = api;
-})(typeof self !== 'undefined' ? self : this, function (xlsx) {
+})(typeof self !== 'undefined' ? self : this, function (xlsx, vinyl) {
   'use strict';
 
   const KEYS = {
@@ -127,6 +127,10 @@
       releaseGroupId: input.releaseGroupId || null,
       releaseId: input.releaseId || null,
       coverColor: COVER_COLOR.test(input.coverColor) ? input.coverColor : null,
+      // The vinyl color you chose for your copy, { color, pattern }, or null to go by the pressing.
+      vinyl: vinyl.cleanVinyl(input.vinyl),
+      // What MusicBrainz and the Cover Art Archive say about the pressing, looked up once and kept.
+      pressing: vinyl.cleanPressing(input.pressing),
       // Imported records wait for a MusicBrainz lookup to fill in covers and years.
       pendingLookup: Boolean(input.pendingLookup),
       addedAt: input.addedAt || now(),
@@ -774,6 +778,17 @@
     return { live, deleted };
   }
 
+  /*
+   * Looking up a pressing fills in facts without making the record newer, so a choice you made on
+   * another device still wins. The copy that wins takes the lookup from the other copy when its own is
+   * missing, or has no label photo checked yet, as long as it is for the same pressing.
+   */
+  function withPressing(record, other) {
+    const fits = (copy) => Boolean(copy && copy.pressing && record.releaseId && copy.pressing.id === record.releaseId);
+    if (!fits(other) || (fits(record) && (record.pressing.label || !other.pressing.label))) return record;
+    return { ...record, pressing: other.pressing };
+  }
+
   const byAdded = (a, b) => timeOf(a.addedAt) - timeOf(b.addedAt) || compareText(a.id, b.id);
 
   // The first copy of each album, in the order they were added. `kept` is an albumIndex that collects
@@ -795,9 +810,16 @@
    * - A deletion wins over any copy that isn't newer than it, so the other device can't bring it back.
    * - You keep one copy per album. If both devices added the same album, the copy added first stays.
    * - A wish for an album you own leaves the wishlist.
+   * - What was looked up about a record's pressing comes along from either copy (see withPressing).
    */
   function mergeSyncStates(mine, theirs) {
-    const records = mergeEntries(side(mine, 'records'), side(theirs, 'records'), changedAt);
+    const myRecords = side(mine, 'records');
+    const theirRecords = side(theirs, 'records');
+    const records = mergeEntries(myRecords, theirRecords, changedAt);
+    for (const [id, record] of records.live) {
+      const other = myRecords.live.get(id) === record ? theirRecords.live.get(id) : myRecords.live.get(id);
+      records.live.set(id, withPressing(record, other));
+    }
     const wishes = mergeEntries(side(mine, 'wishlist'), side(theirs, 'wishlist'), changedAt);
     const confirmed = mergeEntries(
       { live: timesFrom(mine.confirmed), deleted: timesFrom(mine.deleted.confirmed) },
@@ -1056,8 +1078,12 @@
         // A different artist name means the old MusicBrainz artist link no longer applies,
         // unless the change comes with a new one.
         if (!('artistId' in patch) && normArtist(next.artist) !== normArtist(before.artist)) next.artistId = null;
-        // A different cover means the saved cover color no longer applies.
-        if (!('coverColor' in patch) && next.releaseGroupId !== before.releaseGroupId) next.coverColor = null;
+        // A different album means the saved cover color and pressing no longer apply.
+        if (next.releaseGroupId !== before.releaseGroupId) {
+          if (!('coverColor' in patch)) next.coverColor = null;
+          if (!('releaseId' in patch)) next.releaseId = null;
+        }
+        if (!('pressing' in patch) && next.releaseId !== before.releaseId) next.pressing = null;
         records[index] = next;
         commit();
         return next;
@@ -1072,6 +1098,18 @@
         try {
           write(KEYS.records, records);
         } catch (ignored) {}
+      },
+
+      // Keeps what was looked up about a record's pressing. It only fills in facts, so it doesn't count
+      // as a change you made: the record's change time stays, and a choice made on another device still
+      // wins a sync. mergeSyncStates carries it over. Ignored when the record has moved to another pressing.
+      setPressing(id, pressing) {
+        const index = records.findIndex((record) => record.id === id);
+        const clean = vinyl.cleanPressing(pressing);
+        if (index < 0 || !clean || records[index].releaseId !== clean.id) return;
+        if (JSON.stringify(records[index].pressing) === JSON.stringify(clean)) return;
+        records[index] = { ...records[index], pressing: clean };
+        commit();
       },
 
       // Adds several records at once, skipping albums you already have. Returns { added, skipped }.

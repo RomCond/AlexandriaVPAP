@@ -6,6 +6,7 @@
   'use strict';
 
   const S = Alexandria.store;
+  const V = Alexandria.vinyl;
   const mb = Alexandria.mb;
   const scanner = Alexandria.scanner;
   const store = S.createStore(browserStorage());
@@ -536,23 +537,30 @@
     $('#edit-cover').replaceChildren(cover(record, 'md'));
     const dialog = $('#edit-dialog');
     dialog.classList.remove('has-album');
-    tintWithAlbum(dialog, record);
+    $('#edit-disc').style.setProperty('--label', labelColor(record));
+    tintWithAlbum(dialog, record, (color) => $('#edit-disc').style.setProperty('--label', color));
+    openVinylEditor(record);
     dialog.returnValue = '';
     dialog.showModal();
   }
 
   function onEditorClosed() {
+    stopPressingLoad();
     if ($('#edit-dialog').returnValue !== 'save' || !editingId) return;
     const fields = $('#edit-form').elements;
     const before = store.get(editingId);
     try {
-      const saved = store.update(editingId, {
+      const patch = {
         artist: fields.artist.value,
         title: fields.title.value,
         year: fields.year.value,
         format: fields.format.value,
         notes: fields.notes.value,
-      });
+        vinyl: vinylDraft.vinyl,
+      };
+      if (before && vinylDraft.releaseId !== before.releaseId) Object.assign(patch, { releaseId: vinylDraft.releaseId, pressing: vinylDraft.pressing });
+      const saved = store.update(editingId, patch);
+      fillPressing(saved);
       // An imported record that wasn't found gets looked up again once its artist or title is fixed.
       if (before && lookupSession.unmatched.includes(saved.id) && (saved.artist !== before.artist || saved.title !== before.title)) {
         lookupSession.unmatched = lookupSession.unmatched.filter((id) => id !== saved.id);
@@ -565,6 +573,253 @@
     } catch (e) {
       toast(e.message);
     }
+  }
+
+  // ---------- Vinyl, in the edit dialog ----------
+
+  const SWATCHES = [
+    ['Black', '#111111'], ['White', '#f2f2f2'], ['Red', '#c8102e'], ['Orange', '#f28a1e'], ['Yellow', '#f5d000'],
+    ['Green', '#2e8b3a'], ['Blue', '#1f5fbf'], ['Purple', '#6a3d9a'], ['Pink', '#f08bb4'], ['Gold', '#c9a227'],
+  ];
+  const PATTERN_NAMES = { solid: 'Solid', splatter: 'Splatter', marbled: 'Marbled', split: 'Split', 'color-in-color': 'Color in color', clear: 'Clear' };
+
+  // The pressing and vinyl color as the dialog shows them, saved with Save: { releaseId, pressing, vinyl }.
+  let vinylDraft = { releaseId: null, pressing: null, vinyl: null };
+  // The album's pressings in the picker: { items, done, controller }.
+  let pressingLoad = null;
+
+  function openVinylEditor(record) {
+    vinylDraft = { releaseId: record.releaseId, pressing: record.pressing, vinyl: record.vinyl };
+    stopPressingLoad();
+    pressingLoad = null;
+    showPressingPicker(false);
+    $('#pressing-filter').value = '';
+    $('#edit-pressing-btn').hidden = !record.releaseGroupId;
+    renderVinylEditor();
+  }
+
+  const draftRecord = () => ({ ...store.get(editingId), ...vinylDraft });
+
+  function pressingSummary(record) {
+    const pressing = V.pressingOf(record);
+    if (pressing) return meta(pressing.about || 'Your pressing', pressing.note);
+    if (record.releaseId) return 'Your pressing, from its barcode';
+    if (record.releaseGroupId) return 'Pressing not chosen. The vinyl shows black unless you pick a color.';
+    return 'Add this album from search to choose its pressing.';
+  }
+
+  function renderVinylEditor() {
+    const record = draftRecord();
+    const look = V.discLook(record);
+    V.renderDisc($('#edit-disc'), look, record.id);
+    $('#edit-pressing-summary').textContent = pressingSummary(record);
+    const pressed = (on) => String(Boolean(on));
+    const two = V.TWO_COLOR.includes(look.vinyl.pattern);
+    const chosen = vinylDraft.vinyl || {};
+    colorRow('#vinyl-swatches', '#vinyl-hex', 'color', chosen.color, look.vinyl.color, two ? 'Color 1' : 'Color');
+    colorRow('#vinyl-swatches-2', '#vinyl-hex-2', 'color2', chosen.color2, look.vinyl.color2, 'Color 2');
+    $('#vinyl-swatches').prepend(h('button', { type: 'button', class: 'swatch auto', 'aria-pressed': pressed(!vinylDraft.vinyl), title: 'Go by the pressing', onclick: () => setDraftVinyl(null) }, 'Auto'));
+    $('#vinyl-color-label').textContent = two ? 'Color 1' : 'Color';
+    $('#vinyl-color2-label').hidden = !two;
+    $('#vinyl-color2-row').hidden = !two;
+    $('#vinyl-patterns').replaceChildren(...V.PATTERNS.map((pattern) => h('button', {
+      type: 'button', class: 'toggle', 'aria-pressed': pressed(look.vinyl.pattern === pattern), onclick: () => setDraftVinyl({ pattern }),
+    }, PATTERN_NAMES[pattern])));
+  }
+
+  // One color's swatches, its color picker and hex field. chosen is the color you picked, if any, and
+  // shown the color the disc shows now.
+  function colorRow(swatches, hexField, which, chosen, shown, name) {
+    const custom = chosen && !SWATCHES.some(([, hex]) => hex === chosen);
+    $(swatches).replaceChildren(
+      ...SWATCHES.map(([label, hex]) => {
+        const button = h('button', { type: 'button', class: 'swatch', 'aria-label': label, title: label, 'aria-pressed': String(chosen === hex), onclick: () => setDraftVinyl({ [which]: hex }) });
+        button.style.setProperty('--swatch', hex);
+        return button;
+      }),
+      h('label', { class: `swatch custom${custom ? ' on' : ''}`, title: 'Another color' },
+        h('input', { type: 'color', 'aria-label': 'Another color', value: shown, onchange: (e) => setDraftVinyl({ [which]: e.target.value }) })));
+    const input = $(hexField);
+    input.setAttribute('aria-label', `${name} hex code`);
+    input.closest('.hex-field').style.setProperty('--swatch', shown);
+    // Not while you type in it.
+    if (document.activeElement !== input) {
+      input.value = shown;
+      input.removeAttribute('aria-invalid');
+    }
+  }
+
+  // A hex code typed in a color's field applies as soon as it is a whole color.
+  function typeHex(e) {
+    const color = V.parseHex(e.target.value);
+    e.target.toggleAttribute('aria-invalid', !color && e.type === 'change');
+    if (color) setDraftVinyl({ [e.target.dataset.which]: color });
+  }
+
+  // Your own color always wins over the pressing's. Picking only a color or a pattern keeps the rest
+  // as the disc shows it now, and a second color the pressing names comes along. null goes back to
+  // the pressing.
+  function setDraftVinyl(change) {
+    if (!change) {
+      vinylDraft.vinyl = null;
+    } else {
+      const record = draftRecord();
+      const now = V.discLook(record).vinyl;
+      const pressing = V.pressingOf(record);
+      const color2 = change.color2 || (vinylDraft.vinyl ? vinylDraft.vinyl.color2 : pressing && pressing.colors[1]);
+      vinylDraft.vinyl = { color: change.color || now.color, ...(color2 ? { color2 } : {}), pattern: change.pattern || now.pattern };
+    }
+    renderVinylEditor();
+  }
+
+  function showPressingPicker(open) {
+    $('#pressing-picker').hidden = !open;
+    $('#edit-pressing-btn').setAttribute('aria-expanded', String(open));
+  }
+
+  function togglePressingPicker() {
+    const open = $('#pressing-picker').hidden;
+    showPressingPicker(open);
+    const record = store.get(editingId);
+    if (!open || !record || !record.releaseGroupId) return;
+    if (!pressingLoad || (!pressingLoad.done && !pressingLoad.controller)) loadPressings(record.releaseGroupId);
+    else renderPressingList();
+  }
+
+  function stopPressingLoad() {
+    if (pressingLoad && pressingLoad.controller) {
+      pressingLoad.controller.abort();
+      pressingLoad.controller = null;
+    }
+  }
+
+  async function loadPressings(groupId) {
+    const controller = new AbortController();
+    const load = { items: [], done: false, controller };
+    pressingLoad = load;
+    setStatus('#pressing-status', 'Loading pressings from MusicBrainz…');
+    renderPressingList();
+    try {
+      await mb.getPressings(groupId, (items, { loaded, total }) => {
+        if (pressingLoad !== load) return;
+        load.items = items;
+        if (loaded < total) setStatus('#pressing-status', `Loading pressings… read ${loaded} of ${total} releases.`);
+        renderPressingList();
+      }, { signal: controller.signal });
+      if (pressingLoad !== load) return;
+      load.done = true;
+      setStatus('#pressing-status', load.items.length ? '' : 'MusicBrainz lists no vinyl pressing of this album.');
+    } catch (e) {
+      if (e.name !== 'AbortError' && pressingLoad === load) setStatus('#pressing-status', e.message, 'error');
+    } finally {
+      load.controller = null;
+    }
+  }
+
+  const pressingOrder = (a, b) => (a.date || '9999').localeCompare(b.date || '9999') || a.country.localeCompare(b.country);
+
+  function renderPressingList() {
+    const list = $('#pressing-list');
+    const words = S.fold($('#pressing-filter').value).split(/\s+/).filter(Boolean);
+    const items = ((pressingLoad && pressingLoad.items) || [])
+      .map((item) => ({ item, facts: pressingFacts(item) }))
+      .filter(({ item, facts }) => {
+        const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note}`);
+        return words.every((word) => text.includes(word));
+      })
+      .sort((a, b) => pressingOrder(a.item, b.item));
+    photoWatcher.disconnect();
+    list.replaceChildren(...items.map(({ item, facts }) => pressingRow(item, facts)));
+  }
+
+  function pressingRow(item, facts) {
+    const chosen = item.id === vinylDraft.releaseId;
+    const photo = h('div', { class: 'pressing-photo', 'aria-hidden': 'true' });
+    const note = facts.note
+      ? h('p', { class: 'pressing-note' }, ...(facts.colors.length ? [swatchDot(facts.colors)] : []), facts.note)
+      : null;
+    const row = h('li', { class: `pressing-row${chosen ? ' chosen' : ''}` },
+      photo,
+      h('div', { class: 'pressing-text' },
+        h('p', { class: 'pressing-when' }, meta(item.date || 'No date', item.country)),
+        h('p', { class: 'muted small' }, meta(item.labels, item.media)),
+        note),
+      h('button', { type: 'button', class: chosen ? 'small primary' : 'small', 'aria-pressed': String(chosen), onclick: () => choosePressing(item) }, chosen ? 'Yours' : 'This one'));
+    if (item.extraArt) {
+      photo.dataset.release = item.id;
+      if (knownPhotos.has(item.id)) showPressingPhoto(photo, item.id, knownPhotos.get(item.id));
+      else photoWatcher.observe(photo);
+    }
+    return row;
+  }
+
+  // A dot of a pressing's color, or half and half of its two.
+  function swatchDot([color, color2 = color]) {
+    const dot = h('span', { class: 'swatch-dot', 'aria-hidden': 'true' });
+    dot.style.setProperty('--swatch', `linear-gradient(135deg, ${color} 50%, ${color2} 50%)`);
+    return dot;
+  }
+
+  function choosePressing(item) {
+    const facts = pressingFacts(item);
+    // Keep a label photo already looked up for this pressing.
+    const kept = vinylDraft.pressing && vinylDraft.pressing.id === item.id ? vinylDraft.pressing.label : null;
+    vinylDraft.releaseId = item.id;
+    vinylDraft.pressing = { ...facts, label: kept };
+    showPressingPicker(false);
+    renderVinylEditor();
+    if (kept) return;
+    // The label photo shows in the preview as soon as it's read, and is saved with the pressing.
+    readLabel(item.id, facts.colors[0]).then((label) => {
+      if (vinylDraft.releaseId !== item.id || !vinylDraft.pressing) return;
+      vinylDraft.pressing = { ...vinylDraft.pressing, label };
+      renderVinylEditor();
+    }, () => {});
+  }
+
+  // Disc photos in the picker load only for rows scrolled into view, three at a time.
+  const knownPhotos = new Map();
+  const photoQueue = [];
+  let photosLoading = 0;
+  const photoWatcher = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        photoWatcher.unobserve(entry.target);
+        queuePhoto(entry.target);
+      }
+    })
+    : { observe: (el) => queuePhoto(el), unobserve() {}, disconnect() {} };
+
+  function queuePhoto(el) {
+    photoQueue.push(el);
+    pumpPhotos();
+  }
+
+  function pumpPhotos() {
+    while (photosLoading < 3 && photoQueue.length) {
+      const el = photoQueue.shift();
+      if (!el.isConnected) continue;
+      const releaseId = el.dataset.release;
+      photosLoading++;
+      discPhoto(releaseId)
+        .then((image) => {
+          knownPhotos.set(releaseId, image);
+          showPressingPhoto(el, releaseId, image);
+        })
+        .catch(() => {})
+        .finally(() => {
+          photosLoading--;
+          pumpPhotos();
+        });
+    }
+  }
+
+  function showPressingPhoto(el, releaseId, image) {
+    if (!image) return;
+    const img = h('img', { src: V.labelPhotoUrl(releaseId, image), alt: '', decoding: 'async' });
+    img.addEventListener('load', () => img.classList.add('shown'));
+    el.replaceChildren(img);
   }
 
   function deleteEditing() {
@@ -671,7 +926,7 @@
   }
 
   function addFromResult(result) {
-    addWithUndo({
+    const record = addWithUndo({
       artist: result.artist,
       title: result.title,
       year: result.year,
@@ -680,6 +935,8 @@
       releaseGroupId: result.releaseGroupId,
       releaseId: result.releaseId,
     });
+    // A barcode names the exact pressing, so its colors can be looked up straight away.
+    if (record) fillPressing(record);
   }
 
   function onSearchSubmit(event) {
@@ -779,8 +1036,13 @@
     showPick(pick);
   }
 
+  let pickId = null;
+
   function showPick(record) {
     const stage = $('#spin-stage');
+    pickId = record.id;
+    paintPickDisc();
+    fillPressing(record);
     stage.style.setProperty('--label', labelColor(record));
     // The card behind the record fades from the cover's main color, and the record's label matches it.
     tintWithAlbum($('#view-random .random-card'), record, (color) => stage.style.setProperty('--label', color));
@@ -794,6 +1056,86 @@
       h('p', { class: 'pick-meta' }, meta(record.year, record.format)),
       ...(record.notes ? [h('p', { class: 'pick-notes' }, record.notes)] : []));
     $('#spin-btn').textContent = 'Pick another';
+  }
+
+  // The disc beside the sleeve, in the pick's vinyl color with its label. With no label photo or
+  // label color, the label takes the cover's color through --label, which showPick sets.
+  function paintPickDisc() {
+    const record = pickId && store.get(pickId);
+    if (record) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
+  }
+
+  // ---------- Pressings ----------
+
+  // What a pressing's own text says about its vinyl, kept with the record.
+  function pressingFacts(pressing) {
+    const about = meta(mb.yearOf(pressing.date), pressing.country, pressing.labels);
+    return { id: pressing.id, ...V.pressingVinyl(pressing), about, label: null };
+  }
+
+  // Disc photo ids by release, so the picker and the label lookup ask the archive once each.
+  const discPhotos = new Map();
+  function discPhoto(releaseId) {
+    if (!discPhotos.has(releaseId)) {
+      const found = mb.findDiscPhoto(releaseId);
+      discPhotos.set(releaseId, found);
+      found.catch(() => discPhotos.delete(releaseId));
+    }
+    return discPhotos.get(releaseId);
+  }
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`Couldn't load ${url}`));
+      img.src = url;
+    });
+  }
+
+  // The center label from the Cover Art Archive's photo of the disc: { image, crop, color }, each
+  // null when there's no photo, or when the browser wouldn't let the page read it.
+  async function readLabel(releaseId, vinylColor) {
+    const image = await discPhoto(releaseId);
+    if (!image) return { image: null, crop: null, color: null };
+    const img = await loadImage(V.labelPhotoUrl(releaseId, image));
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const found = V.analyzeLabelPhoto(ctx.getImageData(0, 0, canvas.width, canvas.height), { vinylColor });
+      return { image, crop: found.crop, color: found.color };
+    } catch (e) {
+      return { image, crop: null, color: null };
+    }
+  }
+
+  /*
+   * Looks up a record's pressing in the background, when it's known and hasn't been looked up: its
+   * vinyl color from MusicBrainz, then its label from the Cover Art Archive. Each part is kept with the
+   * record once found. A failed lookup is tried again the next time the record shows.
+   */
+  const filling = new Set();
+  async function fillPressing(record) {
+    if (!record.releaseId || filling.has(record.id)) return;
+    let pressing = V.pressingOf(record);
+    if (pressing && pressing.label) return;
+    filling.add(record.id);
+    try {
+      if (!pressing) {
+        pressing = pressingFacts(await mb.getPressing(record.releaseId));
+        store.setPressing(record.id, pressing);
+      }
+      const label = await readLabel(record.releaseId, pressing.colors[0]);
+      store.setPressing(record.id, { ...pressing, label });
+    } catch (e) {
+      // offline or busy: tried again later
+    } finally {
+      filling.delete(record.id);
+    }
   }
 
   // ---------- Discography ----------
@@ -1671,6 +2013,12 @@
   $('#edit-dialog').addEventListener('close', onEditorClosed);
   $('#edit-cancel').addEventListener('click', () => $('#edit-dialog').close('cancel'));
   $('#edit-delete').addEventListener('click', deleteEditing);
+  $('#edit-pressing-btn').addEventListener('click', togglePressingPicker);
+  $('#pressing-filter').addEventListener('input', renderPressingList);
+  for (const field of [$('#vinyl-hex'), $('#vinyl-hex-2')]) {
+    field.addEventListener('input', typeHex);
+    field.addEventListener('change', typeHex);
+  }
   $('#edit-discography').addEventListener('click', () => {
     const record = store.get(editingId);
     $('#edit-dialog').close('discography');
@@ -1706,6 +2054,7 @@
     renderResults();
     renderDiscography();
     if (currentView() === 'random') renderRandomFilters();
+    paintPickDisc();
     if (currentView() === 'discography') renderDiscoArtists();
     // Records waiting for a lookup, from a backup or an edit, start one. Not after an error, though:
     // that waits for "Try again".
