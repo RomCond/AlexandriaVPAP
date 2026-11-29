@@ -1446,7 +1446,7 @@
     if (isWish) {
       return h('div', { class: 'record-end' },
         h('button', { type: 'button', class: 'link', id: 'record-to-collection', onclick: () => wishToCollection(record) }, 'Move to collection'),
-        h('button', { type: 'button', class: 'link danger', id: 'record-remove', onclick: () => removeWishFromPage(record) }, 'Remove from wishlist'));
+        h('button', { type: 'button', class: 'link danger', id: 'record-remove', onclick: () => removeWishFromPage(record) }, 'Remove'));
     }
     return h('div', { class: 'record-end' },
       h('button', { type: 'button', class: 'link', id: 'record-to-wishlist', onclick: () => recordToWishlist(record) }, 'Move to wishlist'),

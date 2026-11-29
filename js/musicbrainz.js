@@ -794,39 +794,41 @@
   /*
    * Tracks grouped the way they sit on the record: [{ side, label, tracks, length }]. Vinyl numbers
    * its tracks by side, like "A1" or "B3", and some pressings spell the side out as on the sleeve,
-   * like "ONE 1" and "TWO 1". Those group by side, in the order the sides first come, and a spelled
-   * out side's tracks show just their number. Tracks numbered 1, 2, 3 group by medium instead, as
-   * "Disc 1" and so on, or one group with no label when there's a single medium. length is the
-   * side's running time in milliseconds, or null when a track has no length.
+   * like "ONE 1" and "TWO 1". A medium numbered that way groups by side, and a spelled out side's
+   * tracks show just their number. A medium numbered 1, 2, 3, like the CD in a box set, is one
+   * group: "Disc 2" and so on, or no label when it's the only medium. length is the group's
+   * running time in milliseconds, or null when a track has no length.
    */
   const SIDE_NUMBER = /^([A-Z]+)(?:[\s.\-]*(\d.*))?$/i;
 
   function groupSides(media) {
     const discs = (media || []).length;
-    const tracks = (media || []).flatMap((medium, m) => (medium.tracks || []).map((track) => ({ ...track, medium: m })));
-    const bySide = tracks.length > 0 && tracks.every((track) => SIDE_NUMBER.test(String(track.number || '').trim()));
     const groups = [];
     const byKey = new Map();
-    for (const track of tracks) {
-      let key = `disc-${track.medium}`;
-      let number = track.number;
-      let label = discs > 1 ? `Disc ${track.medium + 1}` : '';
-      let side = null;
-      if (bySide) {
-        const [, letters, rest] = SIDE_NUMBER.exec(String(track.number).trim());
-        side = letters.toUpperCase();
-        key = side;
-        const word = side.length > 2;
-        label = `Side ${word ? side.charAt(0) + side.slice(1).toLowerCase() : side}`;
-        if (word) number = rest || side;
+    (media || []).forEach((medium, m) => {
+      const tracks = medium.tracks || [];
+      const bySide = tracks.length > 0 && tracks.every((track) => SIDE_NUMBER.test(String(track.number || '').trim()));
+      for (const track of tracks) {
+        let key = `disc-${m}`;
+        let number = track.number;
+        let label = discs > 1 ? `Disc ${m + 1}` : '';
+        let side = null;
+        if (bySide) {
+          const [, letters, rest] = SIDE_NUMBER.exec(String(track.number).trim());
+          side = letters.toUpperCase();
+          key = `side-${side}`;
+          const word = side.length > 2;
+          label = `Side ${word ? side.charAt(0) + side.slice(1).toLowerCase() : side}`;
+          if (word) number = rest || side;
+        }
+        if (!byKey.has(key)) {
+          const group = { side, label, tracks: [] };
+          byKey.set(key, group);
+          groups.push(group);
+        }
+        byKey.get(key).tracks.push({ number, title: track.title, length: track.length });
       }
-      if (!byKey.has(key)) {
-        const group = { side, label, tracks: [] };
-        byKey.set(key, group);
-        groups.push(group);
-      }
-      byKey.get(key).tracks.push({ number, title: track.title, length: track.length });
-    }
+    });
     for (const group of groups) {
       group.length = group.tracks.every((track) => track.length) ? group.tracks.reduce((sum, track) => sum + track.length, 0) : null;
     }
@@ -848,14 +850,16 @@
   }
 
   // The release whose tracklist stands for an album when you haven't said which pressing you have:
-  // the earliest official vinyl release, or the earliest release when none is on vinyl. Also says how
+  // the earliest release on vinyl alone, then the earliest with any vinyl, then the earliest of all. Also says how
   // many vinyl pressings MusicBrainz lists. One request, of up to 100 releases.
   async function pickAlbumRelease(releaseGroupId, { signal } = {}) {
     const data = await get('release', { 'release-group': releaseGroupId, inc: PRESSING_INC, limit: 100 }, signal);
     const releases = (data.releases || []).filter((release) => !SKIPPED_STATUSES.includes(release.status));
     const vinyl = releases.filter(isVinylRelease);
+    // A plain vinyl pressing stands for the album better than a box set that adds CDs.
+    const vinylOnly = vinyl.filter((release) => formatsOf(release).every((format) => ANY_VINYL.test(format)));
     const byDate = (a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.status === 'Official' ? -1 : 0) - (b.status === 'Official' ? -1 : 0);
-    const pick = (vinyl.length ? vinyl : releases).slice().sort(byDate)[0];
+    const pick = (vinylOnly.length ? vinylOnly : vinyl.length ? vinyl : releases).slice().sort(byDate)[0];
     return { releaseId: pick ? pick.id : null, vinylCount: vinyl.length, total: data['release-count'] || releases.length };
   }
 

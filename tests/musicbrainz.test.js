@@ -677,6 +677,7 @@ test('groupSides falls back to discs, and leaves out a side\'s length when a tra
   assert.deepEqual(mb.groupSides([{ tracks: [t('1')] }, { tracks: [t('1'), t('2', null)] }]).map((g) => [g.label, g.length]), [['Disc 1', 60000], ['Disc 2', null]]);
   assert.deepEqual(mb.groupSides([{ tracks: [t('A'), t('AA')] }]).map((g) => g.label), ['Side A', 'Side AA'], 'a single\'s A and AA sides');
   assert.deepEqual(mb.groupSides([{ tracks: [t('A1'), t('2')] }]).map((g) => g.label), [''], 'mixed numbering is one list');
+  assert.deepEqual(mb.groupSides([{ tracks: [t('A1'), t('B1')] }, { tracks: [t('1'), t('2')] }]).map((g) => [g.label, g.tracks.length]), [['Side A', 1], ['Side B', 1], ['Disc 2', 2]], 'an LP and a CD in one set');
   assert.deepEqual(mb.groupSides([]), []);
   assert.deepEqual(mb.groupSides(undefined), []);
 });
@@ -710,6 +711,8 @@ test('pickAlbumRelease takes the earliest vinyl release, and counts the vinyl pr
   assert.deepEqual(await mb.pickAlbumRelease('rg'), { releaseId: 'lp-1', vinylCount: 3, total: 5 });
   t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [release('cd2', '2001', 'CD'), release('cd1', '1999', 'CD')] }));
   assert.equal((await mb.pickAlbumRelease('rg')).releaseId, 'cd1', 'the earliest release when none is on vinyl');
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [{ id: 'box', date: '2007-12-03', status: 'Official', media: [{ format: '12" Vinyl' }, { format: 'CD' }] }, release('lp', '2008-01-01', '12" Vinyl')] }));
+  assert.equal((await mb.pickAlbumRelease('rg')).releaseId, 'lp', 'a plain LP over an earlier box set with a CD');
 });
 
 test('getCoverArtList trims the archive\'s list of photos', async (t) => {

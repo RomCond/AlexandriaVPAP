@@ -1763,7 +1763,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
    beside it ("out"), the record back in the sleeve ("cover"), and the sleeve slid down out of view
    ("disc"). The sleeve is 64% of the width and the record 60%; centered, each moves by half of
    what's left over. The bottom edge clips the sleeve as it slides away; the other edges leave room
-   for its shadow. */
+   for its shadow, and the bottom a little room for it too. */
 .record-art {
   position: relative;
   display: block;
@@ -1774,7 +1774,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
   border: 0;
   border-radius: 6px;
   background: none;
-  clip-path: inset(-40px -40px 0 -40px);
+  clip-path: inset(-40px -40px -30px -40px);
   cursor: pointer;
 }
 
