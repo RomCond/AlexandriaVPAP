@@ -1,0 +1,6411 @@
+{
+  "random": [
+    {
+      "discogsId": 28446694,
+      "year": 2023,
+      "country": "US",
+      "artist": "Various",
+      "title": "Eccentric Northern Soul",
+      "formats": "1xVinyl",
+      "barcode": "825764750745",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Various - Eccentric Northern Soul",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Compilation",
+            "Limited Edition"
+          ],
+          "year": "2023"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Various Eccentric Northern Soul",
+        "top3": [
+          "Various Artists - Eccentric Northern Soul",
+          "Soul Survivors - Soul Survivors",
+          "Various Artists - Eccentric Deep Soul"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "discogsId": 6913698,
+      "year": 2015,
+      "country": "US",
+      "artist": "Foo Fighters",
+      "title": "Songs From The Laundry Room",
+      "formats": "1xVinyl",
+      "barcode": "888750705617",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 5,
+        "first": {
+          "title": "Foo Fighters - Songs From The Laundry Room",
+          "format": [
+            "Vinyl",
+            "10\"",
+            "33 ⅓ RPM",
+            "Limited Edition",
+            "Repress"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Foo Fighters Songs From The Laundry Room",
+        "top3": [
+          "Foo Fighters - Songs From the Laundry Room",
+          "Foo Fighters - Foo Fighters",
+          "Foo Fighters - The Essential Foo Fighters"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "discogsId": 13217660,
+      "year": 2019,
+      "country": "Germany",
+      "artist": "Señor Karōshi",
+      "title": "... Oder Deswegen",
+      "formats": "1xVinyl",
+      "barcode": "4250137289052",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Señor Karōshi - ... Oder Deswegen",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2019"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Señor Karōshi ... Oder Deswegen",
+        "top3": [
+          "Karoshi - Karoshi",
+          "Señor Karōshi - Egosystem",
+          "... / ... / ... / ... / ... / ... / ... / ... / - ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... / ... /"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "discogsId": 37710,
+      "year": 1998,
+      "country": "Netherlands",
+      "artist": "λ Lambda",
+      "title": "NY",
+      "formats": "1xVinyl",
+      "barcode": "8713748980153",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "λ Lambda* - NY",
+          "format": [
+            "Vinyl",
+            "12\""
+          ],
+          "year": "1998"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "discogsId": 6493328,
+      "year": 2014,
+      "country": "US",
+      "artist": "Stubb",
+      "title": "Cry Of The Ocean",
+      "formats": "1xVinyl",
+      "barcode": "853843002508",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Stubb - Cry Of The Ocean",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Test Pressing"
+          ],
+          "year": "2014"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Stubb Cry Of The Ocean",
+        "top3": [
+          "Stubb - Cry of the Ocean",
+          "Stubb - Stubb",
+          "Billy Ocean - Billy Ocean"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "discogsId": 4904444,
+      "year": null,
+      "country": "UK",
+      "artist": "Triumph",
+      "title": "Progressions Of Power",
+      "formats": "1xVinyl",
+      "barcode": "5011781185218",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Triumph (2) - Progressions Of Power",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue"
+          ]
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Triumph Progressions Of Power",
+        "top3": [
+          "Triumph - Progressions of Power",
+          "Circus of Power - Circus of Power",
+          "Tower of Power - Tower of Power"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "discogsId": 6594368,
+      "year": 2014,
+      "country": "UK",
+      "artist": "Karen Harding",
+      "title": "Say Something",
+      "formats": "1xVinyl",
+      "barcode": "602547022967",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Karen Harding - Say Something",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "45 RPM",
+            "Single"
+          ],
+          "year": "2014"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Karen Harding Say Something",
+        "top3": [
+          "Aldous Harding - Aldous Harding",
+          "Something Special - Something Special",
+          "Karen Carpenter - Karen Carpenter"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "discogsId": 3935634,
+      "year": 1993,
+      "country": "Germany",
+      "artist": "C. U. S",
+      "title": "Der Imperator Schlägt Zurück",
+      "formats": "1xVinyl",
+      "barcode": "4016886100518",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "C.U.S* - Der Imperator Schlägt Zurück",
+          "format": [
+            "Vinyl",
+            "12\""
+          ],
+          "year": "1993"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "C. U. S Der Imperator Schlägt Zurück",
+        "top3": [
+          "Zurück Placenta - Zurück Placenta",
+          "P. U. S. - P. U. S.",
+          "Casanovas Schwule Seite - Das Rock'n'Roll Imperium schlägt zurück"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "discogsId": 3132413,
+      "year": 1989,
+      "country": "Yugoslavia",
+      "artist": "Samantha Fox",
+      "title": "I Wanna Have Some Fun",
+      "formats": "1xVinyl",
+      "barcode": "8600278220654",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Samantha Fox - I Wanna Have Some Fun",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Stereo"
+          ],
+          "year": "1989"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "discogsId": 1462066,
+      "year": 1989,
+      "country": "France",
+      "artist": "Ed Starink",
+      "title": "Synthétiseur - Les Plus Grands Thèmes",
+      "formats": "1xVinyl",
+      "barcode": "3351471456115",
+      "mb": {
+        "found": true,
+        "count": 2,
+        "appResults": 2,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 4,
+        "first": {
+          "title": "Ed Starink - Synthesizer Greatest",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "1989"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "discogsId": 5134474,
+      "year": 2013,
+      "country": "Canada",
+      "artist": "Art Department",
+      "title": "Sun Comes Up",
+      "formats": "1xVinyl",
+      "barcode": "5060247389813",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Art Department (2) - Sun Comes Up",
+          "format": [
+            "Vinyl",
+            "12\""
+          ],
+          "year": "2013"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Art Department Sun Comes Up",
+        "top3": [
+          "S.E.X. Department - S.E.X. Department",
+          "Grin Department - Grin Dept.",
+          "Eastern Department - Eastern Department"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "discogsId": 347589,
+      "year": 2000,
+      "country": "Europe",
+      "artist": "Hagalaz' Runedance",
+      "title": "Volven",
+      "formats": "1xVinyl",
+      "barcode": "8715392200212",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 4,
+        "first": {
+          "title": "Hagalaz' Runedance - Volven",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2000"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Hagalaz' Runedance Volven",
+        "top3": [
+          "Hagalaz’ Runedance - Volven",
+          "Hagalaz’ Runedance - Frigga’s Web",
+          "Hagalaz’ Runedance - Urd - That Which Was"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "discogsId": 8901352,
+      "year": 2005,
+      "country": "Italy",
+      "artist": "Noyses",
+      "title": "What I Found",
+      "formats": "1xVinyl",
+      "barcode": "8022745026673",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Noyses - What I Found",
+          "format": [
+            "Vinyl",
+            "12\""
+          ],
+          "year": "2005"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Noyses What I Found",
+        "top3": [
+          "FOUND - Found Can Move",
+          "What I Want - What I Want",
+          "New Found Glory - New Found Glory"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "discogsId": 5318114,
+      "year": 2014,
+      "country": "UK",
+      "artist": "Claudia (6) Cizinha",
+      "title": "Deixa Eu Dizer / Prá Fazer Um Samba",
+      "formats": "1xVinyl",
+      "barcode": "4018939179489",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Claudia (6) / Cizinha - Deixa Eu Dizer / Prá Fazer Um Samba",
+          "format": [
+            "Vinyl",
+            "7\"",
+            "45 RPM",
+            "Single"
+          ],
+          "year": "2014"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Claudia (6) Cizinha Deixa Eu Dizer / Prá Fazer Um Samba",
+        "top3": [
+          "Claudia - Deixa Eu Dizer",
+          "Claudia - Claudia",
+          "Wilson das Neves - Pra Gente Fazer Mais Um Samba"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "discogsId": 33020628,
+      "year": 2025,
+      "country": "US",
+      "artist": "Midlake",
+      "title": "The Trials Of Van Occupanther",
+      "formats": "1xVinyl",
+      "barcode": "760137168607",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Midlake - The Trials Of Van Occupanther",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Limited Edition",
+            "Reissue",
+            "Remastered",
+            "Repress"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Midlake The Trials Of Van Occupanther",
+        "top3": [
+          "Midlake - The Trials of Van Occupanther",
+          "Van Morrison - The Best of Van Morrison",
+          "Van Halen - Van Halen"
+        ],
+        "albumInTop3": true
+      }
+    }
+  ],
+  "search": [
+    {
+      "era": "2015+",
+      "discogsId": 7215812,
+      "year": 2015,
+      "country": "Netherlands",
+      "artist": "Hans Vandenburg",
+      "title": "Dig It Yourself",
+      "formats": "Vinyl,LP",
+      "barcode": "8716059005416",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 4,
+        "first": {
+          "title": "Hans Vandenburg - Dig It Yourself",
+          "format": [
+            "File",
+            "MP3"
+          ],
+          "year": "2015"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Hans Vandenburg Dig It Yourself",
+        "top3": [
+          "Hans Vandenburg - Dig It Yourself",
+          "Dig - Dig",
+          "Melt Yourself Down - Melt Yourself Down"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 7665142,
+      "year": 2015,
+      "country": "US",
+      "artist": "G. Love & Special Sauce",
+      "title": "Love Saves The Day",
+      "formats": "Vinyl,LP",
+      "barcode": "602547525109",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "G. Love & Special Sauce - Love Saves The Day",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "2015"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "G. Love & Special Sauce Love Saves The Day",
+        "top3": [
+          "G. Love & Special Sauce - Love Saves the Day",
+          "G. Love & Special Sauce - G. Love and Special Sauce",
+          "Love - Love"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 6922936,
+      "year": 2015,
+      "country": "US",
+      "artist": "Avid Dancer",
+      "title": "1st Bath",
+      "formats": "Vinyl,LP",
+      "barcode": "855579005051",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Avid Dancer - 1st Bath",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "2015"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Avid Dancer 1st Bath",
+        "top3": [
+          "Avid Dancer - 1st Bath",
+          "maudlin of the Well - Bath",
+          "Alien Sex Fiend - Acid Bath"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 7165299,
+      "year": 2015,
+      "country": "Benelux",
+      "artist": "Birth Of Joy",
+      "title": "Live At Ubu",
+      "formats": "Vinyl,LP",
+      "barcode": "886922688614",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Birth Of Joy - Live At Ubu",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "2015"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 14356687,
+      "year": 2019,
+      "country": "US",
+      "artist": "Odyssey",
+      "title": "Setting Forth",
+      "formats": "Vinyl,LP,Album,Reissue",
+      "barcode": "778578310219",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Odyssey (22) - Setting Forth",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Limited Edition",
+            "Reissue"
+          ],
+          "year": "2019"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Odyssey Setting Forth",
+        "top3": [
+          "Odyssey - Setting Forth",
+          "The Verve - Forth",
+          "Forth Wanderers - Forth Wanderers"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 15853744,
+      "year": 2019,
+      "country": "Germany",
+      "artist": "Various",
+      "title": "2009-2019 // Ten Years Of Rock & Roll",
+      "formats": "Vinyl,LP,Compilation,Stereo",
+      "barcode": "4029759144113",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Various - 2009-2019 // Ten Years Of Rock & Roll",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Compilation",
+            "Stereo"
+          ],
+          "year": "2019"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Various 2009-2019 // Ten Years Of Rock & Roll",
+        "top3": [
+          "Rock Roll & Remember - Rock Roll & Remember",
+          "Ten Years After - Ten Years After",
+          "Ten Years After - Rock & Roll Music to the World"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 13271690,
+      "year": 2019,
+      "country": "Germany",
+      "artist": "Ravager",
+      "title": "Thrashletics",
+      "formats": "Vinyl,LP,Album,Stereo",
+      "barcode": "4260592240093",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Ravager (4) - Thrashletics",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Limited Edition",
+            "Numbered"
+          ],
+          "year": "2019"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Ravager Thrashletics",
+        "top3": [
+          "Ravager - Thrashletics",
+          "Ravager - Storm of Sin",
+          "Ravager - Nazxzgul Rising"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 14041411,
+      "year": 2019,
+      "country": "USA & Europe",
+      "artist": "Bon Iver",
+      "title": "i,i",
+      "formats": "Vinyl,LP,Album,Stereo",
+      "barcode": "656605235011",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Bon Iver - i,i",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Club Edition",
+            "Deluxe Edition",
+            "Limited Edition",
+            "Numbered"
+          ],
+          "year": "2019"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Bon Iver i,i",
+        "top3": [
+          "Bon Iver - i,i",
+          "Bon Bon Vivant - If Ever I Cease To Love",
+          "Bon Iver - Bon Iver, Bon Iver"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 11065063,
+      "year": 2017,
+      "country": "US",
+      "artist": "Polyrhythmics",
+      "title": "Caldera",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "616892527244",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Polyrhythmics - Caldera",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Polyrhythmics Caldera",
+        "top3": [
+          "Polyrhythmics - Caldera",
+          "Caldera - Caldera",
+          "Polyrhythmics - Libra Stripes"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 36342901,
+      "year": 2017,
+      "country": "Europe",
+      "artist": "Calvin Harris",
+      "title": "Funk Wav Bounces Vol. 1",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "889854434212",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 5,
+        "first": {
+          "title": "Calvin Harris - Funk Wav Bounces Vol. 1",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 10624534,
+      "year": 2017,
+      "country": "Germany",
+      "artist": "Liquid Phonk",
+      "title": "In The End There Is A Smile",
+      "formats": "Vinyl,12\"",
+      "barcode": "673794249810",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Liquid Phonk - In The End There Is A Smile",
+          "format": [
+            "Vinyl",
+            "12\""
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Liquid Phonk In The End There Is A Smile",
+        "top3": [
+          "Liquid - Liquid Is Liquid",
+          "Smile - Smile",
+          "Liquid Liquid - Liquid Liquid"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 11343209,
+      "year": 2017,
+      "country": "US",
+      "artist": "Marcos Valle",
+      "title": "Previsão Do Tempo",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "826853009317",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Marcos Valle - Previsão Do Tempo",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Marcos Valle Previsão Do Tempo",
+        "top3": [
+          "Marcos Valle - Previsão do tempo",
+          "Marcos Valle - Marcos Valle",
+          "Marcos Valle - Marcos Valle"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 31763762,
+      "year": 2024,
+      "country": "Australia & New Zealand",
+      "artist": "Fontaines D.C.",
+      "title": "Romance",
+      "formats": "Vinyl,LP,Album,Stereo",
+      "barcode": "191404143612",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 6,
+        "first": {
+          "title": "Fontaines D.C. - Romance",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Stereo"
+          ],
+          "year": "2024"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Fontaines D.C. Romance",
+        "top3": [
+          "Fontaines D.C. - Romance",
+          "Fontaines D.C. - Dopamine Chamber",
+          "Fontaines D.C. - A Hero’s Death"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 37968489,
+      "year": 2024,
+      "country": "US",
+      "artist": "Sarah McLachlan",
+      "title": "Wintersong",
+      "formats": "Vinyl,LP,Album,Reissue",
+      "barcode": "196588928710",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Sarah McLachlan - Wintersong",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue"
+          ],
+          "year": "2024"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Sarah McLachlan Wintersong",
+        "top3": [
+          "Sarah McLachlan - Wintersong",
+          "Sarah Vaughan - Sarah Vaughan",
+          "Sarah McLachlan - Better Broken"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 32095617,
+      "year": 2024,
+      "country": "US",
+      "artist": "Halsey",
+      "title": "The Great Impersonator",
+      "formats": "Vinyl,LP,Album,Stereo",
+      "barcode": "198028313513",
+      "mb": {
+        "found": true,
+        "count": 2,
+        "appResults": 2,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 4,
+        "first": {
+          "title": "Halsey - The Great Impersonator",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2024"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 30278108,
+      "year": 2024,
+      "country": "Denmark",
+      "artist": "Various",
+      "title": "Tangokat",
+      "formats": "Vinyl,LP,Album,Reissue",
+      "barcode": "196588581717",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Various - Tangokat",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue"
+          ],
+          "year": "2024"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Various Tangokat",
+        "top3": [
+          "Various Artists - Various III",
+          "Leonard Cohen - Various Positions",
+          "Various Artists - Various"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 34509922,
+      "year": 2025,
+      "country": "Worldwide",
+      "artist": "Burna Boy",
+      "title": "No Sign Of Weakness",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "075678600180",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Burna Boy - No Sign Of Weakness",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Burna Boy No Sign Of Weakness",
+        "top3": [
+          "Burna Boy - No Sign of Weakness",
+          "Burna Boy - Twice as Tall",
+          "Burna Boy - Outside"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 35500807,
+      "year": 2025,
+      "country": "UK",
+      "artist": "Sunbörn Meets Clap! Clap!",
+      "title": "Earth Is Begging",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "5050580857216",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Sunbörn Meets Clap! Clap! - Earth Is Begging",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Sunbörn Meets Clap! Clap! Earth Is Begging",
+        "top3": [
+          "Sunbörn Meets Clap! Clap! - Earth Is Begging",
+          "Clap Your Hands Say Yeah - Clap Your Hands Say Yeah",
+          "Soul Clap - Soul Clap"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 33219759,
+      "year": 2025,
+      "country": "France",
+      "artist": "Marcel Et Son Orchestre",
+      "title": "C'est Pas À Vous Qu'ça M'arriverait",
+      "formats": "Vinyl,LP,Stereo",
+      "barcode": "3760068973865",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Marcel Et Son Orchestre* - C'est Pas À Vous Qu'ça M'arriverait",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Stereo"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Marcel Et Son Orchestre C'est Pas À Vous Qu'ça M'arriverait",
+        "top3": [
+          "Marcel et son orchestre - C'est pas à vous qu'ça m'arriverait",
+          "Marcel et son orchestre - Crâne pas, t’es chauve !",
+          "Marcel et son Orchestre - Sale bâtard"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 35772751,
+      "year": 2025,
+      "country": "US",
+      "artist": "Mavis Staples",
+      "title": "Sad And Beautiful World",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "045778807819",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 5,
+        "first": {
+          "title": "Mavis Staples - Sad And Beautiful World",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Limited Edition"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Mavis Staples Sad And Beautiful World",
+        "top3": [
+          "Mavis Staples - Sad and Beautiful World",
+          "Mavis Staples - Mavis Staples",
+          "Mavis Staples - If All I Was Was Black"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 35566444,
+      "year": 2025,
+      "country": "UK",
+      "artist": "A'Bear",
+      "title": "Altered Fetes",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "5060889590646",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "A'Bear - Altered Fetes",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "A'Bear Altered Fetes",
+        "top3": [
+          "A'Bear - Altered Fetes",
+          "Altered Images - Don't Talk to Me About Love",
+          "Altered:Carbon - Altered:Carbon"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 33138147,
+      "year": 2025,
+      "country": "US",
+      "artist": "Jules Reidy",
+      "title": "Ghost/Spirit",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "790377061819",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Jules Reidy* - Ghost/Spirit",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Jules Reidy Ghost/Spirit",
+        "top3": [
+          "Jules Reidy - Ghost / Spirit",
+          "Spirit - Spirit",
+          "Spirit - The Best of Spirit"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 33788349,
+      "year": 2025,
+      "country": "Germany",
+      "artist": "Various",
+      "title": "One Hundred",
+      "formats": "Vinyl,12\",Compilation",
+      "barcode": "8721253362272",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Various - One Hundred",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "Compilation"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Various One Hundred",
+        "top3": [
+          "Various Artists - One Hundred",
+          "Various Artists - One Hundred Compilation",
+          "Various Artists - One Hundred Fifty"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 32992617,
+      "year": 2025,
+      "country": "UK",
+      "artist": "Decius",
+      "title": "Decius Vol. II (Splendour & Obedience)",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "843190013616",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Decius - Decius Vol. II (Splendour & Obedience)",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Decius Decius Vol. II (Splendour & Obedience)",
+        "top3": [
+          "Decius - Decius, Vol. II: Splendour & Obedience",
+          "Decius - Decius, Vol. I",
+          "Boyz II Men - II"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 26389919,
+      "year": 2017,
+      "country": "USA & Europe",
+      "artist": "Dead Can Dance",
+      "title": "Aion",
+      "formats": "Vinyl,LP,Album,Reissue",
+      "barcode": "652637363913",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 5,
+        "first": {
+          "title": "Dead Can Dance - Aion",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 10876822,
+      "year": 2017,
+      "country": "US",
+      "artist": "Balmorhea",
+      "title": "Clear Language",
+      "formats": "Vinyl,LP,Limited Edition,Numbered",
+      "barcode": "616892513841",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Balmorhea - Clear Language",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Limited Edition",
+            "Numbered"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Balmorhea Clear Language",
+        "top3": [
+          "Balmorhea - Clear Language",
+          "Balmorhea - Clear Language: Reworked",
+          "Balmorhea - Balmorhea"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 10849932,
+      "year": 2017,
+      "country": "Canada",
+      "artist": "Tambour",
+      "title": "Chapitres",
+      "formats": "Vinyl,12\",Limited Edition,Numbered",
+      "barcode": "722056177221",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 4,
+        "first": {
+          "title": "Tambour (2) - Chapitres",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "Limited Edition",
+            "Numbered"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Tambour Chapitres",
+        "top3": [
+          "Bertrand Belin - Tambour Vision",
+          "Henri Dès - Henri Dès, Volume 6: Le Beau Tambour",
+          "La Souris Déglinguée - Tambour et soleil"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 11891576,
+      "year": 2017,
+      "country": "US",
+      "artist": "Colleen",
+      "title": "A Flame My Love, A Frequency",
+      "formats": "Vinyl,LP,Album,Limited Edition",
+      "barcode": "790377044911",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 5,
+        "first": {
+          "title": "Colleen - A Flame My Love, A Frequency",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Limited Edition"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Colleen A Flame My Love, A Frequency",
+        "top3": [
+          "Colleen - A Flame My Love, a Frequency",
+          "A - A vs. Monkey Kong",
+          "“A” Train - “A” Train"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 16114684,
+      "year": 2020,
+      "country": "Portugal",
+      "artist": "Samuel Úria",
+      "title": "Canções do Pós-Guerra",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "5605231093217",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Samuel Úria - Canções do Pós-Guerra",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2020"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Samuel Úria Canções do Pós-Guerra",
+        "top3": [
+          "Samuel Úria - Canções do Pós-Guerra",
+          "Pa-Dö-Dő - Pa-Dö-Dő",
+          "Samuel Prody - Samuel Prody"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 16347252,
+      "year": 2020,
+      "country": "Germany",
+      "artist": "Martin Brugger",
+      "title": "Music For Video Stores",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "4251804123365",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Martin Brugger (4) - Music For Video Stores",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2020"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Martin Brugger Music For Video Stores",
+        "top3": [
+          "Martin Brugger - Music for Video Stores",
+          "Ricky Martin - Ricky Martin",
+          "Roni Martin - Roni Martin"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 14147052,
+      "year": 2020,
+      "country": "Netherlands",
+      "artist": "Lian Ray",
+      "title": "Rose",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "8718857622116",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Lian Ray - Rose",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2020"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Lian Ray Rose",
+        "top3": [
+          "Lian Ray - Rose",
+          "Lian Ray - Rose",
+          "LIAN - LIAN"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 14909515,
+      "year": 2020,
+      "country": "US",
+      "artist": "Anna Ash",
+      "title": "L​.​A. Flame ",
+      "formats": "Vinyl,LP",
+      "barcode": "701822776172",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Anna Ash - L​.​A. Flame ",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "2020"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Anna Ash L​.​A. Flame ",
+        "top3": [
+          "Flame - Flame",
+          "Anna Ash - L.A. Flame",
+          "Flame - Flame"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 38690184,
+      "year": 2025,
+      "country": "Sweden",
+      "artist": "Viktor Norén",
+      "title": "I Mina Drömmars Land",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "7332181130027",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Viktor Norén* - I Mina Drömmars Land",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Viktor Norén I Mina Drömmars Land",
+        "top3": [
+          "Viktor Norén - I mina drömmars land",
+          "Oh Land - Oh Land",
+          "Mina - Mina canta i Beatles"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 33495011,
+      "year": 2025,
+      "country": "US",
+      "artist": "David Ramirez",
+      "title": "All The Not So Gentle Reminders",
+      "formats": "Vinyl,LP,Stereo",
+      "barcode": "677967250115",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "David Ramirez (2) - All The Not So Gentle Reminders",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Stereo"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "David Ramirez All The Not So Gentle Reminders",
+        "top3": [
+          "David Ramirez - All The Not So Gentle Reminders",
+          "Gentle Giant - Gentle Giant",
+          "What So Not - Not All the Beautiful Things"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 35157592,
+      "year": 2025,
+      "country": "US",
+      "artist": "The Favors",
+      "title": "The Dream",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "602478474033",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "The Favors (2) - The Dream",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "The Favors The Dream",
+        "top3": [
+          "The Favors - The Dream",
+          "The Dream Academy - The Dream Academy",
+          "Electronic Dream Foundation - The Dream"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 34396240,
+      "year": 2025,
+      "country": "Sweden",
+      "artist": "Laleh",
+      "title": "Jag Är",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "726529531855",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Laleh - Jag Är",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Laleh Jag Är",
+        "top3": [
+          "Laleh - Jag är",
+          "Laleh - Laleh",
+          "Laleh - Colors"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 32402676,
+      "year": 2024,
+      "country": "US",
+      "artist": "Half Dizzy, The Boy Detective",
+      "title": "The Faceless / For The Record, I'm Not A Cannibal Anymore",
+      "formats": "Vinyl,7\",33 ⅓ RPM,Single,Limited Edition",
+      "barcode": "760137170174",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 5,
+        "first": {
+          "title": "Half Dizzy / The Boy Detective - The Faceless / For The Record, I'm Not A Cannibal Anymore",
+          "format": [
+            "Vinyl",
+            "7\"",
+            "33 ⅓ RPM",
+            "Single"
+          ],
+          "year": "2024"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Half Dizzy, The Boy Detective The Faceless / For The Record, I'm Not A Cannibal Anymore",
+        "top3": [
+          "Detective - Detective",
+          "half-boy - half-boy",
+          "The Other Half - The Other Half"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 31836821,
+      "year": 2024,
+      "country": "Brazil",
+      "artist": "ForFun",
+      "title": "Polisenso",
+      "formats": "Vinyl,LP,Album,Limited Edition,Remastered",
+      "barcode": "7898324311956",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "ForFun - Polisenso",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Limited Edition",
+            "Remastered"
+          ],
+          "year": "2024"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "ForFun Polisenso",
+        "top3": [
+          "Forfun - Polisenso",
+          "Forfun - Alegria compartilhada",
+          "Forfun - Das pistas de skate às pistas de dança"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 32585853,
+      "year": 2024,
+      "country": "US",
+      "artist": "Luca Prodan",
+      "title": "Time Fate Love",
+      "formats": "Vinyl,LP,Deluxe Edition,Remastered,Stereo",
+      "barcode": "659696561014",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Luca Prodan - Time Fate  Love ",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Deluxe Edition",
+            "Limited Edition",
+            "Remastered",
+            "Stereo"
+          ],
+          "year": "2024"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Luca Prodan Time Fate Love",
+        "top3": [
+          "Luca Prodan - Time, Fate, Love",
+          "Love - Love",
+          "Love Spit Love - Love Spit Love"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 30968857,
+      "year": 2024,
+      "country": "France",
+      "artist": "Flox",
+      "title": "In Dub",
+      "formats": "Vinyl,LP,Album,Record Store Day,Limited Edition",
+      "barcode": "3516628435317",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Flox - In Dub",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Record Store Day",
+            "Limited Edition"
+          ],
+          "year": "2024"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Flox In Dub",
+        "top3": [
+          "Flox - In Dub",
+          "Dubtrak - Be in the Flow",
+          "Dub Syndicate - The Pounding System (Ambience in Dub)"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 11213192,
+      "year": 2017,
+      "country": "Sweden",
+      "artist": "Håkan Hellström",
+      "title": "Ett Kolikbarns Bekännelser",
+      "formats": "Vinyl,LP,Album,Reissue",
+      "barcode": "7393210566248",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Håkan Hellström - Ett Kolikbarns Bekännelser",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Håkan Hellström Ett Kolikbarns Bekännelser",
+        "top3": [
+          "Håkan Hellström - Ett kolikbarns bekännelser",
+          "Håkan Hellström - Du gamla du fria",
+          "Håkan Hellström - Illusioner"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 11044014,
+      "year": 2017,
+      "country": "USA & Europe",
+      "artist": "Tommy Stewart's Dyerwulf",
+      "title": "Tommy Stewart's Dyerwulf",
+      "formats": "Vinyl,LP,Album,Numbered",
+      "barcode": "191061298441",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 5,
+        "first": {
+          "title": "Bludy Gyres - Echoes Of A Distant Scream",
+          "format": [
+            "CD",
+            "Album",
+            "Limited Edition"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Tommy Stewart's Dyerwulf Tommy Stewart's Dyerwulf",
+        "top3": [
+          "Tommy Stewart’s Dyerwulf - Tommy Stewart’s Dyerwulf",
+          "Tommy february⁶ - Tommy airline",
+          "Tommy Turrentine - Tommy Turrentine"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 10472217,
+      "year": 2017,
+      "country": "Europe",
+      "artist": "Rotting Christ",
+      "title": "Non Serviam",
+      "formats": "Vinyl,LP,Album,Reissue",
+      "barcode": "801056864314",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Rotting Christ - Non Serviam",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 10718306,
+      "year": 2017,
+      "country": "US",
+      "artist": "The Yawpers",
+      "title": "Boy In A Well",
+      "formats": "Vinyl,LP,Limited Edition",
+      "barcode": "744301025414",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "The Yawpers - Boy In A Well",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Limited Edition"
+          ],
+          "year": "2017"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "The Yawpers Boy In A Well",
+        "top3": [
+          "The Yawpers - Boy in a Well",
+          "Get Well Soon - Rest Now, Weary Head! You Will Get Well Soon",
+          "Poison the Well - The Opposite of December… A Season of Separation"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 34859066,
+      "year": 2025,
+      "country": "US",
+      "artist": "Hard Chiller",
+      "title": "Baby!",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "199350446641",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Hard Chiller - Baby!",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Hard Chiller Baby!",
+        "top3": [
+          "Hard Chiller - BABY!",
+          "Baby Animals - Baby Animals",
+          "HARD FEELINGS - HARD FEELINGS"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 34622596,
+      "year": 2025,
+      "country": "Germany",
+      "artist": "Drought",
+      "title": "Souvenir",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "724399772774",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Drought (8) - Souvenir",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Drought Souvenir",
+        "top3": [
+          "Drought - Souvenir",
+          "→(yajirushi) - Brought Back Without Souvenirs",
+          "Emma - Souvenir"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 33597249,
+      "year": 2025,
+      "country": "Canada",
+      "artist": "No Frills",
+      "title": "Sad Clown",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "634457199507",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "No Frills - Sad Clown",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "No Frills Sad Clown",
+        "top3": [
+          "No Frills - Sad Clown",
+          "Bette Midler - No Frills",
+          "Laugh Clown Laugh - Laugh Clown Laugh"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 33312429,
+      "year": 2025,
+      "country": "Lithuania",
+      "artist": "Antis",
+      "title": "Antis-40: Geriausios Dainos",
+      "formats": "Vinyl,LP,Compilation",
+      "barcode": "198588368527",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Antis - Antis-40: Geriausios Dainos",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Compilation"
+          ],
+          "year": "2025"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Antis Antis-40: Geriausios Dainos",
+        "top3": [
+          "Antis - Antis",
+          "Antis - Ančių dainos",
+          "Antis - Kažkas atsitiko"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 15830350,
+      "year": 2020,
+      "country": "Unknown",
+      "artist": "Denzel Curry",
+      "title": "Bulls On Parade",
+      "formats": "Vinyl,7\",45 RPM,Record Store Day,Compilation",
+      "barcode": "888072161900",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Denzel Curry - Bulls On Parade (Triple J Session) / I Against I (Spotify Session)",
+          "format": [
+            "Vinyl",
+            "7\"",
+            "45 RPM",
+            "Single",
+            "Compilation",
+            "Limited Edition"
+          ],
+          "year": "2020"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "2015+",
+      "discogsId": 16336656,
+      "year": 2020,
+      "country": "USA & Canada",
+      "artist": "Royal Canoe",
+      "title": "Glacial/RC3PO",
+      "formats": "Vinyl,12\",33 ⅓ RPM,EP,Limited Edition,Stereo",
+      "barcode": "880893013215",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Royal Canoe - Glacial/RC3PO",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "33 ⅓ RPM",
+            "EP",
+            "Limited Edition",
+            "Stereo"
+          ],
+          "year": "2020"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 243615,
+      "year": 1987,
+      "country": "Germany",
+      "artist": "Hamburger Arroganz",
+      "title": "Livin' In Hamburg",
+      "formats": "Vinyl,7\"",
+      "barcode": "4001406147883",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Hamburger Arroganz - Livin' In Hamburg",
+          "format": [
+            "Vinyl",
+            "7\""
+          ],
+          "year": "1987"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Hamburger Arroganz Livin' In Hamburg",
+        "top3": [
+          "Hamburger Arroganz - Livin' in Hamburg",
+          "Hamburger Arroganz - Livin' in Hamburg: Das Mini-Album",
+          "Focus - Hamburger Concerto"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 1291411,
+      "year": 1987,
+      "country": "Germany",
+      "artist": "George McCrae",
+      "title": "That's Love",
+      "formats": "Vinyl,12\"",
+      "barcode": "4007196094994",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "George McCrae - That's Love",
+          "format": [
+            "Vinyl",
+            "12\""
+          ],
+          "year": "1987"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "George McCrae That's Love",
+        "top3": [
+          "George McCrae - George McCrae",
+          "George McCrae - George McCrae",
+          "Gwen McCrae - Gwen McCrae"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 4007261,
+      "year": 1987,
+      "country": "UK",
+      "artist": "Montana Sextet",
+      "title": "Heavy Vibes",
+      "formats": "Vinyl,12\"",
+      "barcode": "5012982020407",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Montana Sextet - Heavy Vibes",
+          "format": [
+            "Vinyl",
+            "12\""
+          ],
+          "year": "1987"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Montana Sextet Heavy Vibes",
+        "top3": [
+          "Montana Sextet - Heavy Vibes",
+          "Hannah Montana - Hannah Montana 3",
+          "Hannah Montana - Hannah Montana Forever"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 5982588,
+      "year": 1987,
+      "country": "France",
+      "artist": "Jean Velvet",
+      "title": "J'Suis Pas Un Cow-Boy",
+      "formats": "Vinyl,12\"",
+      "barcode": "3298641321869",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Jean Velvet - J'Suis Pas Un Cow-Boy",
+          "format": [
+            "Vinyl",
+            "12\""
+          ],
+          "year": "1987"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Jean Velvet J'Suis Pas Un Cow-Boy",
+        "top3": [
+          "Cow - cow",
+          "William Sheller - J’suis pas bien",
+          "Jean Ferrat - Jean Ferrat"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 3646724,
+      "year": 2006,
+      "country": "Germany",
+      "artist": "The Moving Sounds",
+      "title": "Ground Shaker",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "4024572297169",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "The Moving Sounds - Ground Shaker",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2006"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "The Moving Sounds Ground Shaker",
+        "top3": [
+          "The Moving Sounds - Ground Shaker",
+          "Sister R. Mildred Barker & The Shaker Society, Sabbathday Lake, Maine - Early Shaker Spirituals",
+          "Moving Hearts - Moving Hearts"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 5802129,
+      "year": 2006,
+      "country": "US",
+      "artist": "Hinder",
+      "title": "Extreme Behavior",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "602517888081",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Hinder (2) - Extreme Behavior",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "2006"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Hinder Extreme Behavior",
+        "top3": [
+          "Hinder - Extreme Behavior",
+          "Extreme - Extreme II: Pornograffitti (A Funked Up Fairy Tale)",
+          "Extreme - Extreme"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 734897,
+      "year": 2006,
+      "country": "France",
+      "artist": "Teki Latex",
+      "title": "Disco Dance With You",
+      "formats": "Vinyl,12\",Maxi-Single",
+      "barcode": "094636998213",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Teki Latex* - Disco Dance With You",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "Maxi-Single"
+          ],
+          "year": "2006"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 2413136,
+      "year": 2006,
+      "country": "UK",
+      "artist": "Jesus Licks",
+      "title": "Dalek Chorus EP",
+      "formats": "Vinyl,7\",Limited Edition",
+      "barcode": "506021010147",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Jesus Licks - Dalek Chorus EP",
+          "format": [
+            "Vinyl",
+            "7\"",
+            "Limited Edition"
+          ],
+          "year": "2006"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Jesus Licks Dalek Chorus EP",
+        "top3": [
+          "Tasty Licks - Tasty Licks",
+          "Dälek vs Velma - Dälek vs Velma",
+          "Acid Jesus - Jesus EP"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 2762552,
+      "year": 2008,
+      "country": "UK",
+      "artist": "Lights And Sounds",
+      "title": "By The City Lights",
+      "formats": "Vinyl,Single,7\",45 RPM",
+      "barcode": "5060109093148",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Lights And Sounds - By The City Lights",
+          "format": [
+            "Vinyl",
+            "Single",
+            "7\"",
+            "45 RPM"
+          ],
+          "year": "2008"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Lights And Sounds By The City Lights",
+        "top3": [
+          "Carbon City Lights - Carbon City Lights",
+          "City of Lights - City of Lights",
+          "Lights - Lights"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 1471364,
+      "year": 2008,
+      "country": "UK",
+      "artist": "Saint Etienne",
+      "title": "Burnt Out Car",
+      "formats": "Vinyl,7\",Single,45 RPM",
+      "barcode": "602517816923",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Saint Etienne - Burnt Out Car",
+          "format": [
+            "Vinyl",
+            "7\"",
+            "Single",
+            "45 RPM"
+          ],
+          "year": "2008"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 2754077,
+      "year": 2008,
+      "country": "Germany",
+      "artist": "Der Englische Garten",
+      "title": "Junge Leute",
+      "formats": "Vinyl,7\",45 RPM,Single",
+      "barcode": "4250001307615",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Der Englische Garten - Junge Leute",
+          "format": [
+            "Vinyl",
+            "7\"",
+            "45 RPM",
+            "Single"
+          ],
+          "year": "2008"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 1488902,
+      "year": 2008,
+      "country": "Spain",
+      "artist": "Los Negativos",
+      "title": "Piknik Caleidoscópico",
+      "formats": "Vinyl,LP,Album,Reissue,Remastered",
+      "barcode": "8436047370486",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Los Negativos - Piknik Caleidoscópico",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue",
+            "Remastered"
+          ],
+          "year": "2008"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Los Negativos Piknik Caleidoscópico",
+        "top3": [
+          "Los Negativos - Piknik caleidoscópico",
+          "Los Destellos - Los Destellos",
+          "Los Gatos - Los Gatos"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 13194586,
+      "year": 2004,
+      "country": "US",
+      "artist": "Janos Starker",
+      "title": "Janos Starker Plays Kodaly",
+      "formats": "Vinyl,LP,Album,Numbered,Stereo",
+      "barcode": "4893280900230",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Janos Starker - Janos Starker Plays Kodaly",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Numbered",
+            "Stereo"
+          ],
+          "year": "2004"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Janos Starker Janos Starker Plays Kodaly",
+        "top3": [
+          "Kodály; János Starker - Starker plays Kodaly",
+          "János Starker - János Starker Shigeo Neriki",
+          "Brahms; Julius Katchen, Josef Suk, János Starker - Piano Trio no. 3 / Cello Sonata no. 2"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 14271909,
+      "year": 2004,
+      "country": "Germany, Austria, & Switzerland",
+      "artist": "Frederick Fennell, Eastman Wind Ensemble, Grainger*, Rogers*, Milhaud*, Strauss",
+      "title": "Winds In Hi-Fi",
+      "formats": "Vinyl,LP,Promo,Reissue,Remastered",
+      "barcode": "4260019712158",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Frederick Fennell, Eastman Wind Ensemble, Grainger*, Rogers*, Milhaud*, Strauss* - Winds In Hi-Fi",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Promo",
+            "Reissue",
+            "Remastered"
+          ],
+          "year": "2004"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Frederick Fennell, Eastman Wind Ensemble, Grainger*, Rogers*, Milhaud*, Strauss Winds In Hi-Fi",
+        "top3": [
+          "Frederick Fennell - Frederick Fennell Conducts Gershwin",
+          "Frederick Fennell - Frederick Fennell Conducts Victor Herbert",
+          "Frederick Fennell - Frederick Fennell Conducts Cole Porter"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 3336209,
+      "year": 2004,
+      "country": "Germany",
+      "artist": "Enrique Granados",
+      "title": "Today Playing His 1913 Interpretations (Selected Works By Granados)",
+      "formats": "Vinyl,LP,Stereo",
+      "barcode": "4009850013914",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Enrique Granados - Today Playing His 1913 Interpretations (Selected Works By Granados)",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Stereo"
+          ],
+          "year": "2004"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Enrique Granados Today Playing His 1913 Interpretations (Selected Works By Granados)",
+        "top3": [
+          "Enrique Granados; Myriam Barbaux-Cohen - Enrique Granados",
+          "Enrique Granados; Montserrat Caballé - Songs of Enrique Granados",
+          "Enrique Granados; Stephen Marchionda - Enrique Granados: Gitarrenwerke \"La guitarra poética\""
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 2931072,
+      "year": 2004,
+      "country": "Germany, Austria, & Switzerland",
+      "artist": "Rachmaninoff*, Byron Janis, London Symphony*, Antal Dorati",
+      "title": "Piano Concerto No. 3",
+      "formats": "Vinyl,LP,Reissue,Remastered,Stereo",
+      "barcode": "4260019712127",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Rachmaninoff*, Byron Janis, London Symphony*, Antal Dorati - Piano Concerto No. 3",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Reissue",
+            "Remastered",
+            "Stereo"
+          ],
+          "year": "2004"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Rachmaninoff*, Byron Janis, London Symphony*, Antal Dorati Piano Concerto No. 3",
+        "top3": [
+          "Rachmaninoff; London Symphony Orchestra, Antal Doráti, Byron Janis - Piano Concerto No. 3 in D minor, op. 30",
+          "Rachmaninoff; Byron Janis, Minneapolis Symphony Orchestra, London Symphony Orchestra, Antal Doráti - Piano Concerto no. 2 / Piano Concerto no. 3 / Prelude in C-sharp minor / Prelude in E-flat major",
+          "Rachmaninoff; Lazar Berman, Claudio Abbado, London Symphony Orchestra - CBS Great Performances, Volume 72: Piano Concerto no. 3"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 4887081,
+      "year": 1993,
+      "country": "UK",
+      "artist": "Drive",
+      "title": "Curfew",
+      "formats": "Vinyl,12\",33 ⅓ RPM",
+      "barcode": "5021392044163",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 0,
+        "hiddenNonVinyl": 1,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Drive - Curfew",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "33 ⅓ RPM"
+          ],
+          "year": "1993"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 1084330,
+      "year": 1993,
+      "country": "UK",
+      "artist": "Intastella",
+      "title": "Point Hope",
+      "formats": "Vinyl,12\",33 ⅓ RPM",
+      "barcode": "5021732204387",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Intastella - Point Hope",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "33 ⅓ RPM"
+          ],
+          "year": "1993"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Intastella Point Hope",
+        "top3": [
+          "Intastella - Intastella and the Family of People",
+          "Hope - Hope",
+          "Elmo Hope Quintet - Elmo Hope Quintet"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 177114,
+      "year": 1993,
+      "country": "US",
+      "artist": "Citizen Kane",
+      "title": "Excuse Me",
+      "formats": "Vinyl,12\",33 ⅓ RPM",
+      "barcode": "748165005712",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Citizen Kane (8) - Excuse Me",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "33 ⅓ RPM"
+          ],
+          "year": "1993"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Citizen Kane Excuse Me",
+        "top3": [
+          "Excuse Me. - Excuse Me.",
+          "Sorry Excuse - Sorry Excuse",
+          "Kane - Kane"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 807885,
+      "year": 1993,
+      "country": "Germany",
+      "artist": "B.G. The Prince Of Rap",
+      "title": "Can We Get Enough? (Remix)",
+      "formats": "Vinyl,12\",45 RPM",
+      "barcode": "5099765931297",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 6,
+        "first": {
+          "title": "B.G. The Prince Of Rap - Can We Get Enough? - Remix -",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "Single"
+          ],
+          "year": "1993"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "B.G. The Prince Of Rap Can We Get Enough? (Remix)",
+        "top3": [
+          "B.G. The Prince of Rap - Get the Groove On",
+          "B.G. The Prince of Rap - The Power of Rhythm",
+          "Can Can - Can Rap"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 1395418,
+      "year": 2004,
+      "country": "UK",
+      "artist": "Gomez",
+      "title": "Catch Me Up",
+      "formats": "Vinyl,7\",45 RPM",
+      "barcode": "724354785276",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Gomez - Catch Me Up",
+          "format": [
+            "Vinyl",
+            "7\"",
+            "45 RPM"
+          ],
+          "year": "2004"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Gomez Catch Me Up",
+        "top3": [
+          "Catch Up - Catch-Up",
+          "Catch Up - Catch Up Vol. 1",
+          "Gomez - Gomez"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 255920,
+      "year": 2004,
+      "country": "UK",
+      "artist": "Eamon",
+      "title": "F**k It (I Don't Want You Back)",
+      "formats": "Vinyl,12\",33 ⅓ RPM",
+      "barcode": "828766085013",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Eamon - F**k It (I Don't Want You Back)",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "33 ⅓ RPM"
+          ],
+          "year": "2004"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Eamon F**k It (I Don't Want You Back)",
+        "top3": [
+          "Eamon - I Don’t Want You Back",
+          "Florida Inc. - F**k It (I Don't Want You Back)",
+          "℃-want you! - ℃-want you!"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 5814016,
+      "year": 2004,
+      "country": "US",
+      "artist": "Marc Broussard",
+      "title": "Carencro",
+      "formats": "Vinyl,Album,LP",
+      "barcode": "602498636145",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Marc Broussard - Carencro",
+          "format": [
+            "Vinyl",
+            "Album",
+            "LP"
+          ],
+          "year": "2004"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Marc Broussard Carencro",
+        "top3": [
+          "Marc Broussard - Carencro",
+          "Marc Broussard - Marc Broussard",
+          "I Marc 4 - I Marc 4"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 1499174,
+      "year": 2004,
+      "country": "Italy",
+      "artist": "The Holy Modal Rounders",
+      "title": "Indian War Whoop",
+      "formats": "Vinyl,LP,Album,Reissue,Stereo",
+      "barcode": "8013252100918",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "The Holy Modal Rounders - Indian War Whoop",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue",
+            "Stereo"
+          ],
+          "year": "2004"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "The Holy Modal Rounders Indian War Whoop",
+        "top3": [
+          "The Holy Modal Rounders - Indian War Whoop",
+          "The Holy Modal Rounders - The Holy Modal Rounders",
+          "The Holy Modal Rounders - The Moray Eels Eat the Holy Modal Rounders"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 4961934,
+      "year": 1991,
+      "country": "Greece",
+      "artist": "Pavarotti",
+      "title": "The Essential Pavarotti",
+      "formats": "Vinyl,LP,Compilation",
+      "barcode": "028943021012",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Pavarotti* - The Essential Pavarotti",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Compilation"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Pavarotti The Essential Pavarotti",
+        "top3": [
+          "Luciano Pavarotti - Pavarotti in Concert",
+          "Luciano Pavarotti - Tutto Pavarotti",
+          "Luciano Pavarotti - Pavarotti Songbook"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 8374413,
+      "year": 1991,
+      "country": "Italy",
+      "artist": "Fabio Cascioli",
+      "title": "Fabio Cascioli",
+      "formats": "Vinyl,LP",
+      "barcode": "8011712001515",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Fabio Cascioli - Fabio Cascioli",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Fabio Cascioli Fabio Cascioli",
+        "top3": [
+          "Fabio Concato - Fabio Concato/;",
+          "Fábio Jr. - Fábio Júnior",
+          "Fabio Concato - Fabio Concato"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 4048184,
+      "year": 1991,
+      "country": "Germany",
+      "artist": "Mission II",
+      "title": "Kyrie Eleison",
+      "formats": "Vinyl,12\",45 RPM",
+      "barcode": "042287956915",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Mission II - Kyrie Eleison",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "45 RPM"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Mission II Kyrie Eleison",
+        "top3": [
+          "Die Weisse Rose - Kyrie Eleison",
+          "Kyrie Eleison - The Fountain Beyond the Sunrise",
+          "Vox Silentii - Kyrie eleison"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 13784333,
+      "year": 1991,
+      "country": "UK",
+      "artist": "James Last And Orchestra",
+      "title": "Pop Symphonies",
+      "formats": "Vinyl,LP",
+      "barcode": "042284942911",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "James Last And Orchestra* - Pop Symphonies",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "James Last And Orchestra Pop Symphonies",
+        "top3": [
+          "James Last and Orchestra - Pop Symphonies",
+          "James Last and Orchestra - Pop Symphonies 2",
+          "James Last and his Orchestra - James Last plays ABBA"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 2601313,
+      "year": 1991,
+      "country": "Benelux",
+      "artist": "Various",
+      "title": "Viva Brasil!",
+      "formats": "Vinyl,LP,Compilation",
+      "barcode": "5099746872113",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Various - Viva Brasil!",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Compilation"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Various Viva Brasil!",
+        "top3": [
+          "Viva! - Viva!",
+          "Victor Assis Brasil - Victor Assis Brasil",
+          "Sergio Mendes & Brasil ’66 - Herb Alpert Presents Sergio Mendes & Brasil ’66"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 4455165,
+      "year": 1991,
+      "country": "UK & Europe",
+      "artist": "Rhythm Tribe",
+      "title": "Gotta See Your Eyes",
+      "formats": "Vinyl,12\",Maxi-Single",
+      "barcode": "5012394920067",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Rhythm Tribe - Gotta See Your Eyes",
+          "format": [
+            "Vinyl",
+            "12\"",
+            "Maxi-Single"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Rhythm Tribe Gotta See Your Eyes",
+        "top3": [
+          "Shield Your Eyes - Shield Your Eyes",
+          "Of Eyes That See - Of Eyes That See",
+          "Making Blind Eyes See - Making Blind Eyes See"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 15355074,
+      "year": 1991,
+      "country": "Spain",
+      "artist": "Duo Dinamico",
+      "title": "Tal Cual",
+      "formats": "Vinyl,LP,Album,Promo",
+      "barcode": "5099746936112",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 3,
+        "first": {
+          "title": "Duo Dinamico* - Tal Cual",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Duo Dinamico Tal Cual",
+        "top3": [
+          "Dúo Dinámico - Dúo Dinámico",
+          "Tal Farlow - Tal",
+          "Tal Farlow - Tal Farlow Quartet"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 7288556,
+      "year": 1991,
+      "country": "Germany",
+      "artist": "Jeanette",
+      "title": "Loca Por La Musica",
+      "formats": "Vinyl,LP,Album,Reissue",
+      "barcode": "4005946213312",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Jeanette (6) - Loca Por La Musica",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue"
+          ]
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Jeanette Loca Por La Musica",
+        "top3": [
+          "Jeanette - Loca por la música",
+          "ABBA - Gracias por la música",
+          "Musica Nuda - Musica nuda"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 22012537,
+      "year": 1981,
+      "country": "US",
+      "artist": "Juice Newton",
+      "title": "Juice",
+      "formats": "Vinyl,LP,Album,Reissue",
+      "barcode": "077771631313",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Juice Newton - Juice",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue"
+          ],
+          "year": "1981"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Juice Newton Juice",
+        "top3": [
+          "Juice Newton - Juice Newton’s Greatest Hits (and More)",
+          "Juice Newton - Juice",
+          "Juice Newton & Silver Spur - Juice Newton & Silver Spur"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 27606390,
+      "year": 1981,
+      "country": "US",
+      "artist": "King Crimson",
+      "title": "Discipline",
+      "formats": "Vinyl,LP,Album,Stereo",
+      "barcode": "075992362917",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 9,
+        "first": {
+          "title": "King Crimson - Discipline",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Reissue",
+            "Repress",
+            "Stereo"
+          ],
+          "year": "1983"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 26977103,
+      "year": 2007,
+      "country": "UK",
+      "artist": "Ras Shiloh",
+      "title": "Only King Selassie",
+      "formats": "Vinyl,LP,Limited Edition,Promo,White Label",
+      "barcode": "601811130612",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Ras Shiloh - Only King Selassie",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Limited Edition",
+            "Promo",
+            "White Label"
+          ],
+          "year": "2007"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Ras Shiloh Only King Selassie",
+        "top3": [
+          "Ras Shiloh - Only King Selassie",
+          "Shiloh - Shiloh",
+          "King Cole - King Cole at the Piano"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 3080659,
+      "year": 2007,
+      "country": "Japan",
+      "artist": "Bob Marley & The Wailers",
+      "title": "Exodus",
+      "formats": "Vinyl,LP,Album,Limited Edition,Reissue",
+      "barcode": "4988005479839",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Bob Marley & The Wailers - Exodus",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Limited Edition",
+            "Reissue"
+          ],
+          "year": "2007"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Bob Marley & The Wailers Exodus",
+        "top3": [
+          "Bob Marley & The Wailers - Exodus",
+          "Bob Marley & The Wailers - Exodus",
+          "Bob Marley & The Wailers - Why Should I / Exodus"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 7154667,
+      "year": 2007,
+      "country": "Europe",
+      "artist": "Bob Marley & The Wailers",
+      "title": "Burnin'",
+      "formats": "Vinyl,LP,Album,Limited Edition,Reissue",
+      "barcode": "600753030585",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Bob Marley & The Wailers - Burnin'",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album",
+            "Limited Edition",
+            "Reissue"
+          ],
+          "year": "2007"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Bob Marley & The Wailers Burnin'",
+        "top3": [
+          "Bob Marley & The Wailers - Burnin’",
+          "Bob Marley & The Wailers - Legend: The Best of Bob Marley and The Wailers",
+          "Bob Marley & The Wailers - The Best of Bob Marley & The Wailers"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 7528249,
+      "year": 1990,
+      "country": "Italy",
+      "artist": "Mozart",
+      "title": "Arturo Benedetti Michelangeli, NDR-Sinfonieorchester*, Cord Garben - Klavierkonzerte Nos.13 & 15 / ",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "028943109710",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Mozart* - Arturo Benedetti Michelangeli, NDR-Sinfonieorchester*, Cord Garben - Klavierkonzerte Nos.13 & 15 / ",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "1990"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Mozart Arturo Benedetti Michelangeli, NDR-Sinfonieorchester*, Cord Garben - Klavierkonzerte Nos.13 & 15 / ",
+        "top3": [
+          "Arturo Benedetti Michelangeli - Arturo Benedetti Michelangeli Plays Debussy",
+          "Frédéric Chopin; Arturo Benedetti Michelangeli - Arturo Benedetti Michelangeli - FRYDERYK CHOPIN",
+          "Mozart; Arturo Benedetti Michelangeli - Michelangeli Vol. 1: Mozart"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 37913646,
+      "year": 1990,
+      "country": "UK",
+      "artist": "Franck*, Chausson*, The Philharmonia*, Francesco D'Avalos",
+      "title": "Symphony In D Minor / Symphony In B Flat Major",
+      "formats": "Vinyl,LP,Stereo",
+      "barcode": "5011975070818",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Franck*, Chausson*, The Philharmonia*, Francesco D'Avalos - Symphony In D Minor / Symphony In B Flat Major",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Stereo"
+          ],
+          "year": "1990"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Franck*, Chausson*, The Philharmonia*, Francesco D'Avalos Symphony In D Minor / Symphony In B Flat Major",
+        "top3": [
+          "Chausson, Franck; Munch, Boston Symphony - Chausson: Symphony in B-flat / Franck: Le Chasseur maudit",
+          "Mahler; Columbia Symphony Orchestra, Bruno Walter - Symphony No. 1 In D Major",
+          "Bruckner; Columbia Symphony Orchestra, Bruno Walter - Symphony no. 9 in D minor"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 7288963,
+      "year": 1990,
+      "country": "Europe",
+      "artist": "Debussy*, Dutoit*, Montréal",
+      "title": "Images / Nocturnes",
+      "formats": "Vinyl,LP,Stereo",
+      "barcode": "028942550216",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Debussy*, Dutoit*, Montréal* - Images / Nocturnes",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Stereo"
+          ],
+          "year": "1990"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Debussy*, Dutoit*, Montréal Images / Nocturnes",
+        "top3": [
+          "Debussy; Orchestre symphonique de Montréal, Charles Dutoit - Images / Nocturnes",
+          "Stravinsky, Debussy - The Firebird / Nocturnes",
+          "Debussy; Ivan Moravec - Ivan Moravec Plays Debussy"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 15841955,
+      "year": 1990,
+      "country": "UK",
+      "artist": "LCO* / Christopher Warren-Green",
+      "title": "LCO10",
+      "formats": "Vinyl,LP,Compilation",
+      "barcode": "075679119919",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "LCO* / Christopher Warren-Green - LCO10",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Compilation"
+          ],
+          "year": "1990"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "LCO* / Christopher Warren-Green LCO10",
+        "top3": [
+          "Christopher - Christopher",
+          "Christopher Cross - Christopher Cross",
+          "Lyn Christopher - Lyn Christopher"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 7951311,
+      "year": 1983,
+      "country": "Germany",
+      "artist": "Mozart",
+      "title": "Lucia Popp, Münchner Rundfunkorchester, Leonard Slatkin - Lucia Popp - Opernarien von W. A. Mozart",
+      "formats": "Vinyl,LP",
+      "barcode": "5099914678714",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Mozart* - Lucia Popp, Münchner Rundfunkorchester, Leonard Slatkin - Lucia Popp - Opernarien von W. A. Mozart",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "1983"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Mozart Lucia Popp, Münchner Rundfunkorchester, Leonard Slatkin - Lucia Popp - Opernarien von W. A. Mozart",
+        "top3": [
+          "W. A. Mozart; Lucia Popp, Münchner Rundfunkorchester, Leonard Slatkin - Opernarien von W. A. Mozart",
+          "Lucia Reine - Lucia",
+          "Lucía - Lucía"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 8364620,
+      "year": 1983,
+      "country": "Europe",
+      "artist": "Brahms",
+      "title": "Lucia Popp ∙ Wolfgang Brendel ∙ Prague Philharmonic Chorus ∙ Czech Philharmonic Orchestra* ∙ Giuseppe Sinopoli - Ein Deutsches Requiem",
+      "formats": "Vinyl,LP",
+      "barcode": "028941069719",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Brahms* - Lucia Popp ∙ Wolfgang Brendel ∙ Prague Philharmonic Chorus ∙ Czech Philharmonic Orchestra* ∙ Giuseppe Sinopoli - Ein Deutsches Requiem",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "1983"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 5855613,
+      "year": 1983,
+      "country": "Germany",
+      "artist": "Emile Waldteufel",
+      "title": "Skaters' Waltz (Waldteufel's Beloved Melodies)",
+      "formats": "Vinyl,LP",
+      "barcode": "028941325211",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Emile Waldteufel* - Skaters' Waltz (Waldteufel's Beloved Melodies)",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "1983"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Emile Waldteufel Skaters' Waltz (Waldteufel's Beloved Melodies)",
+        "top3": [
+          "Émile Waldteufel; Czecho-Slovak State Philharmonic Orchestra (Košice), Alfred Walter - The Best of Émile Waldteufel, Volume 1",
+          "Émile Waldteufel; Czecho-Slovak State Philharmonic Orchestra (Košice), Alfred Walter - The Best of Émile Waldteufel, Volume 3",
+          "Émile Waldteufel; Czecho-Slovak State Philharmonic Orchestra (Košice), Alfred Walter - The Best of Émile Waldteufel, Volume 4"
+        ],
+        "albumInTop3": false
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 4286601,
+      "year": 1983,
+      "country": "Netherlands",
+      "artist": "Vivaldi",
+      "title": "Michala Petri, Heinz Holliger, Felix Ayo*, Klaus Thunemann, Pasquale Pellegrino, Christiane Jaccottet, Thomas Demenga, Jonathan Rubin - Concerti Da Camera",
+      "formats": "Vinyl,LP",
+      "barcode": "028941135612",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Vivaldi* - Michala Petri, Heinz Holliger, Felix Ayo*, Klaus Thunemann, Pasquale Pellegrino, Christiane Jaccottet, Thomas Demenga, Jonathan Rubin - Concerti Da Camera",
+          "format": [
+            "Vinyl",
+            "LP"
+          ],
+          "year": "1983"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Vivaldi Michala Petri, Heinz Holliger, Felix Ayo*, Klaus Thunemann, Pasquale Pellegrino, Christiane Jaccottet, Thomas Demenga, Jonathan Rubin - Concerti Da Camera",
+        "top3": [
+          "Vivaldi; Michala Petri, Heinz Holliger, Felix Ayo, Klaus Thunemann, Pasquale Pellegrino, Christiane Jaccottet, Thomas Demenga, Jonathan Rubin - Concerti da camera",
+          "Heinz Holliger - Heinz Holliger at the Opera",
+          "Heinz Holliger - The spectacular Heinz Holliger plays music by Berio, Castiglioni, Holliger, Huber, Krenek, Lehmann"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 1893156,
+      "year": 1991,
+      "country": "UK",
+      "artist": "Goodbye Mr Mackenzie",
+      "title": "Hammer And Tongs",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "008811022747",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Goodbye Mr Mackenzie* - Hammer And Tongs",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Goodbye Mr Mackenzie Hammer And Tongs",
+        "top3": [
+          "Goodbye Mr. Mackenzie - Hammer and Tongs",
+          "Goodbye Mr. Mackenzie - Goodbye Mr. Mackenzie",
+          "Goodbye Mr. Mackenzie - Goodbye Mr. Mackenzie"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 4775487,
+      "year": 1991,
+      "country": "Greece",
+      "artist": "Motörhead",
+      "title": "1916",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "5099746748111",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 1,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 2,
+        "first": {
+          "title": "Motörhead - 1916",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 1309179,
+      "year": 1991,
+      "country": "UK",
+      "artist": "God's Eye",
+      "title": "Back Again",
+      "formats": "Vinyl,7\",Single",
+      "barcode": "5017161001369",
+      "mb": {
+        "found": true,
+        "count": 1,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "God's Eye - Back Again",
+          "format": [
+            "Vinyl",
+            "7\"",
+            "Single"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 4630729,
+      "year": 1991,
+      "country": "Europe",
+      "artist": "Mikael Rickfors",
+      "title": "Judas River",
+      "formats": "Vinyl,LP,Album",
+      "barcode": "090317546117",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Mikael Rickfors - Judas River",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Album"
+          ],
+          "year": "1991"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Mikael Rickfors Judas River",
+        "top3": [
+          "Mikael Rickfors - Judas River",
+          "Mikael Rickfors - Mikael Rickfors Live",
+          "Mikael Rickfors - Mikael Rickfors"
+        ],
+        "albumInTop3": true
+      }
+    },
+    {
+      "era": "1980-2014",
+      "discogsId": 30777108,
+      "year": 1982,
+      "country": "Italy",
+      "artist": "Various",
+      "title": "Rock 'n' Roll Forever",
+      "formats": "Vinyl,LP,Compilation",
+      "barcode": "8004883140183",
+      "mb": {
+        "found": false,
+        "count": 0,
+        "appResults": 0,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "discogsSearch": {
+        "status": 200,
+        "count": 1,
+        "first": {
+          "title": "Various - Rock 'n' Roll Forever",
+          "format": [
+            "Vinyl",
+            "LP",
+            "Compilation"
+          ],
+          "year": "1982"
+        },
+        "vinyl": true
+      },
+      "textFallback": {
+        "query": "Various Rock 'n' Roll Forever",
+        "top3": [
+          "Various Artists - Rock ’n Roll Forever",
+          "Kid Rock - Rock n Roll Jesus",
+          "Johnny Burnette and the Rock ’n’ Roll Trio - Johnny Burnette and the Rock ’n’ Roll Trio"
+        ],
+        "albumInTop3": true
+      }
+    }
+  ],
+  "searchPages": [
+    {
+      "era": "2015+",
+      "year": 2015,
+      "genre": "Rock",
+      "page": 3,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 27
+    },
+    {
+      "era": "2015+",
+      "year": 2019,
+      "genre": "Rock",
+      "page": 62,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 49
+    },
+    {
+      "era": "2015+",
+      "year": 2017,
+      "genre": "Funk / Soul",
+      "page": 15,
+      "pages": 44,
+      "vinyl": 100,
+      "withBarcode": 46
+    },
+    {
+      "era": "2015+",
+      "year": 2024,
+      "genre": "Pop",
+      "page": 55,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 74
+    },
+    {
+      "era": "2015+",
+      "year": 2025,
+      "genre": "Folk, World, & Country",
+      "page": 66,
+      "pages": 73,
+      "vinyl": 100,
+      "withBarcode": 69
+    },
+    {
+      "era": "2015+",
+      "year": 2025,
+      "genre": "Electronic",
+      "page": 30,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 21
+    },
+    {
+      "era": "2015+",
+      "year": 2017,
+      "genre": "Classical",
+      "page": 7,
+      "pages": 12,
+      "vinyl": 100,
+      "withBarcode": 47
+    },
+    {
+      "era": "2015+",
+      "year": 2020,
+      "genre": "Folk, World, & Country",
+      "page": 25,
+      "pages": 63,
+      "vinyl": 100,
+      "withBarcode": 56
+    },
+    {
+      "era": "2015+",
+      "year": 2025,
+      "genre": "Folk, World, & Country",
+      "page": 33,
+      "pages": 73,
+      "vinyl": 100,
+      "withBarcode": 58
+    },
+    {
+      "era": "2015+",
+      "year": 2024,
+      "genre": "Reggae",
+      "page": 20,
+      "pages": 25,
+      "vinyl": 100,
+      "withBarcode": 38
+    },
+    {
+      "era": "2015+",
+      "year": 2017,
+      "genre": "Rock",
+      "page": 42,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 36
+    },
+    {
+      "era": "2015+",
+      "year": 2025,
+      "genre": "Rock",
+      "page": 61,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 42
+    },
+    {
+      "era": "2015+",
+      "year": 2020,
+      "genre": "Hip Hop",
+      "page": 55,
+      "pages": 67,
+      "vinyl": 100,
+      "withBarcode": 33
+    },
+    {
+      "era": "1980-2014",
+      "year": 1987,
+      "genre": "Electronic",
+      "page": 7,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 9
+    },
+    {
+      "era": "1980-2014",
+      "year": 2006,
+      "genre": "Pop",
+      "page": 4,
+      "pages": 13,
+      "vinyl": 100,
+      "withBarcode": 42
+    },
+    {
+      "era": "1980-2014",
+      "year": 2008,
+      "genre": "Pop",
+      "page": 9,
+      "pages": 19,
+      "vinyl": 100,
+      "withBarcode": 36
+    },
+    {
+      "era": "1980-2014",
+      "year": 2004,
+      "genre": "Classical",
+      "page": 1,
+      "pages": 1,
+      "vinyl": 62,
+      "withBarcode": 29
+    },
+    {
+      "era": "1980-2014",
+      "year": 1993,
+      "genre": "Electronic",
+      "page": 71,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 26
+    },
+    {
+      "era": "1980-2014",
+      "year": 2004,
+      "genre": "Blues",
+      "page": 2,
+      "pages": 2,
+      "vinyl": 66,
+      "withBarcode": 30
+    },
+    {
+      "era": "1980-2014",
+      "year": 1991,
+      "genre": "Classical",
+      "page": 14,
+      "pages": 19,
+      "vinyl": 100,
+      "withBarcode": 32
+    },
+    {
+      "era": "1980-2014",
+      "year": 1991,
+      "genre": "Latin",
+      "page": 46,
+      "pages": 75,
+      "vinyl": 100,
+      "withBarcode": 9
+    },
+    {
+      "era": "1980-2014",
+      "year": 1981,
+      "genre": "Rock",
+      "page": 68,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 2
+    },
+    {
+      "era": "1980-2014",
+      "year": 2007,
+      "genre": "Reggae",
+      "page": 22,
+      "pages": 29,
+      "vinyl": 100,
+      "withBarcode": 3
+    },
+    {
+      "era": "1980-2014",
+      "year": 1990,
+      "genre": "Classical",
+      "page": 7,
+      "pages": 28,
+      "vinyl": 100,
+      "withBarcode": 15
+    },
+    {
+      "era": "1980-2014",
+      "year": 1983,
+      "genre": "Classical",
+      "page": 4,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 4
+    },
+    {
+      "era": "1980-2014",
+      "year": 1991,
+      "genre": "Rock",
+      "page": 18,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 47
+    },
+    {
+      "era": "1980-2014",
+      "year": 1982,
+      "genre": "Rock",
+      "page": 52,
+      "pages": 100,
+      "vinyl": 100,
+      "withBarcode": 1
+    }
+  ],
+  "sampleCoverage": [
+    {
+      "group": "recent",
+      "barcode": "190296819902",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Dolly Parton - A Holly Dolly Christmas",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Club Edition",
+          "Special Edition"
+        ],
+        "year": "2020"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "884388160088",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Ulver - ATGCLVLSSCAP",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition"
+        ],
+        "year": "2016"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "616892468042",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Danny Elfman - Batman Returns (Expanded Motion Picture Score)",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Vinyl",
+          "LP",
+          "Vinyl",
+          "LP",
+          "All Media",
+          "Album",
+          "Limited Edition",
+          "Reissue"
+        ],
+        "year": "2017"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "6417138711847",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Saimaa Ja Yona - Solovey - Lauluja Ukrainasta",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Stereo"
+        ],
+        "year": "2025"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "793888432406",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Colter Wall And The Scary Prairie Boys - Live In Front Of Nobody",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition"
+        ],
+        "year": "2021"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "4547366641837",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "The Phil Woods Six - Live From The Showboat",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Reissue"
+        ],
+        "year": "2023"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "198937559774",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Polbo - Polbo",
+        "format": [
+          "Vinyl",
+          "7\"",
+          "EP"
+        ],
+        "year": "2025"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "8435008864996",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Mike Guagenti Y Orquesta - Salsa Con Charanga",
+        "format": [
+          "Vinyl",
+          "LP",
+          "45 RPM",
+          "Album",
+          "Reissue",
+          "Mono"
+        ],
+        "year": "2025"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "603497847754",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "The Grateful Dead - Workingman's Dead",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Reissue",
+          "Remastered"
+        ],
+        "year": "2020"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "794558113212",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Pierce The Veil - A Flair For The Dramatic",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Reissue",
+          "Stereo"
+        ],
+        "year": "2023"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "886922435812",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Sodom - Genesis XIX",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "2020"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "850031835528",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "All Souls, Fatso Jetson - Virtual Volumes / Live From Total Annihilation Studios",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "2022"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "880319805318",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Terranova - Restless Remixe 1",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "33 ⅓ RPM",
+          "EP"
+        ],
+        "year": "2015"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "602577402098",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "George Strait - Honky Tonk Time Machine",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "2019"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "883870078719",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Sun Kil Moon - Universal Themes",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "2015"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "602547507747",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Arcade Fire - Get Right",
+        "format": [
+          "Vinyl",
+          "7\"",
+          "Single",
+          "Limited Edition"
+        ],
+        "year": "2015"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "888608667180",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Fruit Bats - The Glory Of Fruit Bats",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition"
+        ],
+        "year": "2016"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "194399552513",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Raffaella Carrà - Joy",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Compilation"
+        ],
+        "year": "2022"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "602438633258",
+      "status": 200,
+      "count": 4,
+      "first": {
+        "title": "Taylor Swift - Red (Taylor's Version)",
+        "format": [
+          "Vinyl",
+          "LP",
+          "45 RPM",
+          "Album",
+          "Stereo"
+        ],
+        "year": "2021"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "848064013761",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Michael Nesmith - Different Drum: The Lost RCA Victor Recordings",
+        "format": [
+          "Vinyl",
+          "LP"
+        ],
+        "year": "2022"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "802644889610",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Gazpacho (2) - Firebird",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue",
+          "Stereo"
+        ],
+        "year": "2016"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "4025858069661",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Ricardo Vincenzo - Pororoca Transatlântica",
+        "format": [
+          "Vinyl",
+          "7\"",
+          "33 ⅓ RPM",
+          "Limited Edition"
+        ],
+        "year": "2015"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "735119845777",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Overwerk - Vessel",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition"
+        ],
+        "year": "2021"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "081227955748",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Led Zeppelin - Presence",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue",
+          "Remastered",
+          "Vinyl",
+          "LP",
+          "Album",
+          "Stereo",
+          "All Media",
+          "Deluxe Edition"
+        ],
+        "year": "2015"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "604043856510",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Dave Liebman Expansions* - Selflessness - The Music Of John Coltrane",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Numbered"
+        ],
+        "year": "2021"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "075678614750",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Lil Uzi Vert - Pink Tape",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Stereo"
+        ],
+        "year": "2023"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "4560283217428",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Hongthong Dao-udon* - Bump Lam Phloen: Essential Hongthong Dao-udon",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Compilation"
+        ],
+        "year": "2015"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "810874021434",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Nick Waterhouse (2) - Never Twice ",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Stereo"
+        ],
+        "year": "2016"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "199957668033",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Ariana Grande - Thank U, Next",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue",
+          "Stereo"
+        ],
+        "year": "2026"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "5021732581341",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Luciano Ligabue - Buon Compleanno Elvis 1995-2025 [super deluse box]",
+        "format": [
+          "Box Set",
+          "Deluxe Edition",
+          "Limited Edition",
+          "Numbered",
+          "Vinyl",
+          "LP",
+          "Vinyl",
+          "7\"",
+          "CD"
+        ],
+        "year": "2025"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "881034124807",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Lady Hardanger - Lost Country",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "2018"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "196588694417",
+      "status": 200,
+      "count": 0,
+      "first": null,
+      "vinyl": false
+    },
+    {
+      "group": "recent",
+      "barcode": "880992156554",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Peat & Diesel - Light My Byre",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Stereo"
+        ],
+        "year": "2020"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "029667006910",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Funkadelic - Reworked By Detroiters",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Compilation",
+          "Stereo",
+          "Mono"
+        ],
+        "year": "2017"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "602435845104",
+      "status": 200,
+      "count": 5,
+      "first": {
+        "title": "Taylor Swift - Fearless (Taylor's Version)",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Reissue",
+          "Repress"
+        ],
+        "year": "2023"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "3521381530094",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Mulatu Astatke Featuring Fekade Amde Maskal = ሙላቱ አስታጥቄ* ጋር ከፋቃደ አሞደ መስቀል* - የካቲት (Ethio Jazz)",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue"
+        ],
+        "year": "2015"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "889854671211",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Marco Sonnleitner - Die Drei ??? 193 - Schrecken Aus Der Tiefe",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Stereo"
+        ],
+        "year": "2018"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "039841563016",
+      "status": 200,
+      "count": 6,
+      "first": {
+        "title": "Exumer - Hostile Defiance",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Numbered"
+        ],
+        "year": "2019"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "4050538435863",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Dance Gavin Dance - Downtown Battle Mountain",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Misprint",
+          "Repress"
+        ],
+        "year": "2018"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "190296318757",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Loquillo - Diario De Una Tregua",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Stereo",
+          "CD",
+          "Album",
+          "Stereo"
+        ],
+        "year": "2022"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "603497844340",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Grateful Dead* - Fillmore West 1969: March 1st",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Box Set",
+          "Album",
+          "Limited Edition"
+        ],
+        "year": "2022"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "602567340362",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Isaac Gracie - Isaac Gracie",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "2018"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "5052442022978",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Marker Starling - Diamond Violence",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Stereo"
+        ],
+        "year": "2023"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "888072371187",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Ben Williams (5) - Coming Of Age",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "2015"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "710347208716",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Ally Venable - Real Gone",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Stereo"
+        ],
+        "year": "2023"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "732388039081",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Trampled By Turtles - Good Dogs",
+        "format": [
+          "Vinyl",
+          "LP"
+        ],
+        "year": "2026"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "602577519987",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Kenny Burrell - Introducing Kenny Burrell",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue",
+          "Mono"
+        ],
+        "year": "2019"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "4260038314562",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Vince Watson / Frank Lorber - Speaker Freaker / L'Obscure Objet Du Désir",
+        "format": [
+          "Vinyl",
+          "10\"",
+          "33 ⅓ RPM"
+        ],
+        "year": "2016"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "recent",
+      "barcode": "5054960146068",
+      "status": 200,
+      "count": 0,
+      "first": null,
+      "vinyl": false
+    },
+    {
+      "group": "recent",
+      "barcode": "093624921127",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Linkin Park - Living Things",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue"
+        ],
+        "year": "2016"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "656605314815",
+      "status": 200,
+      "count": 6,
+      "first": {
+        "title": "Mono (7) - Hymn To The Immortal Wind",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition"
+        ],
+        "year": "2009"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "602537770953",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Kiss - Hotter Than Hell",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Reissue"
+        ],
+        "year": "2014"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5099765150575",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Sweethearts Of The Rodeo - Satisfy You",
+        "format": [
+          "Vinyl",
+          "7\"",
+          "45 RPM",
+          "Single"
+        ],
+        "year": "1988"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5099749741010",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Various - Kind Of Soul",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Compilation"
+        ],
+        "year": "2000"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5414165009801",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Mr Sam* Feat. Rani - Surrender",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "33 ⅓ RPM"
+        ],
+        "year": "2003"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5099745006212",
+      "status": 200,
+      "count": 10,
+      "first": {
+        "title": "Beastie Boys - Licensed To Ill",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue",
+          "Unofficial Release"
+        ]
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "880319654312",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Arca (4) - &&&&&",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "33 ⅓ RPM",
+          "Single Sided",
+          "Etched",
+          "Limited Edition",
+          "Mixtape"
+        ],
+        "year": "2014"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5013428151075",
+      "status": 200,
+      "count": 0,
+      "first": null,
+      "vinyl": false
+    },
+    {
+      "group": "older",
+      "barcode": "600753152317",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Serge Gainsbourg Et Jean-Claude Vannier - La Horse (Bande Originale Du Film)",
+        "format": [
+          "Vinyl",
+          "7\"",
+          "Single",
+          "Limited Edition",
+          "Numbered",
+          "Reissue"
+        ],
+        "year": "2009"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "011661651418",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Nappy Brown - Something Gonna Jump Out The Bushes!",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "1987"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "807297122718",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Various - Moon Harbour Inhouse Flights - Volume.One",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "33 ⅓ RPM"
+        ],
+        "year": "2004"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "602537320493",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "The Nomads (2) - Loaded Deluxe EP",
+        "format": [
+          "Vinyl",
+          "10\"",
+          "45 RPM",
+          "EP"
+        ],
+        "year": "2013"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "821797100267",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Willie Nelson - Stardust",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition",
+          "Numbered",
+          "Reissue",
+          "Remastered",
+          "Special Edition",
+          "Stereo"
+        ],
+        "year": "2023"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "750078000210",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Lilys - In The Presence Of Nothing",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue"
+        ],
+        "year": "1998"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5032673114109",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "WestBam / WestBam Meets Can - Hanging With The Machineheads / ...And More",
+        "format": [
+          "Vinyl",
+          "10\"",
+          "33 ⅓ RPM"
+        ],
+        "year": "1997"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "888837312073",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Beady Eye - Second Bite Of The Apple",
+        "format": [
+          "Vinyl",
+          "7\"",
+          "45 RPM",
+          "Single"
+        ],
+        "year": "2013"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "075596178013",
+      "status": 200,
+      "count": 5,
+      "first": {
+        "title": "AC/DC - Ballbreaker",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Unofficial Release"
+        ]
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "4017866124753",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "U.S.A.F. - Into The Groove",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "45 RPM"
+        ],
+        "year": "2000"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "888837720915",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Los Coronas - El Extraño Viaje",
+        "format": [
+          "Vinyl",
+          "10\"",
+          "45 RPM"
+        ],
+        "year": "2013"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "889211019687",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Taxi Violence - Tenfold",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "Album",
+          "Limited Edition"
+        ],
+        "year": "2014"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "075992387910",
+      "status": 200,
+      "count": 6,
+      "first": {
+        "title": "Various - Superman III (Original Sound Track)",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Club Edition"
+        ],
+        "year": "1983"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "042288675716",
+      "status": 200,
+      "count": 4,
+      "first": {
+        "title": "Shakespear's Sister - Run Silent",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "45 RPM",
+          "Single"
+        ],
+        "year": "1990"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "6001208116610",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Carole King - Tapestry",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue"
+        ],
+        "year": "1983"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5022208100547",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Blame & Justice - Chapter II (Remixes)",
+        "format": [
+          "Vinyl",
+          "10\"",
+          "33 ⅓ RPM"
+        ],
+        "year": "1994"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "8713299507038",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "X-Connection - Watch Them Dogs / Funky Drive",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "45 RPM"
+        ],
+        "year": "1995"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "4017762002018",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Changall - Centaurius",
+        "format": [
+          "Vinyl",
+          "12\""
+        ],
+        "year": "1998"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "012414116314",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Too Short - Life Is... Too Short",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "33 ⅓ RPM",
+          "Promo"
+        ],
+        "year": "1989"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "887254009818",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Michael Jackson - Bad 25",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue",
+          "Remastered",
+          "Vinyl",
+          "LP",
+          "All Media",
+          "Limited Edition"
+        ],
+        "year": "2012"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5034202009375",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Clinic - The Return Of Evil Bill",
+        "format": [
+          "Vinyl",
+          "7\"",
+          "45 RPM"
+        ],
+        "year": "2000"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "042287000717",
+      "status": 200,
+      "count": 5,
+      "first": {
+        "title": "Krush - House Arrest (The Beat Is The Law)",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "45 RPM",
+          "Stereo"
+        ],
+        "year": "1987"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5033541115129",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "K90 - Bomb Jack (Remixes)",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "33 ⅓ RPM"
+        ],
+        "year": "1999"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "002292560081",
+      "status": 200,
+      "count": 4,
+      "first": {
+        "title": "Sheena Easton - The Lover In Me",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "White Label"
+        ],
+        "year": "1988"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "6430012734312",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Huge L - Beats",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Limited Edition"
+        ],
+        "year": "2013"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "081227891015",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Zero 7 - When It Falls",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "2004"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "7033662030750",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Elephant9 - Dodovoodoo",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue"
+        ],
+        "year": "2016"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5021392710167",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Amon Tobin - Amon Tobin",
+        "format": [
+          "Box Set",
+          "Compilation",
+          "Limited Edition",
+          "CD",
+          "DVD",
+          "PAL",
+          "Vinyl",
+          "10\""
+        ],
+        "year": "2012"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "049925712216",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "KMC (5) - Three Men With The Power Of Ten",
+        "format": [
+          "CD",
+          "Album"
+        ],
+        "year": "1991"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "042288063377",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Blanchard* - Sac De Nœuds Chanson Originale Du Film",
+        "format": [
+          "Vinyl",
+          "7\"",
+          "45 RPM",
+          "Single"
+        ],
+        "year": "1984"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "074645373515",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "C.E.B. - Countin' Endless Bank",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "1993"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "075596740906",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Fabolous - Can't Let You Go",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "33 ⅓ RPM",
+          "Single"
+        ],
+        "year": "2003"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5021289910113",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Mogwai - Rock Action",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album"
+        ],
+        "year": "2001"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "600116120816",
+      "status": 200,
+      "count": 3,
+      "first": {
+        "title": "Animal Collective - Sung Tongs",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue"
+        ],
+        "year": "2011"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5031860000058",
+      "status": 200,
+      "count": 2,
+      "first": {
+        "title": "Cane (2) - Released In Space",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "33 ⅓ RPM"
+        ],
+        "year": "1996"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "8021625011075",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "Lucya / Christine / Kika (4) - Kiss Me Tonight / The Look Of Love / Crazy Generation / In Your Eyes",
+        "format": [
+          "Vinyl",
+          "12\"",
+          "33 ⅓ RPM"
+        ],
+        "year": "2000"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5012981010010",
+      "status": 200,
+      "count": 7,
+      "first": {
+        "title": "Human League* - Greatest Hits",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Compilation"
+        ],
+        "year": "1988"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "602527749921",
+      "status": 200,
+      "count": 6,
+      "first": {
+        "title": "Nine Inch Nails - Pretty Hate Machine",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Reissue",
+          "Stereo"
+        ],
+        "year": "2011"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "826194053550",
+      "status": 200,
+      "count": 0,
+      "first": null,
+      "vinyl": false
+    },
+    {
+      "group": "older",
+      "barcode": "082839517812",
+      "status": 200,
+      "count": 4,
+      "first": {
+        "title": "Brenda Russell (2) - Get Here",
+        "format": [
+          "Vinyl",
+          "LP",
+          "Album",
+          "Stereo"
+        ],
+        "year": "1988"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5060044171741",
+      "status": 200,
+      "count": 1,
+      "first": {
+        "title": "The Ballet - Is Anybody Out There?",
+        "format": [
+          "Vinyl",
+          "7\"",
+          "Single",
+          "Limited Edition"
+        ],
+        "year": "2013"
+      },
+      "vinyl": true
+    },
+    {
+      "group": "older",
+      "barcode": "5029584010917",
+      "status": 200,
+      "count": 0,
+      "first": null,
+      "vinyl": false
+    }
+  ],
+  "tries": 500,
+  "requests": {
+    "live": 499,
+    "retries": 117
+  }
+}

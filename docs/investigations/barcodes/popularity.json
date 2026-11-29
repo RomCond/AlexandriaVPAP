@@ -1,0 +1,22 @@
+[
+  {
+    "owners": "0-49",
+    "n": 36,
+    "inMusicBrainz": 2
+  },
+  {
+    "owners": "50-199",
+    "n": 43,
+    "inMusicBrainz": 5
+  },
+  {
+    "owners": "200-999",
+    "n": 18,
+    "inMusicBrainz": 6
+  },
+  {
+    "owners": "1000+",
+    "n": 3,
+    "inMusicBrainz": 2
+  }
+]
