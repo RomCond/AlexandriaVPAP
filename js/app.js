@@ -624,14 +624,22 @@
     // The previous results stay up until the new ones arrive, so the list doesn't flicker while typing.
     setStatus('#search-status', mb.looksLikeBarcode(text) ? 'Looking up that barcode…' : 'Searching…', 'busy');
     try {
-      const { results: found, artist, hiddenNonVinyl, hiddenSmall } = await mb.search(text, controller.signal, { small: smallRecords() });
+      const { results: found, artist, hiddenNonVinyl, hiddenSmall, discogs, discogsAnswered } = await mb.search(text, controller.signal, { small: smallRecords() });
       if (controller !== searchController) return;
       results = found;
       resultArtist = artist;
+      const barcode = mb.looksLikeBarcode(text);
+      const named = discogs && `${discogs.title} by ${discogs.artist}`;
       let note = '';
       if (!found.length && hiddenSmall) note = 'That barcode is for a 45 or a 10" record. Turn on "Include 45s and 10" records" to add it.';
       else if (!found.length && hiddenNonVinyl) note = 'That barcode is for a CD or cassette, not a vinyl record.';
+      else if (discogs && !discogs.vinyl) note = `Discogs lists that barcode as ${named}, but not on vinyl. Check the numbers, or search by name. Data from Discogs.`;
+      else if (discogs && found.length) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}, so here are matches for that. Data from Discogs.`;
+      else if (discogs) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}, so it's filled in below to add by hand. Data from Discogs.`;
+      else if (barcode && discogsAnswered) note = 'Neither MusicBrainz nor Discogs knows this barcode. Check the numbers under the bars, or type the artist and album instead.';
+      else if (barcode && !found.length) note = "MusicBrainz doesn't know this barcode. Check the numbers under the bars, or type the artist and album instead.";
       else if (!found.length) note = 'No vinyl records found. Try fewer words, check the spelling, or add it by hand below.';
+      if (discogs && discogs.vinyl && !found.length) prefillManual(discogs);
       setStatus('#search-status', note);
       renderResults();
     } catch (e) {
@@ -728,6 +736,15 @@
     clearTimeout(scanHintTimer);
     scanController.abort();
     $('#scan-dialog').close();
+  }
+
+  // Fills in and opens "Add it by hand" with what Discogs knows about a barcode MusicBrainz doesn't have.
+  function prefillManual({ artist, title, year }) {
+    const fields = $('#manual-form').elements;
+    fields.artist.value = artist;
+    fields.title.value = title;
+    fields.year.value = year || '';
+    $('#manual-add').open = true;
   }
 
   function onManualSubmit(event) {

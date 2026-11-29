@@ -542,3 +542,131 @@ test('searchAlbumCandidates searches by artist and title, then by alias when the
     releaseGroupId: 'rg9', title: 'SEYCHELLES', artist: '高中正義', artistId: 'mt', year: 1976, primaryType: 'Album', secondaryTypes: [], artistFound: true,
   }]);
 });
+
+// ---------- Discogs, when MusicBrainz has no release with a barcode ----------
+
+// Answers MusicBrainz and Discogs requests from small tables. discogs is a reply body, a status
+// number, 'throw' for a network error, or 'hang' for a reply that never comes (until aborted).
+function fakeServices(t, { discogs, byName = [] }) {
+  const calls = { mb: [], discogs: [] };
+  const realSetTimeout = setTimeout;
+  // MusicBrainz's one-a-second pauses end at once; Discogs' 5 second timeout runs for real.
+  t.mock.method(globalThis, 'setTimeout', (callback, ms) => (ms === 5000 ? realSetTimeout(callback, 0) : (callback(), 0)));
+  t.mock.method(globalThis, 'fetch', async (url, options = {}) => {
+    const u = new URL(url);
+    if (u.host === 'api.discogs.com') {
+      calls.discogs.push({ url: u, options });
+      if (discogs === 'throw') throw new TypeError('Failed to fetch');
+      if (discogs === 'hang') {
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        });
+      }
+      if (typeof discogs === 'number') return jsonResponse({ message: 'nope' }, discogs);
+      return jsonResponse(discogs);
+    }
+    calls.mb.push(u);
+    const query = u.searchParams.get('query') || '';
+    return jsonResponse({ releases: query.startsWith('barcode:') ? [] : byName });
+  });
+  return calls;
+}
+
+const discogsResult = (title, format, extra = {}) => ({ title, format, year: '2023', id: 28053432, ...extra });
+const unrealUnearth = (id, format) => ({
+  id, status: 'Official', score: 100, title: 'Unreal Unearth', date: '2023-08-18',
+  'release-group': { id: 'rg-uu', title: 'Unreal Unearth', 'primary-type': 'Album', 'secondary-types': [] },
+  'artist-credit': [{ name: 'Hozier', artist: { id: 'a-hozier', name: 'Hozier' } }], media: [{ format }],
+});
+
+test('a barcode MusicBrainz lacks is looked up on Discogs, then searched by its name', async (t) => {
+  const calls = fakeServices(t, {
+    discogs: { results: [
+      discogsResult('Hozier - Unreal Unearth / Greatest Hits', ['Vinyl', 'LP', 'Mispress']),
+      discogsResult('Hozier - Unreal Unearth', ['Vinyl', 'LP', 'Album']),
+    ] },
+    byName: [unrealUnearth('rel-uu-cd', 'CD')],
+  });
+  const out = await mb.search('0 602455 238054');
+  assert.equal(calls.mb[0].searchParams.get('query'), 'barcode:0602455238054');
+  assert.equal(calls.discogs.length, 1, 'one Discogs request per failed lookup');
+  const asked = calls.discogs[0];
+  assert.equal(`${asked.url.origin}${asked.url.pathname}`, 'https://api.discogs.com/database/search');
+  assert.deepEqual([...asked.url.searchParams], [['barcode', '0602455238054']], 'only the digits go to Discogs');
+  assert.equal(asked.options.credentials, 'omit');
+  assert.equal(asked.options.referrerPolicy, 'no-referrer');
+  assert.equal(asked.options.headers, undefined);
+  assert.deepEqual(out.discogs, { artist: 'Hozier', title: 'Unreal Unearth', year: 2023, vinyl: true, discogsId: 28053432 }, 'a regular pressing wins over a mispress');
+  assert.equal(out.discogsAnswered, true);
+  assert.match(calls.mb[1].searchParams.get('query'), /hozier unreal unearth/);
+  assert.deepEqual(out.results.map((r) => [r.title, r.artist, r.vinyl]), [['Unreal Unearth', 'Hozier', false]], 'the studio album shows as Vinyl not confirmed');
+});
+
+test('a Discogs record MusicBrainz has nothing for comes back with no results', async (t) => {
+  const calls = fakeServices(t, { discogs: { results: [discogsResult('Obscure Band (2) - Basement Tapes', ['Vinyl', 'LP'], { year: '2019' })] } });
+  const out = await mb.search('5012345678900');
+  assert.deepEqual(out.results, []);
+  assert.deepEqual(out.discogs, { artist: 'Obscure Band', title: 'Basement Tapes', year: 2019, vinyl: true, discogsId: 28053432 }, 'Discogs\' "(2)" goes');
+  assert.equal(calls.mb.length, 2);
+});
+
+test('a barcode Discogs lists only on CD is not searched by name', async (t) => {
+  const calls = fakeServices(t, { discogs: { results: [discogsResult('Hozier - Unreal Unearth', ['CD', 'Album'])] } });
+  const out = await mb.search('602455237989');
+  assert.equal(out.discogs.vinyl, false);
+  assert.equal(out.discogsAnswered, true);
+  assert.deepEqual(out.results, []);
+  assert.equal(calls.mb.length, 1, 'no text search for a CD');
+});
+
+test('a barcode Discogs doesn\'t know either says so', async (t) => {
+  fakeServices(t, { discogs: { pagination: { items: 0 }, results: [] } });
+  const out = await mb.search('5000000000999');
+  assert.equal(out.discogs, null);
+  assert.equal(out.discogsAnswered, true);
+  assert.deepEqual(out.results, []);
+});
+
+for (const [name, discogs] of [['refuses with 429', 429], ['fails with 500', 500], ['can\'t be reached', 'throw'], ['takes too long', 'hang'], ['sends something odd', { message: 'Unauthorized' }]]) {
+  test(`when Discogs ${name}, the lookup ends quietly as not found`, async (t) => {
+    const calls = fakeServices(t, { discogs });
+    const out = await mb.search('5000000000999');
+    assert.equal(calls.discogs.length, 1);
+    assert.equal(out.discogs, null);
+    assert.equal(out.discogsAnswered, false);
+    assert.deepEqual(out.results, []);
+  });
+}
+
+test('a search cancelled while Discogs answers is cancelled', async (t) => {
+  fakeServices(t, { discogs: 'hang' });
+  const controller = new AbortController();
+  const pending = mb.search('5000000000999', controller.signal);
+  await new Promise((resolve) => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+});
+
+test('Discogs is asked at most 25 times a minute', async (t) => {
+  let now = Date.now() + 3600000; // past anything earlier tests asked
+  t.mock.method(Date, 'now', () => now);
+  const calls = fakeServices(t, { discogs: { results: [] } });
+  for (let i = 0; i < 25; i++) assert.deepEqual(await mb.discogsBarcode('5000000000999'), { record: null });
+  assert.equal(await mb.discogsBarcode('5000000000999'), null, 'the 26th in a minute isn\'t sent');
+  assert.equal(calls.discogs.length, 25);
+  now += 60001;
+  assert.deepEqual(await mb.discogsBarcode('5000000000999'), { record: null });
+  assert.equal(calls.discogs.length, 26);
+});
+
+test('a barcode MusicBrainz has never goes to Discogs', async (t) => {
+  const calls = { discogs: 0 };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (new URL(url).host === 'api.discogs.com') calls.discogs += 1;
+    return jsonResponse({ releases: [{ id: 'r1', title: 'Pinkerton', 'release-group': { id: 'g1' }, media: [{ format: 'CD' }] }] });
+  });
+  const out = await mb.search('0724352775324');
+  assert.equal(calls.discogs, 0);
+  assert.equal(out.hiddenNonVinyl, 1);
+  assert.equal(out.discogsAnswered, false);
+});

@@ -1,6 +1,7 @@
 /*
  * Small client for the MusicBrainz API and the Cover Art Archive. Both are free and need no key.
  * MusicBrainz asks for no more than one request per second, so every call goes through one queue.
+ * For a barcode MusicBrainz has no release for, discogsBarcode asks Discogs what the record is.
  * API docs: https://musicbrainz.org/doc/MusicBrainz_API
  */
 (function (root, factory) {
@@ -12,6 +13,12 @@
 
   const API = 'https://musicbrainz.org/ws/2/';
   const COVERS = 'https://coverartarchive.org/release-group/';
+  // Discogs' database search finds many barcodes MusicBrainz doesn't have. It answers browsers (CORS)
+  // and needs no token, at 25 requests a minute per address. Its terms ask for a credit, which the
+  // app gives in the message that shows its data. It gets the barcode's digits and nothing else.
+  const DISCOGS_SEARCH = 'https://api.discogs.com/database/search';
+  const DISCOGS_PER_MINUTE = 25;
+  const DISCOGS_TIMEOUT_MS = 5000;
   const MIN_GAP_MS = 1100;
   const MAX_DISCOGRAPHY_PAGES = 15;
   // 5,000 releases. The Beatles have 2,308 official and promotional albums, EPs and singles.
@@ -395,11 +402,85 @@
     };
   }
 
+  /*
+   * What Discogs lists under a barcode, for when MusicBrainz has none. Resolves to { record }, where
+   * record is { artist, title, year, vinyl, discogsId }, or null when Discogs has nothing under it.
+   * Resolves to null when Discogs wasn't asked or didn't answer: it refused, failed or took over 5
+   * seconds, or this page already asked it 25 times in the last minute. The caller then shows a plain
+   * not-found message. A vinyl pressing wins over a CD, and a regular one over a mispress, whose
+   * title is often odd. Discogs adds a number to tell artists with the same name apart, "Nirvana (2)",
+   * and a star to a name as credited; both go. Only the digits leave the page: no cookies, no
+   * referrer, no extra headers.
+   */
+  const discogsCalls = [];
+  async function discogsBarcode(barcode, signal) {
+    const digits = String(barcode).replace(/\D/g, '');
+    if (!/^\d{8,14}$/.test(digits)) return null;
+    const now = Date.now();
+    while (discogsCalls.length && now - discogsCalls[0] > 60000) discogsCalls.shift();
+    if (discogsCalls.length >= DISCOGS_PER_MINUTE) return null;
+    discogsCalls.push(now);
+
+    const url = new URL(DISCOGS_SEARCH);
+    url.searchParams.set('barcode', digits);
+    const controller = new AbortController();
+    const onAbort = () => controller.abort();
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    const timer = setTimeout(() => controller.abort(), DISCOGS_TIMEOUT_MS);
+    let data = null;
+    try {
+      const res = await fetch(url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (res.ok) data = await res.json();
+    } catch {
+      data = null;
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onAbort);
+    }
+    if (signal && signal.aborted) throw abortError();
+    if (!data || !Array.isArray(data.results)) return null;
+    const results = data.results.filter((r) => typeof r.title === 'string' && r.title.includes(' - '));
+    const formats = (r) => (Array.isArray(r.format) ? r.format : []);
+    const best = results.find((r) => formats(r).includes('Vinyl') && !formats(r).includes('Mispress'))
+      || results.find((r) => formats(r).includes('Vinyl')) || results[0];
+    if (!best) return { record: null };
+    const [artist, ...title] = best.title.split(' - ');
+    return {
+      record: {
+        artist: artist.replace(/\s*\(\d+\)$/, '').replace(/\*$/, '').trim(),
+        title: title.join(' - ').trim(),
+        year: Number(best.year) || null,
+        vinyl: formats(best).includes('Vinyl'),
+        discogsId: best.id || null,
+      },
+    };
+  }
+
   // What the single search box on the Add page calls. Pass { small: true } to include 45s and 10"
-  // records. Resolves to { results, artist, hiddenNonVinyl, hiddenSmall }; artist is null for a barcode.
+  // records. Resolves to { results, artist, hiddenNonVinyl, hiddenSmall, discogs, discogsAnswered };
+  // artist is null for a barcode. When MusicBrainz has no release at all with a barcode, the app asks
+  // Discogs: discogsAnswered says whether it answered, and discogs is the record it named, or null.
+  // For a vinyl record, the results are then the app's text search for its artist and title.
   async function search(text, signal, { small = false } = {}) {
-    if (looksLikeBarcode(text)) return { ...(await searchBarcode(text.replace(/\D/g, ''), signal, small)), artist: null };
-    return { ...(await searchReleaseGroups(text, signal, small)), hiddenNonVinyl: 0, hiddenSmall: 0 };
+    if (looksLikeBarcode(text)) {
+      const barcode = text.replace(/\D/g, '');
+      const found = await searchBarcode(barcode, signal, small);
+      const none = { artist: null, discogs: null, discogsAnswered: false };
+      if (found.results.length || found.hiddenNonVinyl || found.hiddenSmall) return { ...found, ...none };
+      const answer = await discogsBarcode(barcode, signal);
+      if (!answer) return { ...found, ...none };
+      const discogs = answer.record;
+      if (!discogs || !discogs.vinyl) return { ...found, ...none, discogs, discogsAnswered: true };
+      // If MusicBrainz can't be searched by name just now, Discogs' name still fills in Add it by hand.
+      let named = [];
+      try {
+        named = (await searchReleaseGroups(`${discogs.artist} ${discogs.title}`, signal, small)).results;
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+      }
+      return { ...found, results: named, artist: null, discogs, discogsAnswered: true };
+    }
+    return { ...(await searchReleaseGroups(text, signal, small)), hiddenNonVinyl: 0, hiddenSmall: 0, discogs: null, discogsAnswered: false };
   }
 
   /*
@@ -571,6 +652,7 @@
     search,
     searchReleaseGroups,
     searchBarcode,
+    discogsBarcode,
     searchArtists,
     searchAlbumCandidates,
     looksLikeBarcode,
