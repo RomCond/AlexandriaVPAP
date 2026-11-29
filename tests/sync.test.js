@@ -1303,3 +1303,39 @@ test('a listener that fails waits for the next sync, view or reconnect to start 
   await pc.env.advance(Sync.AUTO.CHANGE_DELAY);
   assert.deepEqual([watches.starts, pc.sync.state.live, server.watchersOf(OWNER.id)], [2, true, 1], 'a sync that works starts it again');
 });
+
+test('genres filled in on one device sync without undoing a genre typed on another', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-01T00:00:00Z') });
+  const server = memoryServer();
+  const pc = S.createStore(S.memoryStorage());
+  const phone = S.createStore(S.memoryStorage());
+  const pcService = memoryService({ server });
+  const phoneService = memoryService({ server });
+  pcService.user = OWNER;
+  phoneService.user = OWNER;
+  const aja = pc.add({ artist: 'Steely Dan', title: 'Aja', releaseGroupId: 'rg-aja', artistId: 'a-sd' });
+  const gaucho = pc.add({ artist: 'Steely Dan', title: 'Gaucho', releaseGroupId: 'rg-gaucho', artistId: 'a-sd' });
+
+  return (async () => {
+    await Sync.syncOnce(pc, pcService);
+    await Sync.syncOnce(phone, phoneService);
+
+    // The phone looks up genres in the background. Meanwhile, on the computer, you type a genre for Aja.
+    t.mock.timers.setTime(Date.parse('2026-01-02T00:00:00Z'));
+    phone.setGenres(aja.id, { releaseGroupId: 'rg-aja', genres: ['yacht rock', 'jazz rock'] });
+    phone.setGenres(gaucho.id, { releaseGroupId: 'rg-gaucho', genres: ['yacht rock'] });
+    t.mock.timers.setTime(Date.parse('2026-01-03T00:00:00Z'));
+    pc.update(aja.id, { genre: 'Jazz' });
+
+    await Sync.syncOnce(phone, phoneService);
+    await Sync.syncOnce(pc, pcService);
+    await Sync.syncOnce(phone, phoneService);
+    for (const store of [pc, phone]) {
+      assert.equal(S.primaryGenre(store.get(aja.id)), 'Jazz', 'the genre you typed wins');
+      assert.deepEqual(store.get(aja.id).genres, ['yacht rock', 'jazz rock'], 'and the lookup is kept');
+      assert.equal(S.primaryGenre(store.get(gaucho.id)), 'Yacht rock');
+      assert.equal(store.get(gaucho.id).updatedAt, gaucho.updatedAt, 'a lookup is not an edit');
+    }
+    assert.deepEqual(phone.all(), pc.all());
+  })();
+});

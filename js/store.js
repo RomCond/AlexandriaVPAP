@@ -129,10 +129,92 @@
       coverColor: COVER_COLOR.test(input.coverColor) ? input.coverColor : null,
       // Imported records wait for a MusicBrainz lookup to fill in covers and years.
       pendingLookup: Boolean(input.pendingLookup),
+      ...cleanGenres(input),
       addedAt: input.addedAt || now(),
       // When this copy last changed, so two devices can tell which copy of a record is newer.
       updatedAt: now(),
     };
+  }
+
+  // ---------- Genres ----------
+
+  // A record keeps the top few genres MusicBrainz voters gave its album, or its artist when the album
+  // has none, as MusicBrainz names them ("alternative rock"), plus when it looked them up. `genre` is
+  // what you typed in the edit dialog, and wins over the looked-up ones.
+  const GENRES_KEPT = 3;
+  const GENRE_LENGTH = 40;
+  // A lookup that found no genres is tried again after this long, since voters add them over time.
+  const GENRES_RECHECK_AFTER = 90 * DAY;
+  const genreName = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, GENRE_LENGTH) : '');
+  const isTime = (value) => typeof value === 'string' && Boolean(Date.parse(value));
+
+  function cleanGenres(input) {
+    const genres = [];
+    for (const name of Array.isArray(input.genres) ? input.genres : []) {
+      const clean = genreName(name);
+      if (clean && !genres.includes(clean) && genres.length < GENRES_KEPT) genres.push(clean);
+    }
+    return { genres, genresCheckedAt: isTime(input.genresCheckedAt) ? input.genresCheckedAt : null, genre: genreName(input.genre) };
+  }
+
+  // The names of the top genres in a MusicBrainz genre list, most votes first. Ties go alphabetically
+  // so every device picks the same. Genres voted down to zero or below don't count.
+  function topGenres(list) {
+    return (Array.isArray(list) ? list : [])
+      .filter((item) => item && genreName(item.name) && Number(item.count) > 0)
+      .sort((a, b) => b.count - a.count || compareText(genreName(a.name), genreName(b.name)))
+      .map((item) => genreName(item.name).toLowerCase())
+      .filter((name, i, all) => all.indexOf(name) === i)
+      .slice(0, GENRES_KEPT);
+  }
+
+  // The genres to keep for a record: its album's, or its artist's when the album has none.
+  function pickGenres(albumGenres, artistGenres) {
+    const album = topGenres(albumGenres);
+    return album.length ? album : topGenres(artistGenres);
+  }
+
+  // A few genres MusicBrainz spells in ways a heading shouldn't.
+  const GENRE_WORDS = { 'r&b': 'R&B', edm: 'EDM', idm: 'IDM', mpb: 'MPB', uk: 'UK', dj: 'DJ', 'j-pop': 'J-pop', 'k-pop': 'K-pop', 'j-rock': 'J-rock' };
+
+  // How a genre shows as a heading: MusicBrainz's lowercase names get a capital, "alternative rock" as
+  // "Alternative rock". A name you typed with capitals in it stays as you typed it.
+  function displayGenre(name) {
+    const clean = genreName(name);
+    if (!clean || clean !== clean.toLowerCase()) return clean;
+    const words = clean.split(' ').map((word) => GENRE_WORDS[word] || word);
+    const [first, ...rest] = words;
+    return [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' ');
+  }
+
+  // The genre a record sorts under: yours, or the top one looked up. Null when there is neither.
+  function primaryGenre(record) {
+    const name = genreName(record.genre) || (Array.isArray(record.genres) ? genreName(record.genres[0]) : '');
+    return name ? displayGenre(name) : null;
+  }
+
+  // What a record's genres were looked up from: its album, or its artist when it has no album link.
+  const genreBasis = (record) => (record.releaseGroupId ? `rg:${record.releaseGroupId}` : record.artistId ? `artist:${record.artistId}` : '');
+
+  // Whether a record's genres should be looked up: it is linked to MusicBrainz, and was never looked
+  // up, or the lookup found nothing a while ago.
+  function needsGenres(record, at = Date.now()) {
+    if (!genreBasis(record)) return false;
+    if (!isTime(record.genresCheckedAt)) return true;
+    return !(record.genres || []).length && at - Date.parse(record.genresCheckedAt) > GENRES_RECHECK_AFTER;
+  }
+
+  /*
+   * Looking up genres changes neither a record's change time nor anything you typed, so when two
+   * devices hold copies with the same change time, or one device has an older copy with genres
+   * filled in, the copy that wins a merge still takes the latest lookup for the same album. The
+   * genre you typed (`genre`) is an edit, and goes with the copy that wins.
+   */
+  function withLatestGenres(winner, other) {
+    if (!other || other === winner || genreBasis(other) !== genreBasis(winner)) return winner;
+    const at = (record) => (isTime(record.genresCheckedAt) ? Date.parse(record.genresCheckedAt) : 0);
+    const later = at(other) - at(winner) || compareText(JSON.stringify(other.genres || []), JSON.stringify(winner.genres || []));
+    return later > 0 ? { ...winner, genres: other.genres, genresCheckedAt: other.genresCheckedAt } : winner;
   }
 
   // A record as another copy of the app saved it, in a backup or on another device. It keeps the time
@@ -788,6 +870,16 @@
 
   const side = (state, list) => ({ live: new Map(state[list].map((record) => [record.id, record])), deleted: timesFrom(state.deleted[list]) });
 
+  // Gives each merged record the latest genre lookup either device made for it (see withLatestGenres).
+  function carryGenres(live, mine, theirs) {
+    const copies = new Map();
+    for (const record of [...mine, ...theirs]) copies.set(record.id, [...(copies.get(record.id) || []), record]);
+    for (const [id, record] of live) {
+      const other = (copies.get(id) || []).find((copy) => copy !== record);
+      live.set(id, withLatestGenres(record, other));
+    }
+  }
+
   /*
    * The state two devices should both hold after a sync, from what each holds now. The result
    * depends only on the two states, so merging in either order, or merging again, gives the same one.
@@ -798,6 +890,7 @@
    */
   function mergeSyncStates(mine, theirs) {
     const records = mergeEntries(side(mine, 'records'), side(theirs, 'records'), changedAt);
+    carryGenres(records.live, mine.records, theirs.records);
     const wishes = mergeEntries(side(mine, 'wishlist'), side(theirs, 'wishlist'), changedAt);
     const confirmed = mergeEntries(
       { live: timesFrom(mine.confirmed), deleted: timesFrom(mine.deleted.confirmed) },
@@ -1058,6 +1151,8 @@
         if (!('artistId' in patch) && normArtist(next.artist) !== normArtist(before.artist)) next.artistId = null;
         // A different cover means the saved cover color no longer applies.
         if (!('coverColor' in patch) && next.releaseGroupId !== before.releaseGroupId) next.coverColor = null;
+        // Looked-up genres belong to the album or artist they were looked up for.
+        if (!('genres' in patch) && genreBasis(next) !== genreBasis(before)) Object.assign(next, { genres: [], genresCheckedAt: null });
         records[index] = next;
         commit();
         return next;
@@ -1072,6 +1167,20 @@
         try {
           write(KEYS.records, records);
         } catch (ignored) {}
+      },
+
+      // Keeps the genres looked up for a record, if it still has the album or artist they were looked up
+      // for. Like a cover color, this isn't an edit: it keeps the record's change time and saves without
+      // telling listeners, and a full storage is ignored. Returns whether it saved them.
+      setGenres(id, lookedUp) {
+        const index = records.findIndex((record) => record.id === id);
+        if (index < 0 || genreBasis(records[index]) !== genreBasis(lookedUp)) return false;
+        const { genres, genresCheckedAt } = cleanGenres({ genres: lookedUp.genres, genresCheckedAt: lookedUp.checkedAt || now() });
+        records[index] = { ...records[index], genres, genresCheckedAt };
+        try {
+          write(KEYS.records, records);
+        } catch (ignored) {}
+        return true;
       },
 
       // Adds several records at once, skipping albums you already have. Returns { added, skipped }.
@@ -1272,6 +1381,10 @@
     normArtist,
     parseYear,
     cleanRecord,
+    pickGenres,
+    displayGenre,
+    primaryGenre,
+    needsGenres,
     collectionArtists,
     sameArtist,
     sameAlbum,

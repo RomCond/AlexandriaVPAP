@@ -1040,3 +1040,126 @@ test('changing the artist name drops the old MusicBrainz artist link', () => {
   assert.equal(store.update(record.id, { artist: 'Little Feat' }).artistId, null);
   assert.equal(store.update(record.id, { artist: 'Little Feet', artistId: 'lf' }).artistId, 'lf');
 });
+
+// ---------- Genres ----------
+
+const voted = (pairs) => pairs.map(([name, count]) => ({ id: name, name, count, disambiguation: '' }));
+
+test('the album\'s most voted genres win, then the artist\'s, then none', () => {
+  const album = voted([['art rock', 15], ['alternative rock', 28], ['rock', 13], ['britpop', 1]]);
+  const artist = voted([['yacht rock', 6], ['jazz rock', 5], ['rock', 4]]);
+  assert.deepEqual(S.pickGenres(album, artist), ['alternative rock', 'art rock', 'rock'], 'the top three, most votes first');
+  assert.deepEqual(S.pickGenres([], artist), ['yacht rock', 'jazz rock', 'rock'], 'an album with no genres takes its artist\'s');
+  assert.deepEqual(S.pickGenres(voted([['pop', 0], ['rock', -1]]), artist), ['yacht rock', 'jazz rock', 'rock'], 'genres voted down to nothing do not count');
+  assert.deepEqual(S.pickGenres(voted([['funk', 1], ['psychedelic rock', 1]]), artist), ['funk', 'psychedelic rock'], 'ties go alphabetically');
+  assert.deepEqual(S.pickGenres(undefined, undefined), []);
+  assert.deepEqual(S.pickGenres(voted([['Jazz', 3], ['jazz', 2]]), []), ['jazz'], 'one name once');
+});
+
+test('a record sorts under the genre you typed, or the top one looked up, shown with a capital', () => {
+  assert.equal(S.primaryGenre({ genres: ['alternative rock', 'art rock'], genre: '' }), 'Alternative rock');
+  assert.equal(S.primaryGenre({ genres: ['alternative rock'], genre: 'Britpop' }), 'Britpop');
+  assert.equal(S.primaryGenre({ genres: ['r&b', 'soul'] }), 'R&B');
+  assert.equal(S.primaryGenre({ genres: ['idm'] }), 'IDM');
+  assert.equal(S.primaryGenre({ genres: ['synth-pop'] }), 'Synth-pop');
+  assert.equal(S.primaryGenre({ genres: [], genre: 'jazz ' }), 'Jazz');
+  assert.equal(S.primaryGenre({ genres: [], genre: 'ECM jazz' }), 'ECM jazz', 'capitals you typed stay');
+  assert.equal(S.primaryGenre({ genres: [] }), null);
+  assert.equal(S.primaryGenre({}), null, 'records saved before genres');
+});
+
+test('genres are cleaned with the record, and old records without them still load', () => {
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  const record = store.add({
+    artist: 'Radiohead', title: 'OK Computer', releaseGroupId: 'rg-okc',
+    genres: [' alternative  rock ', 'art rock', 'art rock', 5, 'rock', 'britpop'], genresCheckedAt: at(2), genre: '  Britpop ',
+  });
+  assert.deepEqual(record.genres, ['alternative rock', 'art rock', 'rock'], 'three at most, each once');
+  assert.equal(record.genresCheckedAt, at(2));
+  assert.equal(record.genre, 'Britpop');
+  assert.equal(store.add({ artist: 'Can', title: 'Tago Mago', genresCheckedAt: 'soon', genre: 7 }).genresCheckedAt, null);
+  assert.equal(store.add({ artist: 'Can', title: 'Ege Bamyasi', genre: 'x'.repeat(80) }).genre.length, 40);
+
+  storage.setItem(S.KEYS.records, JSON.stringify([{ id: 'old', artist: 'Can', title: 'Future Days', releaseGroupId: 'rg-fd', addedAt: at(1) }]));
+  const old = S.createStore(storage);
+  assert.equal(old.get('old').genres, undefined, 'a saved record is read as it is');
+  assert.equal(S.primaryGenre(old.get('old')), null);
+  assert.equal(S.needsGenres(old.get('old')), true, 'and gets its genres looked up');
+  assert.deepEqual(old.update('old', { notes: 'Signed' }).genres, [], 'an edit gives it the new fields');
+});
+
+test('which records need their genres looked up', () => {
+  const now = Date.parse(at(6));
+  assert.equal(S.needsGenres({ releaseGroupId: 'rg-1' }, now), true, 'never looked up');
+  assert.equal(S.needsGenres({ artistId: 'a-1' }, now), true, 'linked to an artist only');
+  assert.equal(S.needsGenres({ releaseGroupId: null, artistId: null }, now), false, 'typed in by hand, nothing to look up');
+  assert.equal(S.needsGenres({ releaseGroupId: 'rg-1', genres: ['rock'], genresCheckedAt: at(1) }, now), false, 'found once is enough');
+  assert.equal(S.needsGenres({ releaseGroupId: 'rg-1', genres: [], genresCheckedAt: at(5) }, now), false, 'found nothing a month ago');
+  assert.equal(S.needsGenres({ releaseGroupId: 'rg-1', genres: [], genresCheckedAt: at(1) }, now), true, 'found nothing five months ago, so try again');
+});
+
+test('genres looked up in the background keep the record\'s change time, and backups carry them', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(at(1)) });
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  let heard = 0;
+  store.onChange(() => heard++);
+  const record = store.add({ artist: 'Radiohead', title: 'OK Computer', releaseGroupId: 'rg-okc', artistId: 'a-radiohead' });
+  t.mock.timers.setTime(Date.parse(at(2)));
+  assert.equal(store.setGenres(record.id, { releaseGroupId: 'rg-okc', artistId: 'a-radiohead', genres: ['alternative rock', 'art rock'] }), true);
+  const saved = S.createStore(storage).get(record.id);
+  assert.deepEqual(saved.genres, ['alternative rock', 'art rock']);
+  assert.equal(saved.genresCheckedAt, at(2));
+  assert.equal(saved.updatedAt, at(1), 'not an edit');
+  assert.equal(heard, 1, 'only the add was heard');
+
+  assert.equal(store.setGenres(record.id, { releaseGroupId: 'rg-other', genres: ['jazz'] }), false, 'genres for another album are dropped');
+  assert.equal(store.setGenres('gone', { releaseGroupId: 'rg-okc', genres: ['jazz'] }), false);
+
+  const copy = S.createStore(S.memoryStorage());
+  restore(copy, store.exportJSON());
+  assert.deepEqual(copy.all()[0].genres, ['alternative rock', 'art rock']);
+  assert.equal(copy.all()[0].genresCheckedAt, at(2));
+
+  store.update(record.id, { genre: 'Britpop' });
+  restore((copy.remove(record.id), copy), store.exportJSON());
+  assert.equal(copy.all()[0].genre, 'Britpop', 'and the genre you typed');
+
+  assert.deepEqual(store.update(record.id, { releaseGroupId: 'rg-okc-deluxe' }).genres, [], 'genres belong to the album they were looked up for');
+  assert.equal(store.get(record.id).genresCheckedAt, null);
+  assert.equal(store.get(record.id).genre, 'Britpop', 'the genre you typed stays');
+});
+
+test('a merge keeps genres filled in on either device, but an edit made on the other device wins', () => {
+  const base = steelyDan('aja', 'Aja', { releaseGroupId: 'rg-aja', artistId: 'a-sd', updatedAt: at(2) });
+  const filled = { ...base, genres: ['yacht rock', 'jazz rock'], genresCheckedAt: at(3) };
+  const unfilled = { ...base, genres: [], genresCheckedAt: null };
+
+  // The same copy, with genres filled in on one device only.
+  for (const [mine, theirs] of [[filled, unfilled], [unfilled, filled]]) {
+    const merged = S.mergeSyncStates(syncState({ records: [mine] }), syncState({ records: [theirs] }));
+    assert.deepEqual(merged.records[0].genres, ['yacht rock', 'jazz rock']);
+    assert.equal(merged.records[0].updatedAt, at(2));
+  }
+
+  // The phone fills in genres while the computer, never having looked them up, sets a genre and a note.
+  const edited = { ...unfilled, genre: 'Jazz', notes: 'Gatefold', updatedAt: at(4) };
+  const one = S.mergeSyncStates(syncState({ records: [filled] }), syncState({ records: [edited] }));
+  const other = S.mergeSyncStates(syncState({ records: [edited] }), syncState({ records: [filled] }));
+  assert.deepEqual(one, other, 'either order gives the same');
+  assert.equal(one.records[0].genre, 'Jazz', 'the edit wins');
+  assert.equal(one.records[0].notes, 'Gatefold');
+  assert.equal(one.records[0].updatedAt, at(4));
+  assert.deepEqual(one.records[0].genres, ['yacht rock', 'jazz rock'], 'and keeps the genres the phone looked up');
+  assert.equal(S.primaryGenre(one.records[0]), 'Jazz');
+  assert.deepEqual(S.mergeSyncStates(one, syncState({ records: [filled] })), one, 'merging again changes nothing');
+
+  // A later lookup on the other device replaces an earlier one.
+  const later = { ...base, genres: ['jazz rock'], genresCheckedAt: at(5) };
+  assert.deepEqual(S.mergeSyncStates(syncState({ records: [filled] }), syncState({ records: [later] })).records[0].genres, ['jazz rock']);
+
+  // Genres looked up for another album don't come along: the edit that relinked the record wins.
+  const relinked = { ...unfilled, releaseGroupId: 'rg-aja-deluxe', updatedAt: at(4) };
+  assert.deepEqual(S.mergeSyncStates(syncState({ records: [filled] }), syncState({ records: [relinked] })).records[0].genres, []);
+});
