@@ -1165,6 +1165,7 @@
     requesting: 'asking for access',
     withdrawing: 'taking back the request',
     deciding: 'saving',
+    switching: 'saving',
   };
 
   function syncedWhen(time) {
@@ -1181,9 +1182,14 @@
 
   // What the header button shows without opening: the tone of its dot, the words of its name, and for
   // the owner the number of requests waiting.
-  function syncGlance({ phase, access, people, problem, syncedAt, offline, waiting }) {
+  function syncGlance({ phase, access, people, problem, syncedAt, offline, waiting, paused }) {
     if (phase === 'unavailable') return { tone: 'problem', words: "couldn't start" };
     if (SYNC_BUSY[phase]) return { tone: 'busy', words: SYNC_BUSY[phase] };
+    if (paused && (access === 'owner' || access === 'approved')) {
+      const count = waitingPeople(people).length;
+      const words = `${access === 'owner' ? 'paused for everyone' : 'paused by the owner'}${waiting ? ', changes will sync when it resumes' : ''}`;
+      return { tone: 'paused', words: count ? `${words}, ${plural(count, 'request')} waiting` : words, count };
+    }
     if (offline && phase !== 'signedOut' && access !== 'none' && access !== 'denied') {
       return { tone: 'off', words: waiting ? 'offline, changes will sync when back online' : 'offline' };
     }
@@ -1268,11 +1274,37 @@
     ],
     denied: () => [h('p', { id: 'sync-status' }, "You don't have access to sync on this site. The records on this device stay here.")],
     approved: (state, busy) => syncControls(state, busy),
-    owner: (state, busy) => [...syncControls(state, busy), peopleSections(state.people)],
+    owner: (state, busy) => [...syncControls(state, busy), pauseSwitch(state, busy), peopleSections(state.people)],
   };
 
+  // While the owner has paused sync, the dialog says so in place of when it last synced.
+  function pausedNotice({ access, pausedAt, pauseMessage }) {
+    const since = pausedAt ? ` Paused on ${new Date(pausedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : '';
+    return [
+      h('p', { id: 'sync-status', class: 'sync-paused' }, access === 'owner'
+        ? 'Sync is paused for everyone, you included. Your records are saved on this device and will sync when you resume it.'
+        : 'Sync is paused by the owner. Your records are saved on this device and will sync when it resumes.'),
+      pauseMessage ? h('p', { id: 'sync-pause-message' }, pauseMessage) : null,
+      h('p', { class: 'muted small', id: 'sync-auto' }, `Nothing syncs until then, and the app picks it up on its own.${since}`),
+    ];
+  }
+
+  // Only the owner sees this. The app knows the owner as the one account the rules let list every
+  // access record, so no account id is needed here.
+  function pauseSwitch({ paused }, busy) {
+    return h('div', { class: 'sync-pause' },
+      h('label', { class: 'sync-switch' },
+        h('input', { type: 'checkbox', role: 'switch', id: 'sync-pause', checked: paused, disabled: busy, onchange: (event) => sync.setPaused(event.target.checked) }),
+        h('span', {}, 'Pause sync for everyone')),
+      h('p', { class: 'muted small' }, 'While paused, nobody syncs, you included. Records stay on each device and sync when you turn this off.'));
+  }
+
   // `live` is on while the page listens for changes from other devices, so the line says only that.
-  function syncControls({ phase, syncedAt, live }, busy) {
+  function syncControls(state, busy) {
+    const { phase, syncedAt, live, paused } = state;
+    if (paused) {
+      return [...pausedNotice(state), h('div', { class: 'sync-actions' }, h('button', { type: 'button', id: 'sync-now', disabled: busy, onclick: () => sync.syncNow() }, 'Check again'))];
+    }
     return [
       h('p', { id: 'sync-status' }, phase === 'syncing' ? 'Syncing…' : sentence(syncedWhen(syncedAt))),
       h('p', { class: 'muted small', id: 'sync-auto' }, live
