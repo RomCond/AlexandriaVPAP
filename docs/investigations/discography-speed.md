@@ -46,7 +46,7 @@ So any faster design must not page through search results. There are two exact w
 
 ## How I measured
 
-The scripts are in `scripts/discography-speed/`. Every live call went out one at a time, at least 1.1 s apart, with `User-Agent: alexandria-dev/0.1`.
+The scripts are in `docs/investigations/discography-speed/`. Every live call went out one at a time, at least 1.1 s apart, with `User-Agent: alexandria-dev/0.1`.
 
 - `measure-current.mjs` runs the app's own `getDiscography` against live MusicBrainz and records every request and release.
 - `complete-search.mjs` collects every vinyl and deluxe release by splitting each search until it fits on one page. This is the ground truth.
@@ -200,10 +200,14 @@ A saved discography now shows at once for up to four weeks. Once it's a week old
 ## Reproducing
 
 ```sh
-node scripts/discography-speed/simulate.mjs    # offline, from the recorded data
-NODE_USE_ENV_PROXY=1 node scripts/discography-speed/measure-current.mjs 5441c29d-3602-4898-b1a1-b77fa23b8e50 bowie
-NODE_USE_ENV_PROXY=1 node scripts/discography-speed/complete-search.mjs 5441c29d-3602-4898-b1a1-b77fa23b8e50 bowie
-NODE_USE_ENV_PROXY=1 node scripts/discography-speed/browse-all.mjs 5441c29d-3602-4898-b1a1-b77fa23b8e50 bowie 'official|promotion'
+node docs/investigations/discography-speed/simulate.mjs    # offline, from the recorded data
+NODE_USE_ENV_PROXY=1 node docs/investigations/discography-speed/measure-current.mjs 5441c29d-3602-4898-b1a1-b77fa23b8e50 bowie
+NODE_USE_ENV_PROXY=1 node docs/investigations/discography-speed/complete-search.mjs 5441c29d-3602-4898-b1a1-b77fa23b8e50 bowie
+NODE_USE_ENV_PROXY=1 node docs/investigations/discography-speed/browse-all.mjs 5441c29d-3602-4898-b1a1-b77fa23b8e50 bowie 'official|promotion'
 ```
 
-`measure-current.mjs` runs the app's current loader. To run the one from before iteration 2, set `MB_MODULE` to the absolute path of `scripts/discography-speed/old-musicbrainz.js`. `NODE_USE_ENV_PROXY=1` is only needed behind a proxy. The live scripts keep each answer in `data/cache/`, which isn't committed, so a run that stops partway can start again without asking twice. The recorded data, measured on 2026-11-15, was taken out before merging to keep the repository small. It is still in commit `16d30d9`. To run `simulate.mjs` again, restore it first with `git checkout 16d30d9 -- scripts/discography-speed/data`.
+`measure-current.mjs` runs the app's current loader. To run the one from before iteration 2, set `MB_MODULE` to the absolute path of `docs/investigations/discography-speed/old-musicbrainz.js`. `NODE_USE_ENV_PROXY=1` is only needed behind a proxy. The live scripts keep each answer in `data/cache/`, which isn't committed, so a run that stops partway can start again without asking twice. The recorded data, measured on 2026-11-15, was taken out before merging to keep the repository small. It is still in commit `16d30d9`, from before the scripts moved here from `scripts/discography-speed/`. To run `simulate.mjs` again, restore it first:
+
+```sh
+git archive 16d30d9 scripts/discography-speed/data | tar -x --strip-components=2 -C docs/investigations/discography-speed
+```

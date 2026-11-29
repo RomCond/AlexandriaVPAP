@@ -1,6 +1,6 @@
 // Pages through every release of an artist with the browse API, which reads the database and
 // returns a stable order, unlike search.
-//   NODE_USE_ENV_PROXY=1 node scripts/discography-speed/browse-all.mjs <artist-mbid> <slug> [status]
+//   NODE_USE_ENV_PROXY=1 node docs/investigations/discography-speed/browse-all.mjs <artist-mbid> <slug> [status]
 // With status (like "official|promotion") only those releases come back. Albums, EPs and singles
 // only, as in the app. Writes data/<slug>-browse.json.gz.
 import { mkdirSync, writeFileSync } from 'node:fs';

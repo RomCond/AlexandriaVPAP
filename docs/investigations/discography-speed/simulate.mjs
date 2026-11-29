@@ -1,6 +1,6 @@
 // Offline. Counts the requests each loading strategy needs for each measured artist, and checks
 // what each one gets right, using the releases the live runs recorded in data/.
-//   node scripts/discography-speed/simulate.mjs
+//   node docs/investigations/discography-speed/simulate.mjs
 // No network. The app's getDiscography from before the change (old-musicbrainz.js) runs against a
 // fake MusicBrainz built from the complete release lists, so its request count comes from real code.
 // Live runs of the new loader (data/<slug>-new.json.gz) are checked against the same lists.
@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 // The loader as it was before the change: the baseline every option is compared with.
 const mb = require('./old-musicbrainz.js');
-const S = require('../../js/store.js');
+const S = require('../../../js/store.js');
 
 const GAP_S = 1.1;
 const LAST_YEAR = 2027; // the app searches up to next year

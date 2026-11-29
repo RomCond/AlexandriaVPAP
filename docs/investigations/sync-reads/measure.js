@@ -3,7 +3,7 @@
  * with the app's own Firebase calls. Run it with:
  *
  *   npx firebase emulators:exec --config tests/firebase.json --only firestore,auth \
- *     --project demo-alexandria "node scripts/sync-reads/measure.js new"
+ *     --project demo-alexandria "node docs/investigations/sync-reads/measure.js new"
  *
  * Pass `old` instead of `new` to measure the app and rules as they were before counters, taken from
  * git at OLD_REVISION. It prints one JSON line per account and scenario.
@@ -33,12 +33,12 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
-const S = require('../../js/store.js');
+const S = require('../../../js/store.js');
 
 const OLD_REVISION = '4c99473';
 const PROJECT = 'demo-alexandria';
 const mode = process.argv[2] === 'old' ? 'old' : 'new';
-const root = path.join(__dirname, '..', '..');
+const root = path.join(__dirname, '..', '..', '..');
 const fromGit = (file) => execFileSync('git', ['show', `${OLD_REVISION}:${file}`], { cwd: root, encoding: 'utf8' });
 
 // The old js/sync.js, loaded from git with the current store, which syncs the same state.
@@ -48,7 +48,7 @@ function oldSync() {
   return module.exports;
 }
 
-const Sync = mode === 'old' ? oldSync() : require('../../js/sync.js');
+const Sync = mode === 'old' ? oldSync() : require('../../../js/sync.js');
 const RULES = mode === 'old' ? fromGit('firestore.rules') : fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
 
 const accounts = {
