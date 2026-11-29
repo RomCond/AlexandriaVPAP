@@ -1168,10 +1168,11 @@ button.wished {
 }
 
 /* The disc peeks out past the sleeve far enough to show part of its label as it turns. */
+/* The record slides out of the sleeve far enough to show about half its label. */
 .stage {
   position: relative;
-  width: min(100%, 340px);
-  aspect-ratio: 1.418;
+  width: min(100%, 370px);
+  aspect-ratio: 1.542;
   margin: 22px auto 14px;
 }
 
@@ -1182,7 +1183,7 @@ button.wished {
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 70.5%;
+  width: 64.9%;
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 4px;
@@ -1205,7 +1206,15 @@ button.wished {
   position: absolute;
   top: 3.9%;
   right: 0;
-  width: 65%;
+  width: 59.7%;
+}
+
+/* On a phone there is no room beside the sleeve, so the record runs off the card's edge. */
+@media (max-width: 480px) {
+  .random-card { overflow: hidden; }
+  .stage { width: 100%; aspect-ratio: 1.418; }
+  .stage-sleeve { width: 70.5%; }
+  .stage-disc { right: -7%; width: 65%; }
 }
 
 /* A slow turn, so the label and the vinyl's pattern pass by. The sleeve and the sheen stay still. */
@@ -1226,7 +1235,7 @@ button.wished {
   --vinyl-pattern: none;
   --disc-label: var(--label, var(--accent));
   --disc-hole: var(--bg);
-  --disc-grooves: radial-gradient(circle closest-side, transparent 0 46%, #000 47.5% 95.5%, transparent 96.5%);
+  --disc-grooves: radial-gradient(circle closest-side, transparent 0 37%, #000 38.5% 95.5%, transparent 96.5%);
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
@@ -1260,9 +1269,10 @@ button.wished {
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.35), inset 0 0 18px rgb(255 255 255 / 0.18);
 }
 
+/* A third of the disc, as on real records. */
 .disc-label {
   position: absolute;
-  inset: 29%;
+  inset: 33.5%;
   overflow: hidden;
   border-radius: 50%;
   background: var(--disc-label);
