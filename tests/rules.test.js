@@ -297,6 +297,52 @@ test('the version document holds 16 whole counters that never go down', async ()
   await assertFails(deleteDoc(versions(db, OWNER)));
 });
 
+const settings = (db) => doc(db, 'settings', 'sync');
+
+test('everyone signed in can read the pause setting, and nobody signed out can', async () => {
+  await given({ 'settings/sync': { paused: true, pausedAt: Timestamp.now() } });
+  await assertSucceeds(getDoc(settings(as('owner'))));
+  await assertSucceeds(getDoc(settings(as('ana'))), 'with no access document');
+  await given({ 'access/ben-uid': { status: 'denied', name: 'Ben', email: 'ben@example.com', requestedAt: Timestamp.now() } });
+  await assertSucceeds(getDoc(settings(as('ben'))), 'even when denied');
+  await assertFails(getDoc(settings(stranger())));
+  await assertFails(getDocs(collection(as('ana'), 'settings')), 'listing is not reading the one document');
+  await new Promise((resolve, reject) => {
+    const stop = onSnapshot(settings(as('ana')), (snapshot) => {
+      stop();
+      resolve(snapshot);
+    }, reject);
+  });
+});
+
+test('only the owner can write the pause setting', async () => {
+  await assertSucceeds(setDoc(settings(as('owner')), { paused: true, pausedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(settings(as('owner')), { paused: false, pausedAt: serverTimestamp() }), 'and resume');
+  await assertSucceeds(setDoc(settings(as('owner')), { paused: true, pausedAt: serverTimestamp(), message: 'Back on Sunday.' }), 'with a message');
+  await given({ 'access/ana-uid': { status: 'approved', name: 'Ana', email: 'ana@example.com', requestedAt: Timestamp.now() } });
+  await assertFails(setDoc(settings(as('ana')), { paused: false, pausedAt: serverTimestamp() }), 'not an approved friend');
+  await assertFails(updateDoc(settings(as('ana')), { paused: false, pausedAt: serverTimestamp() }));
+  await assertFails(setDoc(settings(as('ben')), { paused: true, pausedAt: serverTimestamp() }));
+  await assertFails(setDoc(settings(stranger()), { paused: true, pausedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(settings(as('owner'))), 'nobody deletes it');
+  await assertFails(deleteDoc(settings(as('ana'))));
+});
+
+test('the pause setting holds only its own fields, of the right kinds', async () => {
+  const db = as('owner');
+  await assertFails(setDoc(settings(db), { paused: 'yes', pausedAt: serverTimestamp() }), 'paused is a boolean');
+  await assertFails(setDoc(settings(db), { paused: 1, pausedAt: serverTimestamp() }));
+  await assertFails(setDoc(settings(db), { paused: true }), 'pausedAt is required');
+  await assertFails(setDoc(settings(db), { pausedAt: serverTimestamp() }), 'paused is required');
+  await assertFails(setDoc(settings(db), { paused: true, pausedAt: Timestamp.fromDate(new Date('2020-01-01')) }), 'pausedAt is the time of the write');
+  await assertFails(setDoc(settings(db), { paused: true, pausedAt: serverTimestamp(), extra: 1 }), 'no other fields');
+  await assertFails(setDoc(settings(db), { paused: true, pausedAt: serverTimestamp(), message: 7 }), 'a message is text');
+  await assertFails(setDoc(settings(db), { paused: true, pausedAt: serverTimestamp(), message: 'x'.repeat(281) }), 'of up to 280 characters');
+  await assertSucceeds(setDoc(settings(db), { paused: true, pausedAt: serverTimestamp(), message: 'x'.repeat(280) }));
+  await assertFails(updateDoc(settings(db), { paused: false }), 'an update sets pausedAt again');
+  await assertFails(setDoc(doc(db, 'settings', 'other'), { paused: true, pausedAt: serverTimestamp() }), 'no other settings document');
+});
+
 test('everything else is denied', async () => {
   await assertFails(setDoc(doc(as('owner'), 'notes', 'n1'), { text: 'hi' }));
   await assertFails(getDoc(doc(as('owner'), 'notes', 'n1')));
