@@ -1,0 +1,3749 @@
+{
+  "eras": [
+    {
+      "era": "before 1980",
+      "indexCount": 183921,
+      "slices": "783 26f 720 93e 24e 5d0 972 f1e",
+      "sampled": 365,
+      "withBarcode": 1,
+      "markedNoBarcode": 170,
+      "unknown": 194
+    },
+    {
+      "era": "1980-1999",
+      "indexCount": 201452,
+      "slices": "332 f50 75d c8c 483 e70 e4e 976",
+      "sampled": 388,
+      "withBarcode": 85,
+      "markedNoBarcode": 94,
+      "unknown": 209
+    },
+    {
+      "era": "2000-2014",
+      "indexCount": 117654,
+      "slices": "903 bc0 8b6 bd9 29f 7c9 519 981",
+      "sampled": 260,
+      "withBarcode": 90,
+      "markedNoBarcode": 20,
+      "unknown": 150
+    },
+    {
+      "era": "2015 or later",
+      "indexCount": 78709,
+      "slices": "5d2 0cb 929 15b 57d bdf 595 edb",
+      "sampled": 160,
+      "withBarcode": 73,
+      "markedNoBarcode": 15,
+      "unknown": 72
+    }
+  ],
+  "tested": [
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "57d2d28e-9e5b-432a-a19e-52aedbf896c7",
+      "title": "A Holly Dolly Christmas",
+      "artist": "Dolly Parton",
+      "date": "2020-12-01",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "190296819902",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "190296819902",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "190296819902",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0190296819902",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "92903edd-73df-4bf6-835a-a118842009b3",
+      "title": "ATGCLVLSSCAP",
+      "artist": "Ulver",
+      "date": "2016-01-22",
+      "country": "GB",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "884388160088",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "884388160088",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "884388160088",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0884388160088",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "9293f898-46ac-459a-a657-6354b1236c31",
+      "title": "Batman Returns (Expanded Motion Picture Score)",
+      "artist": "Danny Elfman",
+      "date": "2017-11-04",
+      "country": "US",
+      "formats": "12\" Vinyl + 12\" Vinyl + 12\" Vinyl",
+      "stored": "616892468042",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "616892468042",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "616892468042",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0616892468042",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "57daa732-41b0-431e-a241-5d73059ff346",
+      "title": "Solovey - Lauluja Ukrainasta",
+      "artist": "Saimaa ja Yona",
+      "date": "2025-08-15",
+      "country": "FI",
+      "formats": "12\" Vinyl",
+      "stored": "6417138711847",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "6417138711847",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "6417138711847",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "5950a829-5d26-416b-a873-774458d87158",
+      "title": "Live in Front of Nobody",
+      "artist": "Colter Wall & The Scary Prairie Boys",
+      "date": "2021-11-19",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "793888432406",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "793888432406",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "793888432406",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0793888432406",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "15b39710-7a48-4dac-9653-5d16aa055e22",
+      "title": "Live From the Showboat",
+      "artist": "The Phil Woods Six",
+      "date": "2023-11-29",
+      "country": "JP",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "4547366641837",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "4547366641837",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "4547366641837",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "0cbde1de-12fc-4a3c-80a9-5ff5d888c348",
+      "title": "Polbo",
+      "artist": "Polbo",
+      "date": "2025-02-15",
+      "country": "PR",
+      "formats": "7\" Vinyl",
+      "stored": "198937559774",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "198937559774",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "198937559774",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "other": {
+        "text": "0198937559774",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "5d2186d9-0466-4c89-9e35-4847a64f1231",
+      "title": "Salsa con charanga",
+      "artist": "Mike Guagenti",
+      "date": "2025-03-19",
+      "country": "ES",
+      "formats": "12\" Vinyl",
+      "stored": "8435008864996",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "8435008864996",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "8435008864996",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "929d8767-862e-48d4-82df-742ad5262d1a",
+      "title": "Workingman’s Dead",
+      "artist": "Grateful Dead",
+      "date": "2020-08",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "603497847754",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "603497847754",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "603497847754",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0603497847754",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "15b64c4a-678c-446a-92bc-fe2d4554d79d",
+      "title": "A Flair for the Dramatic",
+      "artist": "Pierce the Veil",
+      "date": "2023-03-17",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "794558113212",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "794558113212",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "794558113212",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0794558113212",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "15b8a3d7-836d-4832-a8fa-09a5b23d776d",
+      "title": "Genesis XIX",
+      "artist": "Sodom",
+      "date": "2020-11-27",
+      "country": "XE",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "886922435812",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "886922435812",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "886922435812",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0886922435812",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "57dc6cdd-904e-4b97-94cc-a726af42f592",
+      "title": "Virtual Volumes / Live From Total Annihilation Studios",
+      "artist": "All Souls / Fatso Jetson",
+      "date": "2022-08-19",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "850031835528",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "850031835528",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "850031835528",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0850031835528",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "0cb8ca6e-f36f-43fb-927b-bea65afe0aec",
+      "title": "Restless Remixe 1",
+      "artist": "Terranova",
+      "date": "2015-08",
+      "country": "DE",
+      "formats": "12\" Vinyl",
+      "stored": "880319805318",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "880319805318",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "880319805318",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0880319805318",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "929ec35a-ce7d-49f5-8481-46fd91aab3ce",
+      "title": "Honky Tonk Time Machine",
+      "artist": "George Strait",
+      "date": "2019-03-29",
+      "country": "US",
+      "formats": "Vinyl",
+      "stored": "602577402098",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "602577402098",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "602577402098",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0602577402098",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "9296bc43-81ab-4754-9080-f66b070607e5",
+      "title": "Universal Themes",
+      "artist": "Sun Kil Moon",
+      "date": "2015-08-21",
+      "country": "GB",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "883870078719",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "883870078719",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "883870078719",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0883870078719",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "929c3d83-eefe-42e1-91ff-e4c9626de1a3",
+      "title": "Get Right",
+      "artist": "Arcade Fire",
+      "date": "2015-09-25",
+      "country": "GB",
+      "formats": "7\" Vinyl",
+      "stored": "602547507747",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "602547507747",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "602547507747",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "other": {
+        "text": "0602547507747",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "929c99f9-47ca-4ef2-ac14-eaa79e07a26e",
+      "title": "The Glory of Fruit Bats",
+      "artist": "Fruit Bats",
+      "date": "2016-11-25",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "888608667180",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "888608667180",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "888608667180",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0888608667180",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "edbd1c75-a3a4-4d95-93e3-7e5a0e3f5131",
+      "title": "Joy",
+      "artist": "Raffaella Carrà",
+      "date": "2022-03-03",
+      "country": "IT",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "0194399552513",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "0194399552513",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "194399552513",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0194399552513",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "92997628-cec6-463c-a325-40140d96e37e",
+      "title": "Red (Taylor’s version)",
+      "artist": "Taylor Swift",
+      "date": "2021-11-12",
+      "country": "CA",
+      "formats": "12\" Vinyl + 12\" Vinyl + 12\" Vinyl + 12\" Vinyl",
+      "stored": "602438633258",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "602438633258",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "602438633258",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0602438633258",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "57d65bb4-57e5-4964-b80c-5878d1f10986",
+      "title": "Different Drum: The Lost RCA Victor Recordings",
+      "artist": "Michael Nesmith",
+      "date": "2022-07-22",
+      "country": "US",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "848064013761",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "848064013761",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "848064013761",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0848064013761",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "57d8bb91-6513-406e-81f5-0547b2f3a0dd",
+      "title": "Firebird",
+      "artist": "Gazpacho",
+      "date": "2016",
+      "country": "XE",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "802644889610",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "802644889610",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "802644889610",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0802644889610",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "bdf1da12-3fad-4817-920e-21c6cf169491",
+      "title": "Pororoca Transatlântica",
+      "artist": "Ricardo Vincenzo",
+      "date": "2015-06-15",
+      "country": "DE",
+      "formats": "7\" Vinyl",
+      "stored": "4025858069661",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "4025858069661",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "4025858069661",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "bdfc29f8-aa90-4ebd-bf45-c2bb8451db84",
+      "title": "Vessel",
+      "artist": "OVERWERK",
+      "date": "2021-03-17",
+      "country": "XW",
+      "formats": "12\" Vinyl",
+      "stored": "735119845777",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "735119845777",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 2,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "735119845777",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 2,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0735119845777",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 2,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "5d2fca96-2d9c-40bd-97bb-8732a75b1f79",
+      "title": "Presence",
+      "artist": "Led Zeppelin",
+      "date": "2015-07-31",
+      "country": "XE",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "081227955748",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "081227955748",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "081227955748",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0081227955748",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "5d272d86-8621-4a7e-8c7a-8ea38585bb32",
+      "title": "Selflessness - The Music of John Coltrane",
+      "artist": "Dave Liebman Expansions",
+      "date": "2021-09-23",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "604043856510",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "604043856510",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "604043856510",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0604043856510",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "57d283de-1ef6-461e-9c18-867124b2b258",
+      "title": "Pink Tape",
+      "artist": "Lil Uzi Vert",
+      "date": "2023-10-20",
+      "country": "US",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "075678614750",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "075678614750",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "075678614750",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0075678614750",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "59590465-d17d-4e49-a594-f13c9ff3e4e0",
+      "title": "Bump lam phloen: Essential Hongthong Dao‐udon",
+      "artist": "Hongthong Dao‐udon",
+      "date": "2015",
+      "country": "JP",
+      "formats": "12\" Vinyl",
+      "stored": "4560283217428",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "4560283217428",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "4560283217428",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "57d66272-ef3a-4c9c-acf7-8909b5cc155e",
+      "title": "Never Twice",
+      "artist": "Nick Waterhouse",
+      "date": "2016-09-30",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "810874021434",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "810874021434",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "810874021434",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0810874021434",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "bdfcdd15-5fd0-4475-bd79-3cd0b7cca52e",
+      "title": "thank u, next",
+      "artist": "Ariana Grande",
+      "date": "2026-08-15",
+      "country": "GB",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "199957668033",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "199957668033",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "199957668033",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0199957668033",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "92978819-60d6-4fc3-ad3f-851d601fe110",
+      "title": "Buon compleanno Elvis 1995–2025",
+      "artist": "Ligabue",
+      "date": "2025-04-18",
+      "country": "IT",
+      "formats": "CD + CD + CD + CD + CD + CD + CD + CD + 12\" Vinyl + 7\" Vinyl",
+      "stored": "5021732581341",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5021732581341",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5021732581341",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "bdf50b89-a4b2-499e-acb8-a086068bdbf5",
+      "title": "Lost Country",
+      "artist": "Lady Hardanger",
+      "date": "2018",
+      "country": "NO",
+      "formats": "12\" Vinyl",
+      "stored": "881034124807",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "881034124807",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "881034124807",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0881034124807",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "5d2ded7a-b51b-4f92-81d7-6b735ddf1944",
+      "title": "Honor the Light",
+      "artist": "Zara Larsson",
+      "date": "2023-12-01",
+      "country": "XE",
+      "formats": "12\" Vinyl",
+      "stored": "196588694417",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "196588694417",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "196588694417",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0196588694417",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "59559025-5693-41ff-a4f4-56dc492d41a4",
+      "title": "Light My Byre",
+      "artist": "Peat & Diesel",
+      "date": "2020-01-24",
+      "country": "XW",
+      "formats": "Vinyl",
+      "stored": "880992156554",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "880992156554",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "880992156554",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0880992156554",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "edb395a1-3f89-480d-b402-7496ca68e390",
+      "title": "Reworked By Detroiters",
+      "artist": "Funkadelic",
+      "date": "2017-10-27",
+      "country": "GB",
+      "formats": "12\" Vinyl + 12\" Vinyl + 12\" Vinyl",
+      "stored": "029667006910",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "029667006910",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "029667006910",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0029667006910",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "57d5123f-d641-451c-8712-8a96172a956c",
+      "title": "Fearless (Taylor’s version)",
+      "artist": "泰勒斯威夫特",
+      "date": "2022-04-01",
+      "country": "CN",
+      "formats": "12\" Vinyl + 12\" Vinyl + 12\" Vinyl",
+      "stored": "602435845104",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "602435845104",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 3,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "602435845104",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 3,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0602435845104",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 3,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "595706bf-ce13-4e20-9eea-9fdffd64fb27",
+      "title": "የካቲት (Ethio Jazz)",
+      "artist": "ሙላቱ አስታጥቄ ጋር ከፋቃደ አሞደ መስቀል (Mulatu Astatke featuring Fekade Amde Maskal)",
+      "date": "2015",
+      "country": "FR",
+      "formats": "12\" Vinyl",
+      "stored": "3521381530094",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "3521381530094",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "3521381530094",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "15b0468c-745e-4ca2-9eb9-66d8fad10b61",
+      "title": "Die drei ??? 193: Schrecken aus der Tiefe",
+      "artist": "Die drei ???",
+      "date": "2018-05-11",
+      "country": "DE",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "889854671211",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "889854671211",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "889854671211",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0889854671211",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "15bc6b38-270d-4513-a6a6-005606ab66d4",
+      "title": "Hostile Defiance",
+      "artist": "Exumer",
+      "date": "2019-04-05",
+      "country": "XE",
+      "formats": "12\" Vinyl",
+      "stored": "039841563016",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "039841563016",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "039841563016",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0039841563016",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "5d237346-7f56-4279-95e7-e068939b7d00",
+      "title": "Downtown Battle Mountain",
+      "artist": "Dance Gavin Dance",
+      "date": "2018",
+      "country": "CA",
+      "formats": "12\" Vinyl",
+      "stored": "4050538435863",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "4050538435863",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "4050538435863",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "bdf19241-0538-45f7-9030-feee6ce58ded",
+      "title": "Diario de una tregua",
+      "artist": "Loquillo",
+      "date": "2022-04-29",
+      "country": "ES",
+      "formats": "12\" Vinyl + CD",
+      "stored": "0190296318757",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "0190296318757",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "190296318757",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0190296318757",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "595efdf6-c6c7-4b8d-b51b-94843f9f212d",
+      "title": "Fillmore West 1969: March 1st",
+      "artist": "Grateful Dead",
+      "date": "2022-01-28",
+      "country": "XW",
+      "formats": "12\" Vinyl + 12\" Vinyl + 12\" Vinyl",
+      "stored": "603497844340",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "603497844340",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "603497844340",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0603497844340",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "9290d559-7512-437a-8b8f-af908276cb6e",
+      "title": "isaac gracie",
+      "artist": "isaac gracie",
+      "date": "2018-04-13",
+      "country": "XE",
+      "formats": "12\" Vinyl",
+      "stored": "602567340362",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "602567340362",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "602567340362",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0602567340362",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "57d2c2ac-cf5d-47a7-911d-1c631859987e",
+      "title": "Diamond Violence",
+      "artist": "Marker Starling",
+      "date": "2023",
+      "country": "GB",
+      "formats": "12\" Vinyl",
+      "stored": "5052442022978",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5052442022978",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5052442022978",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "edba62f2-60d4-4e2f-ac74-2e0028260acd",
+      "title": "Coming of Age",
+      "artist": "Ben Williams",
+      "date": "2015-04-21",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "888072371187",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "888072371187",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "888072371187",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0888072371187",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "bdf6b65e-1ff4-4811-a309-fd6e0c955d65",
+      "title": "Real Gone",
+      "artist": "Ally Venable",
+      "date": "2023-05-24",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "710347208716",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "710347208716",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "710347208716",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0710347208716",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "edb817c6-2f2d-48c3-999c-b30554cb48ee",
+      "title": "Good Dogs",
+      "artist": "Trampled by Turtles",
+      "date": "2026-11-20",
+      "country": "US",
+      "formats": "Vinyl",
+      "stored": "732388039081",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "732388039081",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "732388039081",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0732388039081",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "5d2a2e7f-bbb4-4dbf-91d2-3c58af9b12e7",
+      "title": "Introducing Kenny Burrell",
+      "artist": "Kenny Burrell",
+      "date": "2019-07-26",
+      "country": "XW",
+      "formats": "12\" Vinyl",
+      "stored": "602577519987",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "602577519987",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "602577519987",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0602577519987",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "595f7150-fcd0-4d20-8f0f-82da7187d79f",
+      "title": "Speaker Freaker / L'Obscure Objet Du Désir",
+      "artist": "Vince Watson / Frank Lorber",
+      "date": "2016-10",
+      "country": "DE",
+      "formats": "10\" Vinyl",
+      "stored": "4260038314562",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "4260038314562",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "4260038314562",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "edb28b9c-f14e-4a57-8a40-01017cb693bf",
+      "title": "MGC 1",
+      "artist": "Miracle Glass Company",
+      "date": "2016-10-14",
+      "country": "GB",
+      "formats": "12\" Vinyl",
+      "stored": "5054960146068",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5054960146068",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5054960146068",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "recent",
+      "era": "2015 or later",
+      "id": "5d237ebf-2614-4a8e-b616-1531febbe101",
+      "title": "Living Things",
+      "artist": "Linkin Park",
+      "date": "2016-06-03",
+      "country": "XE",
+      "formats": "Vinyl",
+      "stored": "093624921127",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "093624921127",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "093624921127",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0093624921127",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "98137723-29b1-4f8e-a91c-16b847b32cd2",
+      "title": "Hymn to the Immortal Wind",
+      "artist": "MONO",
+      "date": "2009",
+      "country": "US",
+      "formats": "Vinyl + Vinyl",
+      "stored": "656605314815",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "656605314815",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "656605314815",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0656605314815",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "519d145a-aa03-4dde-b17b-45c21f945d6b",
+      "title": "Hotter Than Hell",
+      "artist": "KISS",
+      "date": "2014",
+      "country": "DE",
+      "formats": "12\" Vinyl",
+      "stored": "0602537770953",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "0602537770953",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "602537770953",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0602537770953",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "75d8805d-7823-4346-b912-b40a106349f6",
+      "title": "Satisfy You / One Time One Night",
+      "artist": "Sweethearts of the Rodeo",
+      "date": "1988",
+      "country": "GB",
+      "formats": "7\" Vinyl",
+      "stored": "5099765150575",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5099765150575",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "5099765150575",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "98168241-d314-41cf-a975-42a5d0524a74",
+      "title": "Kind of Soul",
+      "artist": "Various Artists",
+      "date": "2000",
+      "country": "FR",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "5099749741010",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5099749741010",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5099749741010",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "7c9bde46-5e30-4c40-9112-6f607b2ab9dc",
+      "title": "Surrender",
+      "artist": "Mr. Sam feat. Rani",
+      "date": "2003-02-24",
+      "country": "BE",
+      "formats": "12\" Vinyl",
+      "stored": "5414165009801",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5414165009801",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5414165009801",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "97681b8f-a382-457d-9615-3993771e721b",
+      "title": "Licensed to Ill",
+      "artist": "Beastie Boys",
+      "date": "1986",
+      "country": "XE",
+      "formats": "12\" Vinyl",
+      "stored": "5099745006212",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5099745006212",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5099745006212",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "8b6dc41c-637b-401c-887f-f56ea6a5b60e",
+      "title": "&&&&&",
+      "artist": "Arca",
+      "date": "2014-01",
+      "country": "US",
+      "formats": "Vinyl",
+      "stored": "880319654312",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "880319654312",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "880319654312",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0880319654312",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "c8c45511-6eae-47f0-bb53-fcf9944466a2",
+      "title": "Archive4",
+      "artist": "The Exploited",
+      "date": "1986",
+      "country": "GB",
+      "formats": "12\" Vinyl",
+      "stored": "5013428151075",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5013428151075",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5013428151075",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "51996029-db9d-4c7e-ad88-adc15e152075",
+      "title": "La \"Horse\"",
+      "artist": "Serge Gainsbourg et Jean-Claude Vannier",
+      "date": "2009-02-27",
+      "country": "FR",
+      "formats": "7\" Vinyl",
+      "stored": "600753152317",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "600753152317",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "600753152317",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "other": {
+        "text": "0600753152317",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "f50c923d-f008-49aa-a26c-849ae04272d7",
+      "title": "Something Gonna Jump Out the Bushes!",
+      "artist": "Nappy Brown",
+      "date": "1987",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "011661651418",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "011661651418",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "011661651418",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0011661651418",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "519e0470-479e-446d-afcb-749692583fb3",
+      "title": "Moon Harbour Inhouse Flights - Volume.One",
+      "artist": "Various Artists",
+      "date": "2004-05-19",
+      "country": "DE",
+      "formats": "12\" Vinyl",
+      "stored": "807297122718",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "807297122718",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "807297122718",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0807297122718",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "7c97d8a8-c82e-4cd2-9a6f-0cba7ec4cde1",
+      "title": "Loaded Deluxe EP",
+      "artist": "The Nomads",
+      "date": "2013-04-17",
+      "country": "SE",
+      "formats": "10\" Vinyl",
+      "stored": "0602537320493",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "0602537320493",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "602537320493",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "other": {
+        "text": "0602537320493",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "8b66887f-d59c-4a1e-9719-71eec83f8496",
+      "title": "Stardust",
+      "artist": "Willie Nelson",
+      "date": "2013",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "821797100267",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "821797100267",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "821797100267",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0821797100267",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "9763b774-efb2-4eb4-b65a-6a1bbefca836",
+      "title": "In the Presence of Nothing",
+      "artist": "Lilys",
+      "date": "1998",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "750078000210",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "750078000210",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "750078000210",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0750078000210",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "f5085798-dcc6-4ec1-8d40-239d62ec849c",
+      "title": "Hanging With The Machineheads / ...And More",
+      "artist": "WestBam / WestBam Meets Can",
+      "date": "1997",
+      "country": "GB",
+      "formats": "10\" Vinyl",
+      "stored": "5032673114109",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5032673114109",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "5032673114109",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "29f4eef8-fa07-4e84-bb62-61458da6c866",
+      "title": "Second Bite Of The Apple",
+      "artist": "Beady Eye",
+      "date": "2013",
+      "country": "XE",
+      "formats": "7\" Vinyl",
+      "stored": "888837312073",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "888837312073",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "888837312073",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "other": {
+        "text": "0888837312073",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "75dbda73-4f3e-42f7-9806-95cf90203d03",
+      "title": "Ballbreaker",
+      "artist": "AC/DC",
+      "date": "1995",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "075596178013",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "075596178013",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "075596178013",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0075596178013",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "29f30eff-2e0e-46c9-8f7a-16ceb3bb7d70",
+      "title": "Into The Groove",
+      "artist": "U.S.A.F.",
+      "date": "2000",
+      "country": "DE",
+      "formats": "12\" Vinyl",
+      "stored": "4017866124753",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "4017866124753",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "4017866124753",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "90383f0e-0ee0-4b00-95b3-d7845c229027",
+      "title": "El Extraño Viaje",
+      "artist": "Los Coronas",
+      "date": "2013",
+      "country": "XE",
+      "formats": "10\" Vinyl",
+      "stored": "888837720915",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "888837720915",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "888837720915",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "other": {
+        "text": "0888837720915",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "51906c6e-a4d3-441e-a010-de2104297530",
+      "title": "Tenfold",
+      "artist": "Taxi Violence",
+      "date": "2014",
+      "country": "ZA",
+      "formats": "12\" Vinyl",
+      "stored": "889211019687",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "889211019687",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "889211019687",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0889211019687",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "f502a277-37f9-4e08-8b31-c45294812af4",
+      "title": "Superman III",
+      "artist": "Ken Thorne & Various Artists",
+      "date": "1983",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "075992387910",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "075992387910",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "075992387910",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0075992387910",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "c8cf435f-aa55-4155-9800-7e8076a06b50",
+      "title": "Run Silent",
+      "artist": "Shakespear's Sister",
+      "date": "1989-09",
+      "country": "GB",
+      "formats": "12\" Vinyl",
+      "stored": "042288675716",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "042288675716",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "042288675716",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0042288675716",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "332fb84a-1435-482d-8580-4c6dd6a79880",
+      "title": "Tapestry",
+      "artist": "Carole King",
+      "date": "1983",
+      "country": "ZA",
+      "formats": "12\" Vinyl",
+      "stored": "6001208116610",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "6001208116610",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "6001208116610",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "e4ee0c7e-df5b-445f-b14b-e7011ae3e60a",
+      "title": "Chapter II (Remixes)",
+      "artist": "Blame & Justice",
+      "date": "1994-12-12",
+      "country": "GB",
+      "formats": "10\" Vinyl",
+      "stored": "5022208100547",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5022208100547",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "5022208100547",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "332130f1-aeec-49f6-b3ad-870703b0931d",
+      "title": "Watch Them Dogs / Funky Drive",
+      "artist": "X-Connection",
+      "date": "1995",
+      "country": "NL",
+      "formats": "12\" Vinyl",
+      "stored": "8713299507038",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "8713299507038",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "8713299507038",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "e70a0faf-9ce8-4059-9183-c050dc8dfadf",
+      "title": "Centaurius",
+      "artist": "Changall",
+      "date": "1998",
+      "country": "DE",
+      "formats": "12\" Vinyl",
+      "stored": "4017762002018",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "4017762002018",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "4017762002018",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "48371567-768e-4165-b161-47f8ae6f0340",
+      "title": "Life Is… Too Short",
+      "artist": "Too $hort",
+      "date": "1989",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "012414116314",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "012414116314",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "012414116314",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0012414116314",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "bd97ad07-8c96-4c69-b515-3de68c8fa092",
+      "title": "Bad 25",
+      "artist": "Michael Jackson",
+      "date": "2012-11-19",
+      "country": "XE",
+      "formats": "12\" Vinyl + 12\" Vinyl + 12\" Vinyl",
+      "stored": "887254009818",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "887254009818",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "887254009818",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0887254009818",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "29feb2c0-ab13-4870-ba06-f740d7f66464",
+      "title": "The Return of Evil Bill",
+      "artist": "Clinic",
+      "date": "2000-04-10",
+      "country": "GB",
+      "formats": "7\" Vinyl",
+      "stored": "5034202009375",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5034202009375",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "5034202009375",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "976793db-1ce7-4db5-94dc-616fbba6503c",
+      "title": "House Arrest",
+      "artist": "Krush",
+      "date": "1987",
+      "country": "XE",
+      "formats": "12\" Vinyl",
+      "stored": "042287000717",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "042287000717",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "042287000717",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0042287000717",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 2,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "e7036597-b16a-4daa-a718-c094342222f6",
+      "title": "Bomb Jack: Remixes",
+      "artist": "K90",
+      "date": "1999",
+      "country": "GB",
+      "formats": "12\" Vinyl",
+      "stored": "5033541115129",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5033541115129",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5033541115129",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "97604e2f-2232-4609-ab83-8bbfc791ac33",
+      "title": "The Lover in Me",
+      "artist": "Sheena Easton",
+      "date": "1989",
+      "country": "YU",
+      "formats": "12\" Vinyl",
+      "stored": "02292560081",
+      "storedDigits": 11,
+      "checkDigitOk": false,
+      "asStored": {
+        "text": "02292560081",
+        "found": true,
+        "mbCount": 4,
+        "appResults": 4,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "002292560081",
+        "found": true,
+        "mbCount": 4,
+        "appResults": 4,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0002292560081",
+        "found": true,
+        "mbCount": 4,
+        "appResults": 4,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "90358a82-970f-4573-aea9-22ef5aa31e9a",
+      "title": "Beats",
+      "artist": "Huge L",
+      "date": "2013-12",
+      "country": "FI",
+      "formats": "12\" Vinyl",
+      "stored": "6430012734312",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "6430012734312",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "6430012734312",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "bd99637b-6d5d-4ff7-b08a-2ac462be3040",
+      "title": "When It Falls",
+      "artist": "Zero 7",
+      "date": "2004-03",
+      "country": "US",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "081227891015",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "081227891015",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "081227891015",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0081227891015",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "bc0bb2b1-2e71-4782-a44e-5b66eba5526b",
+      "title": "Dodovoodoo",
+      "artist": "Elephant9",
+      "date": "2008",
+      "country": "NO",
+      "formats": "12\" Vinyl",
+      "stored": "7033662030750",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "7033662030750",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "7033662030750",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "903c23e9-32a8-4f9c-b206-e998744d153f",
+      "title": "Amon Tobin",
+      "artist": "Amon Tobin",
+      "date": "2012-05-21",
+      "country": "XE",
+      "formats": "10\" Vinyl + 10\" Vinyl + 10\" Vinyl + 10\" Vinyl + 10\" Vinyl + 10\" Vinyl + DVD-Video + DVD-Video + CD + CD + CD + CD + CD + CD + CD",
+      "stored": "5021392710167",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5021392710167",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 2
+      },
+      "scanned": {
+        "text": "5021392710167",
+        "found": true,
+        "mbCount": 2,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 2
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "33281acf-4e71-48bc-935b-ab43f2b7d3d9",
+      "title": "Three Men With The Power Of Ten",
+      "artist": "KMC",
+      "date": "1991",
+      "country": "US",
+      "formats": "Vinyl + Vinyl",
+      "stored": "049925712216",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "049925712216",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "049925712216",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0049925712216",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "e7010b42-86f6-4010-9c5f-ca7d2fc1900e",
+      "title": "Sac de nœuds",
+      "artist": "Gérard Blanchard",
+      "date": "1985",
+      "country": "FR",
+      "formats": "7\" Vinyl",
+      "stored": "042288063377",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "042288063377",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "042288063377",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "other": {
+        "text": "0042288063377",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "33246911-e1fb-4bbe-affe-cfc663100ff3",
+      "title": "Countin’ Endless Bank",
+      "artist": "C.E.B.",
+      "date": "1993-07-06",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "074645373515",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "074645373515",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "074645373515",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0074645373515",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "9037adf1-8c85-4fd7-ab70-755267741618",
+      "title": "Can’t Let You Go",
+      "artist": "Fabolous feat. Mike Shorey & Lil’ Mo",
+      "date": "2003-02-23",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "075596740906",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "075596740906",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "075596740906",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0075596740906",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "bc05e207-7793-4bc2-91fc-c37fbdfa0367",
+      "title": "Rock Action",
+      "artist": "Mogwai",
+      "date": "2001",
+      "country": "GB",
+      "formats": "12\" Vinyl",
+      "stored": "5021289910113",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5021289910113",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5021289910113",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "7c9dec6f-4e55-3999-939c-6d8d912de3d0",
+      "title": "Sung Tongs",
+      "artist": "Animal Collective",
+      "date": "2004-05-03",
+      "country": "GB",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "0600116120816",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "0600116120816",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "600116120816",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0600116120816",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "f50f457d-4ff7-4946-96a9-7eccd8ff4069",
+      "title": "Released in Space",
+      "artist": "Cane",
+      "date": "1996",
+      "country": "GB",
+      "formats": "12\" Vinyl",
+      "stored": "5031860000058",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5031860000058",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5031860000058",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "903c6ec4-1404-4d6f-bd40-7145c05a0542",
+      "title": "Kiss Me Tonight / The Look of Love / Crazy Generation / In Your Eyes",
+      "artist": "Lucya / Christine / Kika",
+      "date": "2000",
+      "country": "IT",
+      "formats": "12\" Vinyl",
+      "stored": "8021625011075",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "8021625011075",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "8021625011075",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "e4e51be5-d25e-334e-914a-f3282fa72420",
+      "title": "Greatest Hits",
+      "artist": "The Human League",
+      "date": "1988",
+      "country": "GB",
+      "formats": "12\" Vinyl",
+      "stored": "5012981010010",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5012981010010",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5012981010010",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "51956604-9068-4814-a48d-4ca2e0011cb3",
+      "title": "Pretty Hate Machine",
+      "artist": "Nine Inch Nails",
+      "date": "2011-07-12",
+      "country": "US",
+      "formats": "12\" Vinyl",
+      "stored": "602527749921",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "602527749921",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 3,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "602527749921",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 3,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0602527749921",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 3,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "981b2e48-b78e-4008-8812-d540aa68f40e",
+      "title": "Church Lady (Remixes)",
+      "artist": "Dennis Ferrer feat. Danil Wright",
+      "date": "2006",
+      "country": "GB",
+      "formats": "12\" Vinyl",
+      "stored": "826194053550",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "826194053550",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "826194053550",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0826194053550",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "3329a248-c49b-4151-86a4-21cd06ec7eaf",
+      "title": "Get Here",
+      "artist": "Brenda Russell",
+      "date": "1988",
+      "country": "GR",
+      "formats": "12\" Vinyl",
+      "stored": "082839517812",
+      "storedDigits": 12,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "082839517812",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 3,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "082839517812",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 3,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "other": {
+        "text": "0082839517812",
+        "found": true,
+        "mbCount": 3,
+        "appResults": 3,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    },
+    {
+      "group": "older",
+      "era": "2000-2014",
+      "id": "bd945bc1-44e0-41c8-af89-5e923c36f5cf",
+      "title": "Is Anybody Out There?",
+      "artist": "The Ballet",
+      "date": "2013-09-09",
+      "country": "GB",
+      "formats": "7\" Vinyl",
+      "stored": "5060044171741",
+      "storedDigits": 13,
+      "checkDigitOk": true,
+      "asStored": {
+        "text": "5060044171741",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      },
+      "scanned": {
+        "text": "5060044171741",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 0,
+        "appShowsIt": false,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 1
+      }
+    },
+    {
+      "group": "older",
+      "era": "1980-1999",
+      "id": "c8c5bd50-6db1-3b5c-94a9-db4172a0b5c4",
+      "title": "Trust in Trance",
+      "artist": "Astral Projection",
+      "date": "1996",
+      "country": "GB",
+      "formats": "12\" Vinyl + 12\" Vinyl",
+      "stored": "5029584010917",
+      "storedDigits": 13,
+      "checkDigitOk": false,
+      "asStored": {
+        "text": "5029584010917",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      },
+      "scanned": {
+        "text": "5029584010917",
+        "found": true,
+        "mbCount": 1,
+        "appResults": 1,
+        "appShowsIt": true,
+        "hiddenNonVinyl": 0,
+        "hiddenSmall": 0
+      }
+    }
+  ],
+  "requests": {
+    "live": 398,
+    "retries": 194
+  }
+}
