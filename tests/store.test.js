@@ -1051,9 +1051,27 @@ test('the album\'s most voted genres win, then the artist\'s, then none', () => 
   assert.deepEqual(S.pickGenres(album, artist), ['alternative rock', 'art rock', 'rock'], 'the top three, most votes first');
   assert.deepEqual(S.pickGenres([], artist), ['yacht rock', 'jazz rock', 'rock'], 'an album with no genres takes its artist\'s');
   assert.deepEqual(S.pickGenres(voted([['pop', 0], ['rock', -1]]), artist), ['yacht rock', 'jazz rock', 'rock'], 'genres voted down to nothing do not count');
-  assert.deepEqual(S.pickGenres(voted([['funk', 1], ['psychedelic rock', 1]]), artist), ['funk', 'psychedelic rock'], 'ties go alphabetically');
   assert.deepEqual(S.pickGenres(undefined, undefined), []);
   assert.deepEqual(S.pickGenres(voted([['Jazz', 3], ['jazz', 2]]), []), ['jazz'], 'one name once');
+});
+
+test('an album\'s genres with only a vote or two give way to the artist\'s', () => {
+  // Heaven or Las Vegas and London Calling, as MusicBrainz had them.
+  const cocteaus = voted([['dream pop', 19], ['ethereal wave', 10], ['shoegaze', 9]]);
+  assert.deepEqual(S.pickGenres(voted([['downtempo', 2], ['ambient', 1], ['rock', 1]]), cocteaus), ['dream pop', 'ethereal wave', 'shoegaze']);
+  assert.deepEqual(S.pickGenres(voted([['rock', 2], ['punk', 1]]), voted([['punk rock', 24], ['new wave', 9]]))[0], 'punk rock');
+  assert.deepEqual(S.pickGenres(voted([['funk', 1], ['psychedelic rock', 1]]), []), ['funk', 'psychedelic rock'], 'the album\'s, when the artist has none, ties alphabetically');
+  assert.deepEqual(S.pickGenres(voted([['heavy metal', 3], ['rock', 2]]), voted([['thrash metal', 67]])), ['heavy metal', 'rock'], 'three votes are enough');
+
+  // A tie at the top goes to the genre the artist has more votes for: Goldberg Variations, Wu-Tang Clan.
+  assert.deepEqual(S.pickGenres(voted([['baroque', 4], ['classical', 4]]), voted([['classical', 20], ['baroque', 14]])), ['classical', 'baroque']);
+  assert.equal(S.pickGenres(voted([['boom bap', 6], ['hardcore hip hop', 6], ['hip hop', 6]]), voted([['hip hop', 10], ['boom bap', 5]]))[0], 'hip hop');
+
+  // When the artist is worth looking up.
+  assert.equal(S.albumGenresDecide(voted([['jazz', 28], ['cool jazz', 7]])), true);
+  assert.equal(S.albumGenresDecide(voted([['downtempo', 2], ['ambient', 1]])), false, 'too few votes');
+  assert.equal(S.albumGenresDecide(voted([['baroque', 4], ['classical', 4]])), false, 'a tie at the top');
+  assert.equal(S.albumGenresDecide([]), false);
 });
 
 test('a record sorts under the genre you typed, or the top one looked up, shown with a capital', () => {

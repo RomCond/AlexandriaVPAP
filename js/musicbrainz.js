@@ -579,12 +579,13 @@
   const VARIOUS_ARTISTS = '89ad4ac3-39f7-470e-963a-56509c546377';
 
   /*
-   * The genres voters gave a release group, and its artist's only when the release group has none:
-   * one request, or two when the album has no genres. Pass the artist's id when you know it, and an
-   * `artists` Map to keep artists' genres in, so records by the same artist share one artist lookup.
+   * The genres voters gave a release group, and its artist's when the release group's aren't `enough`
+   * on their own: one request, or two. By default the album's are enough when any has a vote; pass
+   * `enough` to decide otherwise. Pass the artist's id when you know it, and an `artists` Map to keep
+   * artists' genres in, so records by the same artist share one artist lookup.
    * Resolves to { album: [{ name, count }], artist: [{ name, count }] }.
    */
-  async function lookupGenres({ releaseGroupId, artistId }, { signal, artists } = {}) {
+  async function lookupGenres({ releaseGroupId, artistId }, { signal, artists, enough = (album) => album.some((genre) => genre.count > 0) } = {}) {
     // Something merged away or deleted on MusicBrainz (404) has no genres to give.
     const lookUp = (path, inc) => get(path, { inc }, signal).catch((e) => {
       if (e.status === 404) return {};
@@ -597,7 +598,7 @@
       album = Array.isArray(data.genres) ? data.genres : [];
       artist = mainArtistId(data['artist-credit']) || artist;
     }
-    if (album.some((genre) => genre.count > 0) || !artist || artist === VARIOUS_ARTISTS) return { album, artist: [] };
+    if (enough(album) || !artist || artist === VARIOUS_ARTISTS) return { album, artist: [] };
     if (artists && artists.has(artist)) return { album, artist: artists.get(artist) };
     const data = (await lookUp(`artist/${encodeURIComponent(artist)}`, 'genres')) || {};
     const genres = Array.isArray(data.genres) ? data.genres : [];

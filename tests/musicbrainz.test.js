@@ -571,6 +571,10 @@ test('genres come from the release group, and from its artist only when it has n
   assert.deepEqual(gaucho.artist, [{ name: 'yacht rock', count: 6 }], 'a genre with no votes left counts as none');
   assert.equal(calls.length, 4, 'the artist is looked up once for both albums');
 
+  const weak = await mb.lookupGenres({ releaseGroupId: 'rg-okc' }, { artists, enough: () => false });
+  assert.deepEqual(calls.at(-1).pathname, '/ws/2/artist/a-radiohead', 'the artist too, when the album\'s genres are not enough');
+  assert.deepEqual(weak, { album: [{ name: 'alternative rock', count: 28 }], artist: [] });
+
   const gone = await mb.lookupGenres({ releaseGroupId: 'rg-gone' });
   assert.deepEqual(gone, { album: [], artist: [] }, 'an album gone from MusicBrainz has none');
   assert.equal(mb.busy(), false);

@@ -157,21 +157,47 @@
     return { genres, genresCheckedAt: isTime(input.genresCheckedAt) ? input.genresCheckedAt : null, genre: genreName(input.genre) };
   }
 
-  // The names of the top genres in a MusicBrainz genre list, most votes first. Ties go alphabetically
-  // so every device picks the same. Genres voted down to zero or below don't count.
-  function topGenres(list) {
-    return (Array.isArray(list) ? list : [])
-      .filter((item) => item && genreName(item.name) && Number(item.count) > 0)
-      .sort((a, b) => b.count - a.count || compareText(genreName(a.name), genreName(b.name)))
-      .map((item) => genreName(item.name).toLowerCase())
-      .filter((name, i, all) => all.indexOf(name) === i)
-      .slice(0, GENRES_KEPT);
+  // An album's genres decide on their own when the top one has at least this many votes and no other
+  // genre ties it. Fewer votes are often one listener's guess: Heaven or Las Vegas has "downtempo" at 2
+  // votes, while Cocteau Twins have "dream pop" at 19.
+  const ALBUM_VOTES_NEEDED = 3;
+
+  // A MusicBrainz genre list as a Map from each cleaned name to its votes, leaving out genres with no votes left.
+  function genreVotes(list) {
+    const votes = new Map();
+    for (const item of Array.isArray(list) ? list : []) {
+      const name = item && genreName(item.name).toLowerCase();
+      const count = item ? Number(item.count) : 0;
+      if (name && count > 0 && !(votes.get(name) >= count)) votes.set(name, count);
+    }
+    return votes;
   }
 
-  // The genres to keep for a record: its album's, or its artist's when the album has none.
+  // A MusicBrainz genre list as [{ name, count }], most votes first. Ties go to the genre with more votes
+  // in `tiebreak`, another genre list, then alphabetically, so every device picks the same.
+  function rankGenres(list, tiebreak = []) {
+    const extra = genreVotes(tiebreak);
+    return [...genreVotes(list)].map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || (extra.get(b.name) || 0) - (extra.get(a.name) || 0) || compareText(a.name, b.name));
+  }
+
+  // Whether an album's own genres are enough to pick from, without its artist's.
+  function albumGenresDecide(albumGenres) {
+    const [first, second] = rankGenres(albumGenres);
+    return Boolean(first) && first.count >= ALBUM_VOTES_NEEDED && !(second && second.count === first.count);
+  }
+
+  /*
+   * The genres to keep for a record, from MusicBrainz genre lists ({ name, count }), the first one being
+   * the genre it sorts under. The album's own genres win when they have votes enough (ALBUM_VOTES_NEEDED),
+   * with a tie at the top settled by the artist's votes. With fewer votes, the artist's genres win, and
+   * the album's are used only when the artist has none.
+   */
   function pickGenres(albumGenres, artistGenres) {
-    const album = topGenres(albumGenres);
-    return album.length ? album : topGenres(artistGenres);
+    const album = rankGenres(albumGenres, artistGenres);
+    const artist = rankGenres(artistGenres);
+    const decides = album.length && album[0].count >= ALBUM_VOTES_NEEDED;
+    return (decides || !artist.length ? album : artist).slice(0, GENRES_KEPT).map((genre) => genre.name);
   }
 
   // A few genres MusicBrainz spells in ways a heading shouldn't.
@@ -1382,6 +1408,7 @@
     parseYear,
     cleanRecord,
     pickGenres,
+    albumGenresDecide,
     displayGenre,
     primaryGenre,
     needsGenres,

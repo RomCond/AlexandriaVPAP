@@ -1690,7 +1690,7 @@
         while (mb.busy() || lookup.running) await pause(1000);
         const record = store.get(next.id);
         if (!record || !S.needsGenres(record)) continue;
-        const found = await mb.lookupGenres(record, { artists: genreFill.artists });
+        const found = await mb.lookupGenres(record, { artists: genreFill.artists, enough: S.albumGenresDecide });
         const genres = S.pickGenres(found.album, found.artist);
         if (store.setGenres(record.id, { releaseGroupId: record.releaseGroupId, artistId: record.artistId, genres })) showNewGenres();
       }
