@@ -572,16 +572,17 @@
    * photo of the disc may be among them.
    */
   function pressingFromRelease(release) {
-    // "Columbia / Legacy 19075883491" when two labels share a catalog number.
+    // "Columbia / Legacy 19075883491" when two labels share a catalog number. The same number written
+    // with and without spaces or dashes, like "KLP-893" and "KLP 893", shows once.
     const byNumber = new Map();
     for (const info of release['label-info'] || []) {
       const number = info['catalog-number'] && info['catalog-number'] !== '[none]' ? info['catalog-number'] : '';
       const name = info.label && info.label.name !== '[no label]' ? info.label.name : '';
-      const names = byNumber.get(number) || [];
-      if (name && !names.includes(name)) names.push(name);
-      byNumber.set(number, names);
+      const key = number.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const entry = byNumber.get(key) || byNumber.set(key, { number, names: [] }).get(key);
+      if (name && !entry.names.includes(name)) entry.names.push(name);
     }
-    const labels = [...byNumber].map(([number, names]) => [names.join(' / '), number].filter(Boolean).join(' ')).filter(Boolean);
+    const labels = [...byNumber.values()].map(({ number, names }) => [names.join(' / '), number].filter(Boolean).join(' ')).filter(Boolean);
     const art = release['cover-art-archive'] || {};
     return {
       id: release.id,

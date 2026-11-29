@@ -552,7 +552,8 @@ test('getPressings lists an album\'s vinyl pressings, 100 releases at a time, wi
     release('lp', '12" Vinyl', { 'cover-art-archive': { count: 5, front: true, back: true } }),
     release('cd', 'CD'),
     ...Array.from({ length: 120 }, (_, i) => release(`r${i}`, i % 2 ? 'CD' : 'Vinyl', {
-      disambiguation: i === 4 ? 'blue marbled' : '', 'label-info': [{ 'catalog-number': '190758', label: { name: 'Columbia' } }, { 'catalog-number': '190758', label: { name: 'Legacy' } }],
+      disambiguation: i === 4 ? 'blue marbled' : '',
+      'label-info': [{ 'catalog-number': 'KLP-893', label: { name: 'Columbia' } }, { 'catalog-number': 'KLP 893', label: { name: 'Legacy' } }, { 'catalog-number': 'KLP893', label: { name: 'Columbia' } }],
     })),
     release('pseudo', '12" Vinyl', { status: 'Pseudo-Release' }),
   ];
@@ -574,7 +575,7 @@ test('getPressings lists an album\'s vinyl pressings, 100 releases at a time, wi
     id: 'lp', title: 'Kind of Blue', date: '1959-08-17', country: 'US', labels: 'Columbia CL 1355', media: '12" Vinyl', disambiguation: '', annotation: '', extraArt: true,
   });
   assert.equal(found[1].extraArt, false, 'only a front and a back');
-  assert.equal(found[1].labels, 'Columbia / Legacy 190758');
+  assert.equal(found[1].labels, 'Columbia / Legacy KLP-893');
   assert.equal(found[3].disambiguation, 'blue marbled');
 });
 
