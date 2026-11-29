@@ -382,27 +382,67 @@
 
   /*
    * How much of color2 shows at each point of a marbled disc, from 0 to 1. Real marbled vinyl is a
-   * puck of mixed colors pressed flat, so its streaks spread out from the center in gentle spirals:
-   * the noise is stretched along log spirals, with crisp edges across them, thin veins running the
-   * same way, and a little soft blending.
+   * puck of two colors pressed flat, so it is mostly the first color with the second blended in
+   * soft, uneven patches, and short streaks pushed outward that lean back a little against the
+   * turn. A few thin veins are sharper. Some parts of the disc are busier than others.
    */
   function marbleField(random) {
     const fbm = gradientNoise(random);
     const turn = random() * Math.PI * 2;
+    const lean = 0.35 + random() * 0.25;
+    // Some pressings carry more of the second color than others.
+    const amount = random() * 0.08 - 0.03;
+    // The angle the streaks follow: outward they lean back a little against the turn.
+    const streakAngle = (x, y, lr, warp) => Math.atan2(y, x) + turn + lean * lr + 0.45 * warp;
+    // The broad, soft parts change slowly, so they are worked out on a coarse grid and blended.
+    const N = 96;
+    const coarse = new Float32Array((N + 1) * (N + 1) * 3);
+    for (let j = 0; j <= N; j++) {
+      for (let i = 0; i <= N; i++) {
+        const x = (i / N) * 2 - 1;
+        const y = (j / N) * 2 - 1;
+        const k = (j * (N + 1) + i) * 3;
+        const warp = fbm(x * 1.3, y * 1.3, 1.7, 2);
+        const lr = Math.log(Math.max(0.3, Math.hypot(x, y)));
+        const a = streakAngle(x, y, lr, warp);
+        coarse[k] = warp;
+        coarse[k + 1] = 0.75 * fbm(x * 2 + 5, y * 2, 4.1, 3) + 0.45 * fbm(Math.cos(a) * 5, Math.sin(a) * 5, lr * 4 + 0.3 * warp + 20, 3);
+        coarse[k + 2] = fbm(x * 1.1, y * 1.1 + 9, 6.3, 2);
+      }
+    }
+    const smooth = (x, y, c) => {
+      const fx = ((x + 1) / 2) * N;
+      const fy = ((y + 1) / 2) * N;
+      const i = Math.min(N - 1, Math.max(0, Math.floor(fx)));
+      const j = Math.min(N - 1, Math.max(0, Math.floor(fy)));
+      const u = Math.min(1, Math.max(0, fx - i));
+      const v = Math.min(1, Math.max(0, fy - j));
+      const k = (j * (N + 1) + i) * 3 + c;
+      const row = (N + 1) * 3;
+      const top = coarse[k] + (coarse[k + 3] - coarse[k]) * u;
+      const bottom = coarse[k + row] + (coarse[k + row + 3] - coarse[k + row]) * u;
+      return top + (bottom - top) * v;
+    };
     return (x, y, r, px) => {
-      const lr = Math.log(Math.max(r, 0.05));
-      const across = Math.atan2(y, x) + turn + 1.8 * lr + 0.6 * fbm(x * 1.5, y * 1.5, 3.3, 2);
-      const along = lr * 4 + 0.4 * fbm(x * 2.5, y * 2.5, 8.8, 2);
-      const sx = Math.cos(across) * 8;
-      const sy = Math.sin(across) * 8;
-      const f = fbm(sx, sy, along, 3);
-      // About a pixel wide, so edges stay crisp but not jagged at any size.
-      const edge = (px * 20) / Math.max(r, 0.2) + 0.008;
-      let m = 0.75 * smoothstep(0.1 - edge, 0.1 + edge, f) + 0.25 * smoothstep(-0.15, 0.25, f);
-      const v = fbm(sx * 1.3 + 3, sy * 1.3, along * 1.6 + 11, 2);
-      const vein = (1 - smoothstep(0.006, 0.02 + edge, Math.abs(v))) * smoothstep(0, 0.3, fbm(x * 3, y * 3, 17, 1) + 0.1);
-      m += (1 - 2 * m) * vein * 0.7;
-      return { m, shade: 1 + 0.05 * fbm(sx * 2, sy * 2, along * 3 + 21, 1) };
+      const warp = smooth(x, y, 0);
+      const cloud = smooth(x, y, 1);
+      const busy = smoothstep(-0.25, 0.3, smooth(x, y, 2));
+      // Around the disc the noise is fine, along the radius it is stretched, so streaks run outward.
+      const lr = Math.log(r);
+      const a = streakAngle(x, y, lr, warp);
+      const cx = Math.cos(a);
+      const cy = Math.sin(a);
+      const along = lr * 3.4 + 0.3 * warp;
+      const s = fbm(cx * 16, cy * 16, along, 4);
+      const v = fbm(cx * 12 + 3, cy * 12, along * 1.2 + 11, 2);
+      const broad = smoothstep(-0.02, 0.32, cloud + 0.08 * s + amount);
+      const patch = broad * (0.75 + 0.25 * smoothstep(-0.3, 0.3, s));
+      const streak = (0.7 * smoothstep(0.05, 0.45, s) + 0.3 * smoothstep(0.2, 0.26, s)) * (0.05 + 0.4 * busy + 0.25 * broad);
+      const edge = 0.004 + px * 3;
+      const vein = (1 - smoothstep(edge, edge * 2.5, Math.abs(v))) * busy * smoothstep(-0.12, 0.04, cloud) * (1 - 0.6 * broad);
+      const m = 1 - (1 - patch) * (1 - streak) * (1 - 0.7 * vein);
+      // Darker streaks of the first color between the patches.
+      return { m, shade: 1 - 0.14 * smoothstep(0.1, 0.45, -s) * (1 - broad) * busy - 0.03 * warp };
     };
   }
 

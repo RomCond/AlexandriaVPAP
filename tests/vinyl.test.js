@@ -167,7 +167,7 @@ test('paints marbled and color-in-color discs the same way each time for a recor
   const marble = V.paintPattern('marbled', '#1f5fbf', '#f2f2f2', 'r1', 64);
   assert.deepEqual(marble, V.paintPattern('marbled', '#1f5fbf', '#f2f2f2', 'r1', 64));
   assert.notDeepEqual(marble, V.paintPattern('marbled', '#1f5fbf', '#f2f2f2', 'r2', 64));
-  // Both colors show as streaks across the grooves, between the label and the rim.
+  // Between the label and the rim it is mostly the first color, with the second showing in places.
   const grooves = (pixels, size) => {
     const out = [];
     for (let i = 0; i < size * size; i++) {
@@ -179,7 +179,7 @@ test('paints marbled and color-in-color discs the same way each time for a recor
   const tint = grooves(V.paintPattern('marbled', '#1f5fbf', '#f2f2f2', 'r1', 320), 320);
   const blue = tint.filter((d) => d > 136).length / tint.length;
   const white = tint.filter((d) => d < 34).length / tint.length;
-  assert.ok(blue > 0.25 && white > 0.05, `blue ${blue}, white ${white}`);
+  assert.ok(blue > 0.4 && white > 0.03, `blue ${blue}, white ${white}`);
 
   // Yellow inside, red around it.
   const ring = V.paintPattern('color-in-color', '#c8102e', '#f5d000', 'r1', 100);
