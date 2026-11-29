@@ -107,6 +107,20 @@ const PRESSINGS = {
 const LOOKUPS = { 'rel-kida': labelled('rel-kida', '2000-10-02', 'GB', 'Parlophone', 'KIDA 1', ['12" Vinyl', '12" Vinyl'], { title: 'Kid A' }) };
 for (const list of Object.values(PRESSINGS)) for (const release of list) LOOKUPS[release.id] = release;
 const DISC_PHOTOS = { 'rel-okc-16': '222' };
+
+// Record pages: the full release lookups, the releases of an album with no pressing chosen, and the
+// Cover Art Archive's photos of a release.
+const releaseLookups = require('./fixtures/release-lookups.js');
+const DETAILS = { 'rel-rumours': releaseLookups.rumours('rel-rumours'), 'rel-ram': releaseLookups.randomAccessMemories('rel-ram') };
+LOOKUPS['rel-rumours'] = DETAILS['rel-rumours'];
+PRESSINGS['rg-ram'] = [
+  labelled('rel-ram-cd', '2013-05-17', 'DE', 'Columbia', '88883716862', ['CD'], { title: 'Random Access Memories' }),
+  labelled('rel-ram', '2013-05-17', 'DE', 'Columbia', '88883716861', ['12" Vinyl', '12" Vinyl'], { title: 'Random Access Memories' }),
+  labelled('rel-ram-us', '2013-05-21', 'US', 'Columbia', '88883716861', ['12" Vinyl', '12" Vinyl'], { title: 'Random Access Memories' }),
+];
+const PHOTO_LISTS = {
+  'rel-rumours': [{ id: 301, types: ['Front'], comment: '' }, { id: 302, types: ['Back'], comment: '' }, { id: 303, types: ['Medium'], comment: 'Side A' }],
+};
 // A close-up of a red label with lines of white print, black vinyl in the corners.
 const LABEL_PHOTO = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" fill="#0c0c0e"/>'
   + '<circle cx="60" cy="60" r="59" fill="#c82832"/>'
@@ -117,6 +131,7 @@ function fakeMusicBrainz(url) {
   const params = url.searchParams;
   const query = params.get('query') || '';
   const lookup = /^\/ws\/2\/release\/(.+)$/.exec(url.pathname);
+  if (lookup && (params.get('inc') || '').includes('recordings')) return DETAILS[lookup[1]] || { error: 'not in fixture' };
   if (lookup) return LOOKUPS[lookup[1]] || { error: 'not in fixture' };
   if (url.pathname === '/ws/2/release' && params.get('release-group')) {
     const releases = PRESSINGS[params.get('release-group')] || [];
@@ -242,11 +257,17 @@ async function openApp(browser, { setup, ...options } = {}) {
     route.abort();
   });
   const mbCalls = [];
-  const hold = { browse: null };
+  // hold.details holds back the record page's release lookups until it resolves, and
+  // hold.failDetails answers them with an error instead.
+  const hold = { browse: null, details: null, failDetails: false };
   await context.route('https://musicbrainz.org/**', async (route) => {
     const url = new URL(route.request().url());
     mbCalls.push(url);
     if (hold.browse && url.pathname === '/ws/2/release' && url.searchParams.get('artist')) await hold.browse;
+    if (url.pathname.startsWith('/ws/2/release/') && (url.searchParams.get('inc') || '').includes('recordings')) {
+      if (hold.details) await hold.details;
+      if (hold.failDetails) return route.fulfill({ status: 500, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' });
+    }
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -258,7 +279,15 @@ async function openApp(browser, { setup, ...options } = {}) {
   const coverCalls = [];
   await context.route('https://coverartarchive.org/**', (route) => {
     coverCalls.push(route.request().url());
-    const release = /\/release\/([^/]+)(?:\/(\d+)-250\.jpg)?$/.exec(route.request().url());
+    const release = /\/release\/([^/]+)(?:\/(\d+)-(?:250|1200)\.jpg)?$/.exec(route.request().url());
+    if (release && PHOTO_LISTS[release[1]]) {
+      const headers = { 'Access-Control-Allow-Origin': '*' };
+      const images = PHOTO_LISTS[release[1]];
+      if (!release[2]) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images }), headers });
+      const image = images.find((img) => String(img.id) === release[2]);
+      if (!image) return route.fulfill({ status: 404, body: '' });
+      return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: image.types.includes('Medium') ? LABEL_PHOTO : fakeCover(`${release[1]}-${image.id}`), headers });
+    }
     if (release) {
       const image = DISC_PHOTOS[release[1]];
       if (!image || (release[2] && release[2] !== image)) return route.fulfill({ status: 404, body: '' });
@@ -267,7 +296,7 @@ async function openApp(browser, { setup, ...options } = {}) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Medium'] }] }), headers });
     }
     const id = route.request().url().split('/release-group/')[1].split('/')[0];
-    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo'].includes(id)) {
+    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram'].includes(id)) {
       route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(id), headers: { 'Access-Control-Allow-Origin': '*' } });
     } else {
       route.fulfill({ status: 404, body: '' });
@@ -2097,6 +2126,336 @@ test('a collection saved before the app was called Alexandria opens, under the n
 
     await page.reload();
     assert.deepEqual(await page.locator('#collection-list .record-title').allTextContents(), ['Third'], 'still there after a reload');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// ---------- The record page ----------
+
+// Rumours with its pressing chosen, Random Access Memories on the wishlist with only its album
+// known, and enough other records that the collection scrolls.
+async function seedRecordPage(page, { rumours = {} } = {}) {
+  await page.evaluate((extra) => {
+    const at = (day) => new Date(2026, 2, day).toISOString();
+    const records = [{
+      id: 'rumours', artist: 'Fleetwood Mac', artistId: 'a-fleetwood-mac', title: 'Rumours', year: 1977, format: 'LP', releaseGroupId: 'rg-rumours', releaseId: 'rel-rumours',
+      notes: 'Original US pressing with the textured sleeve.', addedAt: at(2), ...extra,
+    }];
+    for (let i = 0; i < 40; i++) {
+      records.push({ id: `x${i}`, artist: `${'ABCDEGHJKLMNOPRSTW'[i % 18]}rtist ${i}`, title: `Album ${i}`, year: 1970 + i, format: 'LP', notes: '', addedAt: at(1) });
+    }
+    localStorage.setItem('alexandria.records.v1', JSON.stringify(records));
+    localStorage.setItem('alexandria.wishlist.v1', JSON.stringify([{
+      id: 'ram', artist: 'Daft Punk', artistId: 'a-daft-punk', title: 'Random Access Memories', year: 2013, format: 'Double LP', releaseGroupId: 'rg-ram', notes: '', addedAt: at(5),
+    }]));
+  }, rumours);
+  await page.reload();
+}
+
+const detailLookups = (mbCalls) => mbCalls.filter((u) => u.pathname.startsWith('/ws/2/release/') && (u.searchParams.get('inc') || '').includes('recordings'));
+const recordReady = (page) => page.locator('#record-page[aria-busy="false"] .record-tracks .track').first().waitFor();
+// The app opens at the plain address, which shows the collection like #collection does.
+const onCollection = (page) => page.waitForFunction(() => ['', '#collection'].includes(location.hash) && !document.querySelector('#view-collection').hidden);
+// A record's page has shown once its history entry has its id, which happens as the page is drawn.
+const onRecordPage = (page, id) => page.waitForFunction((i) => location.hash === `#record/${i}` && !document.querySelector('#view-record').hidden && (history.state || {}).entry, id);
+const currentTab = (page) => page.locator('.tabs a[aria-current="page"]').innerText();
+const scrollY = (page) => page.evaluate(() => window.scrollY);
+
+async function openRumoursDialog(page) {
+  await page.locator('#collection-list .tile', { hasText: 'Rumours' }).click();
+  await page.locator('#edit-dialog[open]').waitFor();
+}
+
+test('Details opens a record\'s page from the edit dialog, Random and the wishlist, and Back returns to the same place', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls, coverCalls } = await openApp(browser, { viewport: { width: 390, height: 760 }, colorScheme: 'dark' });
+    await seedRecordPage(page);
+    assert.equal(await page.locator('#collection-list .tile button, #collection-list .tile [aria-label*="etails" i]').count(), 0, 'no info buttons on the covers');
+
+    // Collection: scroll down to Rumours, tap it, then Details at the top of the dialog
+    await page.locator('#collection-list .tile', { hasText: 'Rumours' }).scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 120));
+    const spot = await scrollY(page);
+    assert.ok(spot > 300, `the collection is scrolled (${spot})`);
+    await openRumoursDialog(page);
+    assert.equal(await page.locator('#edit-details').isVisible(), true);
+    await page.click('#edit-details');
+    await onRecordPage(page, 'rumours');
+    await recordReady(page);
+    assert.equal(await page.locator('#edit-dialog[open]').count(), 0);
+    assert.equal(await scrollY(page), 0, 'the page opens at its top');
+    assert.match(await currentTab(page), /Collection/);
+    assert.equal(await text(page, '#record-back'), 'Collection');
+    assert.equal(await text(page, '#record-title'), 'Rumours');
+    assert.equal(await text(page, '.record-facts'), '1977 · LP · 2 sides · 39:03');
+    assert.deepEqual(await page.locator('.genres li').allTextContents(), ['Rock', 'Soft rock', 'Pop rock']);
+    assert.deepEqual(await page.locator('.side-head span:first-child').allTextContents(), ['Side One', 'Side Two']);
+    assert.equal(await page.locator('.record-tracks .track').count(), 11);
+    assert.deepEqual(await page.locator('.record-pressing dt').allTextContents(), ['Released', 'Label', 'Catalog no.', 'Format', 'Vinyl']);
+    assert.match(await text(page, '.record-pressing'), /Warner Bros\. Records[\s\S]*BSK 3010[\s\S]*12" Vinyl[\s\S]*Black/);
+    assert.match(await text(page, '.record-notes'), /Original US pressing with the textured sleeve\.\s+Added/);
+    assert.equal(await text(page, '.record-links'), 'More on Discogs, Wikipedia and MusicBrainz.');
+    assert.equal(await page.locator('.record-links a', { hasText: 'Wikipedia' }).getAttribute('href'), 'https://www.wikidata.org/wiki/Special:GoToLinkedPage/enwiki/Q207000');
+    assert.deepEqual(await page.locator('.photo-caption').allTextContents(), ['Front', 'Back', 'Label, side A']);
+
+    // Credits: short, with Show all
+    assert.equal(await page.locator('.record-credits .fact').count(), 3);
+    await page.click('.record-credits .show-all');
+    assert.equal(await page.locator('.record-credits .fact').count(), 8);
+    assert.equal(await page.locator('.record-credits .show-all').getAttribute('aria-expanded'), 'true');
+
+    // One release lookup and one Cover Art Archive listing
+    assert.equal(detailLookups(mbCalls).length, 1);
+    assert.equal(detailLookups(mbCalls)[0].pathname, '/ws/2/release/rel-rumours');
+    assert.ok(coverCalls.some((url) => url.endsWith('/release/rel-rumours')));
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `the page scrolls sideways by ${overflow}px`);
+    await assertNoJunkText(page, 'the record page');
+    await shot(page, 'record-page-phone');
+
+    // Browser back: the collection at the same spot, with the dialog closed
+    await page.goBack();
+    await onCollection(page);
+    assert.equal(await scrollY(page), spot);
+    assert.equal(await page.locator('#edit-dialog[open]').count(), 0);
+
+    // The page's own back button does the same, and the saved copy opens with no new lookup
+    await openRumoursDialog(page);
+    await page.click('#edit-details');
+    await recordReady(page);
+    await page.click('#record-back');
+    await onCollection(page);
+    assert.equal(await scrollY(page), spot);
+    assert.equal(detailLookups(mbCalls).length, 1, 'opened from the cache');
+
+    // Random: Details beside Pick another, which keeps its pick
+    await openTab(page, 'random');
+    assert.equal(await page.locator('#random-details').isVisible(), false, 'nothing picked yet');
+    await page.selectOption('#random-artist', { label: 'Fleetwood Mac' });
+    await page.click('#spin-btn');
+    await page.click('#random-details');
+    await onRecordPage(page, 'rumours');
+    assert.equal(await text(page, '#record-back'), 'Random');
+    assert.match(await currentTab(page), /Random/);
+    // The header tabs work as anywhere, and Back comes back through the page to Random
+    await page.click('.tabs a[href="#add"]');
+    await page.waitForFunction(() => location.hash === '#add');
+    await page.goBack();
+    await onRecordPage(page, 'rumours');
+    await recordReady(page);
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === '#random');
+    assert.equal(await text(page, '.pick-title'), 'Rumours', 'the same pick');
+    assert.equal(await page.locator('#random-details').isVisible(), true);
+
+    // Wishlist: a Details link beside Remove. Only the album is known, so the app browses its
+    // releases and shows the earliest vinyl one's tracklist.
+    await openTab(page, 'collection');
+    await openTab(page, 'wishlist');
+    await page.locator('#collection-list .result', { hasText: 'Random Access Memories' }).getByRole('button', { name: 'Details' }).click();
+    await onRecordPage(page, 'ram');
+    await recordReady(page);
+    assert.equal(await text(page, '#record-back'), 'Wishlist');
+    assert.deepEqual(await page.locator('.side-head span:first-child').allTextContents(), ['Side A', 'Side B', 'Side C', 'Side D']);
+    assert.equal(await text(page, '.tracks-from'), 'From the 2013 Germany pressing.');
+    assert.equal(await page.locator('#record-edit').count(), 0, 'a wishlist record has no edit dialog');
+    assert.equal(await page.locator('.record-pressing').count(), 0);
+    assert.ok(await page.locator('#record-to-collection').isVisible());
+    const ramCalls = mbCalls.filter((u) => u.searchParams.get('release-group') === 'rg-ram' || u.pathname === '/ws/2/release/rel-ram');
+    assert.equal(ramCalls.length, 2, 'a browse of the album, then the release lookup');
+    await shot(page, 'record-page-wishlist');
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === '#wishlist');
+
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a tap on the artwork puts the record away, then shows it alone, then both again', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      const { context, page, errors } = await openApp(browser, { viewport: { width: 1100, height: 900 }, reducedMotion });
+      await seedRecordPage(page, { rumours: { vinyl: { color: '#c8102e', pattern: 'splatter' } } });
+      await page.goto(`${PAGE_URL}#record/rumours`);
+      await recordReady(page);
+      const art = page.locator('#record-art');
+      // The disc is drawn in the record's own vinyl color
+      assert.equal(await page.locator('.art-disc').getAttribute('data-vinyl-source'), 'manual');
+      assert.equal(await page.locator('.art-disc').getAttribute('data-pattern'), 'splatter');
+      assert.match(await text(page, '.record-pressing'), /Vinyl\s+Red splatter, your choice/);
+
+      const look = () => page.evaluate(() => {
+        const sleeve = getComputedStyle(document.querySelector('.art-sleeve'));
+        const disc = getComputedStyle(document.querySelector('.art-disc'));
+        return { sleeve: sleeve.transform, opacity: sleeve.opacity, disc: disc.transform, duration: sleeve.transitionDuration };
+      });
+      assert.equal(await art.getAttribute('data-art'), 'out');
+      assert.match(await art.getAttribute('aria-label'), /sleeve with the record out/);
+      const out = await look();
+      assert.equal(out.sleeve, 'none');
+      assert.equal(out.disc, 'none');
+
+      await art.click();
+      assert.equal(await art.getAttribute('data-art'), 'cover');
+      assert.match(await art.getAttribute('aria-label'), /Artwork: the sleeve\. Press to show the record on its own/);
+      // Keyboard: Enter and Space work, since it is a button
+      await art.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await art.getAttribute('data-art'), 'disc');
+      await page.waitForTimeout(reducedMotion === 'reduce' ? 50 : 800);
+      const disc = await look();
+      assert.equal(disc.opacity, '0', 'the sleeve is out of view');
+      assert.match(disc.sleeve, /^matrix\(1, 0, 0, 1, [\d.]+, [\d.]+\)$/, 'moved by transform only');
+      if (reducedMotion === 'reduce') assert.ok(parseFloat(disc.duration) < 0.01, `instant with reduced motion (${disc.duration})`);
+      else assert.equal(disc.duration, '0.6s, 0.45s');
+      await page.keyboard.press('Space');
+      assert.equal(await art.getAttribute('data-art'), 'out');
+
+      // A change to the record redraws the page but keeps the artwork where it is
+      await art.click();
+      await page.click('#record-edit');
+      await page.click('#edit-dialog button[value=save]');
+      await page.locator('#toast', { hasText: 'Saved' }).waitFor();
+      assert.equal(await page.locator('#record-art').getAttribute('data-art'), 'cover');
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the record page shows placeholders while it loads, and Try again when the lookup fails', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, hold, mbCalls } = await openApp(browser, { viewport: { width: 390, height: 760 } });
+    await seedRecordPage(page);
+    let release;
+    hold.details = new Promise((resolve) => { release = resolve; });
+    await page.goto(`${PAGE_URL}#record/rumours`);
+    await page.locator('#record-page[aria-busy="true"]').waitFor();
+    // What's saved on the record shows at once; the rest has placeholders
+    assert.equal(await text(page, '#record-title'), 'Rumours');
+    assert.match(await text(page, '.record-notes'), /textured sleeve/);
+    assert.equal(await text(page, '.loading-note'), 'Loading tracks and credits from MusicBrainz…');
+    assert.ok(await page.locator('.record-tracks .placeholder').count() > 5);
+    assert.ok(await page.locator('.record-pressing .placeholder').count() > 0);
+    assert.ok(await page.locator('#record-delete').isVisible(), 'the actions work while it loads');
+    await shot(page, 'record-page-loading');
+
+    hold.failDetails = true;
+    release();
+    await page.locator('#record-retry').waitFor();
+    assert.match(await text(page, '.record-tracks'), /Couldn't load the tracklist and credits\. MusicBrainz returned an error \(500\)/);
+    assert.equal(await page.locator('#record-page').getAttribute('aria-busy'), 'false');
+
+    hold.details = null;
+    hold.failDetails = false;
+    await page.click('#record-retry');
+    await recordReady(page);
+    assert.equal(await page.locator('.record-tracks .track').count(), 11);
+    assert.equal(detailLookups(mbCalls).length, 2);
+
+    // Saved for next time: opening it again asks nothing
+    await page.reload();
+    await recordReady(page);
+    assert.equal(detailLookups(mbCalls).length, 2);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.details.v1')));
+    assert.deepEqual(Object.keys(saved), ['release:rel-rumours']);
+    assert.ok(JSON.stringify(saved).length < 6000, `trimmed (${JSON.stringify(saved).length} bytes)`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Delete and Move to wishlist work from the record page, with Undo', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 760 } });
+    await seedRecordPage(page);
+    const saved = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)).map((r) => r.id), key);
+
+    // Move to wishlist: the page stays, now showing the record on the wishlist
+    await openRumoursDialog(page);
+    await page.click('#edit-details');
+    await recordReady(page);
+    await page.click('#record-to-wishlist');
+    assert.match(await page.locator('#toast').textContent(), /Moved Rumours to your wishlist/);
+    assert.ok(!(await saved('alexandria.records.v1')).includes('rumours'));
+    assert.ok((await saved('alexandria.wishlist.v1')).includes('rumours'));
+    assert.match(await text(page, '.record-facts'), /On your wishlist/);
+    assert.ok(await page.locator('#record-to-collection').isVisible());
+    await page.click('.toast-action');
+    assert.ok((await saved('alexandria.records.v1')).includes('rumours'), 'Undo puts it back in the collection');
+    assert.ok(!(await saved('alexandria.wishlist.v1')).includes('rumours'));
+    assert.ok(await page.locator('#record-delete').isVisible());
+
+    // Delete: back where you came from, with Undo
+    await page.click('#record-delete');
+    await onCollection(page);
+    assert.match(await page.locator('#toast').textContent(), /Deleted Rumours/);
+    assert.equal(await page.locator('#collection-list .tile', { hasText: 'Rumours' }).count(), 0);
+    await page.click('.toast-action');
+    await page.locator('#collection-list .tile', { hasText: 'Rumours' }).waitFor();
+
+    // Delete in the edit dialog over the page leaves the page too
+    await openRumoursDialog(page);
+    await page.click('#edit-details');
+    await recordReady(page);
+    await page.click('#record-edit');
+    assert.equal(await page.locator('#edit-details').isVisible(), false, 'no Details button over the page itself');
+    await page.click('#edit-delete');
+    await onCollection(page);
+    assert.ok(!(await saved('alexandria.records.v1')).includes('rumours'));
+
+    // A page opened from a saved link goes back to the collection, in place of the page
+    await page.click('.toast-action');
+    await page.goto(`${PAGE_URL}#record/rumours`);
+    await recordReady(page);
+    const length = await page.evaluate(() => history.length);
+    await page.click('#record-back');
+    await onCollection(page);
+    assert.equal(await page.evaluate(() => history.length), length);
+    await page.goto(`${PAGE_URL}#record/nothing`);
+    assert.equal(await text(page, '#record-title'), 'Record not found');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the tracklist keeps two sides side by side down to 360px wide, and stacks below that', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 360, height: 760 } });
+    await seedRecordPage(page);
+    await page.goto(`${PAGE_URL}#record/ram`);
+    await recordReady(page);
+    const columns = () => page.locator('.sides').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    assert.equal(await columns(), 2);
+    // No title breaks inside a word at 360px
+    const broken = await page.locator('.track-title').evaluateAll((els) => els.filter((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = [...range.getClientRects()].length;
+      return lines > el.textContent.split(' ').length;
+    }).map((el) => el.textContent));
+    assert.deepEqual(broken, []);
+    await page.setViewportSize({ width: 340, height: 760 });
+    assert.equal(await columns(), 1);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `the page scrolls sideways by ${overflow}px`);
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

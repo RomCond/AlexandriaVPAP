@@ -637,6 +637,250 @@
     return `${COVERS}${releaseGroupId}/front-${size}`;
   }
 
+  // ---------- A record's details ----------
+
+  // One lookup returns the tracklist with lengths and side numbers, the labels, the people and places
+  // credited on the release and its recordings, the links to Discogs and Wikidata, and the genres.
+  const DETAILS_INC = 'recordings+artist-credits+labels+artist-rels+place-rels+url-rels+release-groups+genres+release-group-level-rels+recording-level-rels';
+  const MAX_CREDIT_ROLES = 60;
+  const MAX_CREDIT_NAMES = 20;
+  const MAX_PHOTOS = 12;
+
+  // Credit roles by relationship type, and the order the first ones show in. Anything else shows by
+  // its own name, in the order it first appears.
+  const CREDIT_ROLES = {
+    producer: 'Producer',
+    'recorded at': 'Recorded at',
+    engineer: 'Engineer',
+    recording: 'Recorded by',
+    mix: 'Mixed by',
+    'mixed at': 'Mixed at',
+    mastering: 'Mastered by',
+    'mastered at': 'Mastered at',
+    'engineered at': 'Engineered at',
+    'produced at': 'Produced at',
+    audio: 'Audio engineer',
+    sound: 'Sound engineer',
+    'design/illustration': 'Design and illustration',
+    'graphic design': 'Graphic design',
+    'art direction': 'Art direction',
+    'liner notes': 'Liner notes',
+    'performing orchestra': 'Orchestra',
+    vocal: 'Vocals',
+  };
+  const ROLE_ORDER = ['Producer', 'Recorded at', 'Engineer', 'Recorded by', 'Mixed by', 'Mixed at', 'Mastered by', 'Mastered at'];
+  // Words MusicBrainz adds to a role that change what it is called, like "executive" producer.
+  const ROLE_PREFIXES = ['executive', 'co', 'associate', 'assistant', 'additional'];
+  const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+  function creditRole(relation) {
+    const type = relation.type || '';
+    const attributes = (relation.attributes || []).map((attribute) => String(attribute).toLowerCase());
+    if (type === 'instrument') {
+      const instruments = attributes.filter((attribute) => !['additional', 'guest', 'solo'].includes(attribute));
+      return instruments.length ? capitalize(instruments.join(' and ')) : 'Instruments';
+    }
+    if (type === 'vocal') {
+      const voices = attributes.filter((attribute) => !['additional', 'guest', 'solo'].includes(attribute));
+      return voices.length ? capitalize(voices.join(' and ')) : 'Vocals';
+    }
+    const base = CREDIT_ROLES[type] || capitalize(type);
+    const prefix = ROLE_PREFIXES.find((word) => attributes.includes(word));
+    if (!prefix) return base;
+    return prefix === 'co' ? `Co-${base.toLowerCase()}` : `${capitalize(prefix)} ${base.toLowerCase()}`;
+  }
+
+  // People and places credited on the release, then on its recordings: [{ role, names }], with the
+  // usual studio credits first.
+  function creditsOf(release) {
+    const roles = new Map();
+    const add = (relation) => {
+      const target = relation['target-type'] === 'artist' ? relation.artist : relation['target-type'] === 'place' ? relation.place : null;
+      if (!target || !target.name || !relation.type) return;
+      const role = creditRole(relation);
+      if (!roles.has(role)) {
+        if (roles.size >= MAX_CREDIT_ROLES) return;
+        roles.set(role, []);
+      }
+      const names = roles.get(role);
+      const name = relation['target-credit'] || target.name;
+      if (!names.includes(name) && names.length < MAX_CREDIT_NAMES) names.push(name);
+    };
+    (release.relations || []).forEach(add);
+    for (const medium of release.media || []) {
+      for (const track of medium.tracks || []) (((track.recording || {}).relations) || []).forEach(add);
+    }
+    const rank = (role) => (ROLE_ORDER.includes(role) ? ROLE_ORDER.indexOf(role) : ROLE_ORDER.length);
+    return [...roles].map(([role, names], i) => ({ role, names, i }))
+      .sort((a, b) => rank(a.role) - rank(b.role) || a.i - b.i)
+      .map(({ role, names }) => ({ role, names }));
+  }
+
+  // Discogs, Wikipedia and MusicBrainz. Wikipedia comes from its own link or, more often, from the
+  // album's Wikidata entry, which sends you on to the English article.
+  function linksOf(release) {
+    const urls = (relations) => (relations || []).filter((relation) => relation.url && relation.url.resource);
+    const find = (relations, type, test = () => true) => {
+      const found = urls(relations).find((relation) => relation.type === type && test(relation.url.resource));
+      return found ? found.url.resource : null;
+    };
+    const group = release['release-group'] || {};
+    const links = { musicbrainz: `https://musicbrainz.org/release/${release.id}` };
+    const discogs = find(release.relations, 'discogs') || find(group.relations, 'discogs');
+    if (discogs) links.discogs = discogs;
+    const wikipedia = find(release.relations, 'wikipedia', (url) => /\/\/en\./.test(url)) || find(group.relations, 'wikipedia', (url) => /\/\/en\./.test(url));
+    const wikidata = find(release.relations, 'wikidata') || find(group.relations, 'wikidata');
+    const entity = wikidata && /\/(Q\d+)$/.exec(wikidata);
+    if (wikipedia) links.wikipedia = wikipedia;
+    else if (entity) links.wikipedia = `https://www.wikidata.org/wiki/Special:GoToLinkedPage/enwiki/${entity[1]}`;
+    return links;
+  }
+
+  // The album's genres, most voted first. The album's own count for more than the one release's.
+  function genresOf(release) {
+    const group = release['release-group'] || {};
+    const pick = (list) => (list || []).filter((genre) => genre && genre.name).sort((a, b) => (b.count || 0) - (a.count || 0)).map((genre) => genre.name);
+    const names = [...pick(group.genres), ...pick(release.genres)];
+    return [...new Set(names)].slice(0, 5);
+  }
+
+  /*
+   * The parts of a release lookup the record page shows, about 2 KB instead of the 80 to 200 KB
+   * MusicBrainz sends: the pressing's facts, the tracks on each medium, the genres, the credits and
+   * the links. Track lengths are in milliseconds, or null when MusicBrainz has none.
+   */
+  function trimRelease(release) {
+    const pressing = pressingFromRelease(release);
+    const names = [];
+    const numbers = [];
+    const seen = new Set();
+    for (const info of release['label-info'] || []) {
+      const name = info.label && info.label.name !== '[no label]' ? info.label.name : '';
+      if (name && !names.includes(name)) names.push(name);
+      const number = info['catalog-number'] && info['catalog-number'] !== '[none]' ? info['catalog-number'] : '';
+      const key = number.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (number && !seen.has(key)) {
+        seen.add(key);
+        numbers.push(number);
+      }
+    }
+    const group = release['release-group'] || {};
+    return {
+      id: release.id,
+      title: release.title || '',
+      date: release.date || '',
+      country: release.country || '',
+      barcode: release.barcode || '',
+      label: names.join(' / '),
+      catalog: numbers.join(', '),
+      format: pressing.media,
+      note: release.disambiguation || '',
+      groupDate: group['first-release-date'] || '',
+      media: (release.media || []).map((medium) => ({
+        format: medium.format || '',
+        title: medium.title || '',
+        tracks: (medium.tracks || []).map((track) => ({
+          number: String(track.number || track.position || ''),
+          title: track.title || (track.recording && track.recording.title) || '',
+          length: Number(track.length || (track.recording && track.recording.length)) || null,
+        })),
+      })),
+      genres: genresOf(release),
+      credits: creditsOf(release),
+      links: linksOf(release),
+    };
+  }
+
+  /*
+   * Tracks grouped the way they sit on the record: [{ side, label, tracks, length }]. Vinyl numbers
+   * its tracks by side, like "A1" or "B3", and some pressings spell the side out as on the sleeve,
+   * like "ONE 1" and "TWO 1". Those group by side, in the order the sides first come, and a spelled
+   * out side's tracks show just their number. Tracks numbered 1, 2, 3 group by medium instead, as
+   * "Disc 1" and so on, or one group with no label when there's a single medium. length is the
+   * side's running time in milliseconds, or null when a track has no length.
+   */
+  const SIDE_NUMBER = /^([A-Z]+)(?:[\s.\-]*(\d.*))?$/i;
+
+  function groupSides(media) {
+    const discs = (media || []).length;
+    const tracks = (media || []).flatMap((medium, m) => (medium.tracks || []).map((track) => ({ ...track, medium: m })));
+    const bySide = tracks.length > 0 && tracks.every((track) => SIDE_NUMBER.test(String(track.number || '').trim()));
+    const groups = [];
+    const byKey = new Map();
+    for (const track of tracks) {
+      let key = `disc-${track.medium}`;
+      let number = track.number;
+      let label = discs > 1 ? `Disc ${track.medium + 1}` : '';
+      let side = null;
+      if (bySide) {
+        const [, letters, rest] = SIDE_NUMBER.exec(String(track.number).trim());
+        side = letters.toUpperCase();
+        key = side;
+        const word = side.length > 2;
+        label = `Side ${word ? side.charAt(0) + side.slice(1).toLowerCase() : side}`;
+        if (word) number = rest || side;
+      }
+      if (!byKey.has(key)) {
+        const group = { side, label, tracks: [] };
+        byKey.set(key, group);
+        groups.push(group);
+      }
+      byKey.get(key).tracks.push({ number, title: track.title, length: track.length });
+    }
+    for (const group of groups) {
+      group.length = group.tracks.every((track) => track.length) ? group.tracks.reduce((sum, track) => sum + track.length, 0) : null;
+    }
+    return groups;
+  }
+
+  // 263000 → "4:23"; an hour or more → "1:02:05".
+  function duration(ms) {
+    if (!ms) return '';
+    const total = Math.round(ms / 1000);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = String(total % 60).padStart(2, '0');
+    return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+  }
+
+  async function getReleaseDetails(releaseId, { signal } = {}) {
+    return trimRelease(await get(`release/${releaseId}`, { inc: DETAILS_INC }, signal));
+  }
+
+  // The release whose tracklist stands for an album when you haven't said which pressing you have:
+  // the earliest official vinyl release, or the earliest release when none is on vinyl. Also says how
+  // many vinyl pressings MusicBrainz lists. One request, of up to 100 releases.
+  async function pickAlbumRelease(releaseGroupId, { signal } = {}) {
+    const data = await get('release', { 'release-group': releaseGroupId, inc: PRESSING_INC, limit: 100 }, signal);
+    const releases = (data.releases || []).filter((release) => !SKIPPED_STATUSES.includes(release.status));
+    const vinyl = releases.filter(isVinylRelease);
+    const byDate = (a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.status === 'Official' ? -1 : 0) - (b.status === 'Official' ? -1 : 0);
+    const pick = (vinyl.length ? vinyl : releases).slice().sort(byDate)[0];
+    return { releaseId: pick ? pick.id : null, vinylCount: vinyl.length, total: data['release-count'] || releases.length };
+  }
+
+  // The Cover Art Archive's images of a release, trimmed to { id, types, comment }: the front and back
+  // covers, and often photos of the disc, the inner sleeve or the booklet. An empty list when there
+  // are none. The archive has no rate limit like MusicBrainz's, so this doesn't wait in its queue.
+  function trimCoverArt(data) {
+    return ((data && data.images) || []).slice(0, MAX_PHOTOS).map((image) => ({
+      id: String(image.id),
+      types: (image.types || []).filter((type) => typeof type === 'string'),
+      comment: typeof image.comment === 'string' ? image.comment.slice(0, 60) : '',
+    }));
+  }
+
+  async function getCoverArtList(releaseId, { signal } = {}) {
+    const res = await fetch(`${CAA_RELEASES}${releaseId}`, { signal });
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error(`The Cover Art Archive returned an error (${res.status}).`);
+    return trimCoverArt(await res.json());
+  }
+
+  function releaseImageUrl(releaseId, imageId, size = 250) {
+    return `${CAA_RELEASES}${releaseId}/${imageId}-${size}.jpg`;
+  }
+
   return {
     search,
     searchReleaseGroups,
@@ -650,6 +894,14 @@
     getPressings,
     getPressing,
     findDiscPhoto,
+    getReleaseDetails,
+    pickAlbumRelease,
+    getCoverArtList,
+    releaseImageUrl,
+    trimRelease,
+    trimCoverArt,
+    groupSides,
+    duration,
     yearOf,
     internals: { field, formatFromMedia, mediaLabel, creditName },
   };

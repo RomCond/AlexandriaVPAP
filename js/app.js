@@ -316,11 +316,13 @@
 
   // ---------- Navigation ----------
 
-  const VIEWS = ['collection', 'add', 'random', 'discography'];
+  const VIEWS = ['collection', 'add', 'random', 'discography', 'record'];
 
-  // #wishlist is the Collection tab showing the wishlist instead of your records.
+  // #wishlist is the Collection tab showing the wishlist instead of your records. #record/<id> is a
+  // record's own page.
   function currentRoute() {
     const route = location.hash.slice(1);
+    if (route.startsWith('record/')) return 'record';
     return route === 'wishlist' || VIEWS.includes(route) ? route : 'collection';
   }
 
@@ -328,18 +330,51 @@
     return currentRoute() === 'wishlist' ? 'collection' : currentRoute();
   }
 
+  /*
+   * Back returns to the same scroll spot. Each history entry gets an id in its state the first time
+   * it shows, and the scroll position is kept by that id as you scroll. A record page's entry also
+   * keeps where it was opened from, for its back button and the highlighted tab.
+   */
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const scrollSpots = new Map();
+  let entryCount = 0;
+  let currentEntry = null;
+  let openedFrom = null; // the route a Details button was tapped on, until the record page shows
+
+  function markEntry() {
+    const state = history.state || {};
+    if (!state.entry) {
+      const next = { ...state, entry: `${Date.now()}-${++entryCount}` };
+      if (openedFrom && currentRoute() === 'record') next.from = openedFrom;
+      try {
+        history.replaceState(next, '');
+      } catch (e) {
+        // too many calls in a row; this entry just won't keep its spot
+      }
+    }
+    openedFrom = null;
+    currentEntry = (history.state || {}).entry || null;
+  }
+
+  window.addEventListener('scroll', () => {
+    if (currentEntry) scrollSpots.set(currentEntry, window.scrollY);
+  }, { passive: true });
+
   function showView() {
+    markEntry();
     const view = currentView();
-    for (const name of VIEWS) {
-      $(`#view-${name}`).hidden = name !== view;
-      const link = $(`.tabs a[href="#${name}"]`);
-      if (name === view) link.setAttribute('aria-current', 'page');
+    const tab = view === 'record' ? recordTab() : view;
+    for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
+    for (const link of document.querySelectorAll('.tabs a')) {
+      if (link.getAttribute('href') === `#${tab}`) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
+    if (view !== 'record') leaveRecordPage();
     if (view === 'collection') renderCollection();
     if (view === 'random') renderRandomFilters();
     if (view === 'discography') renderDiscoArtists();
-    window.scrollTo(0, 0);
+    if (view === 'record') renderRecordPage(true);
+    window.scrollTo(0, scrollSpots.get(currentEntry) || 0);
   }
 
   // ---------- Collection and wishlist ----------
@@ -375,7 +410,9 @@
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, wish.title),
         h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year)),
-        h('button', { type: 'button', class: 'link small inline-link', onclick: () => unwishWithUndo(wish) }, 'Remove')),
+        h('span', { class: 'row-links' },
+          h('button', { type: 'button', class: 'link small inline-link', onclick: () => openRecord(wish.id) }, 'Details'),
+          h('button', { type: 'button', class: 'link small inline-link', onclick: () => unwishWithUndo(wish) }, 'Remove'))),
       h('button', { type: 'button', onclick: () => gotWish(wish) }, 'Got it'));
   }
 
@@ -540,6 +577,8 @@
     $('#edit-disc').style.setProperty('--label', labelColor(record));
     tintWithAlbum(dialog, record, (color) => $('#edit-disc').style.setProperty('--label', color));
     openVinylEditor(record);
+    // On the record's own page the dialog is already over the details.
+    $('#edit-details').hidden = currentRoute() === 'record';
     dialog.returnValue = '';
     dialog.showModal();
   }
@@ -825,8 +864,10 @@
   function deleteEditing() {
     const record = store.get(editingId);
     if (!record) return;
-    store.remove(record.id);
+    const onItsPage = currentRoute() === 'record' && recordIdFromRoute() === record.id;
     $('#edit-dialog').close('deleted');
+    if (onItsPage) leaveRecord();
+    store.remove(record.id);
     toast(`Deleted ${record.title}`, { label: 'Undo', run: () => store.add(record) });
   }
 
@@ -1056,6 +1097,7 @@
       h('p', { class: 'pick-meta' }, meta(record.year, record.format)),
       ...(record.notes ? [h('p', { class: 'pick-notes' }, record.notes)] : []));
     $('#spin-btn').textContent = 'Pick another';
+    $('#random-details').hidden = false;
   }
 
   // The disc beside the sleeve, in the pick's vinyl color with its label. With no label photo or
@@ -1063,6 +1105,471 @@
   function paintPickDisc() {
     const record = pickId && store.get(pickId);
     if (record) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
+  }
+
+  // ---------- Record page ----------
+
+  // #record/<id> shows one record from the collection or the wishlist, with what MusicBrainz and the
+  // Cover Art Archive know about it. Details buttons open it: in the edit dialog, beside Pick another
+  // on Random, and beside Remove on wishlist rows.
+  const recordIdFromRoute = () => decodeURIComponent(location.hash.slice('#record/'.length));
+  const findWishById = (id) => store.wishlist().find((wish) => wish.id === id) || null;
+  const ROUTE_NAMES = { collection: 'Collection', wishlist: 'Wishlist', random: 'Random', discography: 'Discography', add: 'Add' };
+
+  function openRecord(id) {
+    openedFrom = currentRoute();
+    location.hash = `record/${encodeURIComponent(id)}`;
+  }
+
+  // Where the page was opened from. A page opened from a saved link counts as opened from the list
+  // the record is on.
+  function recordFrom() {
+    const from = (history.state || {}).from;
+    if (ROUTE_NAMES[from]) return from;
+    return findWishById(recordIdFromRoute()) && !store.get(recordIdFromRoute()) ? 'wishlist' : 'collection';
+  }
+
+  const recordTab = () => (recordFrom() === 'wishlist' ? 'collection' : recordFrom());
+
+  // Back to where the page was opened from. Opened from a saved link, there's nothing in the app to go
+  // back to, so it goes to the list instead, in place of the page.
+  function leaveRecord() {
+    if ((history.state || {}).from) history.back();
+    else location.replace(`#${recordFrom()}`);
+  }
+
+  // What the page knows about the record on screen. art is the artwork's state: 'out' (the sleeve
+  // with the disc out), 'cover' (the disc back in the sleeve) or 'disc' (the sleeve gone).
+  const detail = { id: null, key: undefined, art: 'out', creditsOpen: false, state: null, controller: null };
+  const ART_NEXT = { out: 'cover', cover: 'disc', disc: 'out' };
+  const ART_LABELS = {
+    out: 'Artwork: the sleeve with the record out. Press to put the record back in the sleeve.',
+    cover: 'Artwork: the sleeve. Press to show the record on its own.',
+    disc: 'Artwork: the record. Press to show the sleeve and the record together.',
+  };
+
+  function leaveRecordPage() {
+    stopDetails();
+    detail.id = null;
+    detail.key = undefined;
+    $('#record-glow').hidden = true;
+  }
+
+  function stopDetails() {
+    if (detail.controller) detail.controller.abort();
+    detail.controller = null;
+  }
+
+  // The cache key: the record's pressing, or its album when no pressing is chosen.
+  function detailsKey(record) {
+    if (record.releaseId) return `release:${record.releaseId}`;
+    if (record.releaseGroupId) return `group:${record.releaseGroupId}`;
+    return null;
+  }
+
+  // A saved copy shows at once. Once it's a week old, a new copy loads behind it and takes its place.
+  function startDetails(record, refresh) {
+    stopDetails();
+    const key = detailsKey(record);
+    detail.key = key;
+    if (!key) {
+      detail.state = { status: 'none' };
+      return;
+    }
+    const saved = store.getDetails(key);
+    detail.state = saved ? { status: 'ready', data: saved } : { status: 'loading' };
+    if (saved && !refresh && !saved.partial && !store.detailsStale(saved)) return;
+    fetchDetails(record, key, Boolean(saved));
+  }
+
+  // The release lookup and the Cover Art Archive's list of photos, with a browse of the album's
+  // releases first when no pressing is chosen. All of it goes through the MusicBrainz client's queue.
+  async function fetchDetails(record, key, quiet) {
+    const controller = new AbortController();
+    detail.controller = controller;
+    const { signal } = controller;
+    try {
+      let releaseId = record.releaseId;
+      let pressings = null;
+      if (!releaseId) {
+        const picked = await mb.pickAlbumRelease(record.releaseGroupId, { signal });
+        releaseId = picked.releaseId;
+        pressings = picked.vinylCount;
+      }
+      const release = releaseId ? await mb.getReleaseDetails(releaseId, { signal }) : null;
+      let photos = [];
+      let partial = false;
+      if (releaseId) {
+        try {
+          photos = await mb.getCoverArtList(releaseId, { signal });
+        } catch (e) {
+          if (e.name === 'AbortError') throw e;
+          partial = true; // the photos are tried again the next time the page opens
+        }
+      }
+      const data = store.saveDetails(key, { release, photos, pressings, partial });
+      if (detail.controller !== controller) return;
+      detail.controller = null;
+      detail.state = { status: 'ready', data };
+    } catch (e) {
+      if (e.name === 'AbortError' || detail.controller !== controller) return;
+      detail.controller = null;
+      if (quiet) return; // the saved copy stays on screen
+      detail.state = { status: 'error', error: e.message };
+    }
+    if (currentView() === 'record' && detail.key === key) renderRecordPage();
+  }
+
+  function retryDetails() {
+    const record = store.get(detail.id) || findWishById(detail.id);
+    if (!record) return;
+    startDetails(record, true);
+    renderRecordPage();
+  }
+
+  // ----- Pieces of the page -----
+
+  const icon = (path) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.innerHTML = path;
+    return svg;
+  };
+  const ICONS = {
+    back: '<path d="M12.5 4.5 7 10l5.5 5.5"/>',
+    edit: '<path d="M4 16h3l8.5-8.5-3-3L4 13v3Z"/><path d="m11 6 3 3"/>',
+    disc: '<circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="2"/>',
+  };
+
+  let regionNames = null;
+  const COUNTRIES = { XE: 'Europe', XW: 'Worldwide', XU: 'Unknown country', XG: 'East Germany', SU: 'Soviet Union', YU: 'Yugoslavia', CS: 'Czechoslovakia' };
+  function countryName(code) {
+    if (!code) return '';
+    if (COUNTRIES[code]) return COUNTRIES[code];
+    try {
+      regionNames = regionNames || new Intl.DisplayNames(['en'], { type: 'region' });
+      return regionNames.of(code) || code;
+    } catch (e) {
+      return code;
+    }
+  }
+
+  // "1977-02-04" as "February 4, 1977" in the reader's own style, "1977-02" as "February 1977".
+  function releaseDate(date) {
+    const [year, month, day] = String(date || '').split('-').map(Number);
+    if (!year) return '';
+    if (!month) return String(year);
+    const when = new Date(Date.UTC(year, month - 1, day || 1));
+    return when.toLocaleDateString(undefined, { timeZone: 'UTC', year: 'numeric', month: 'long', ...(day ? { day: 'numeric' } : {}) });
+  }
+
+  function addedOn(time) {
+    const date = new Date(time);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function card(className, title, action, ...body) {
+    return h('section', { class: `card record-card ${className}`, 'aria-label': title },
+      h('div', { class: 'record-card-head' }, h('h2', {}, title), action || null),
+      ...body);
+  }
+
+  // Grey bars in place of rows that are on their way.
+  const placeholderRows = (n, className = '') => h('div', { class: `placeholder-rows ${className}`, 'aria-hidden': 'true' },
+    Array.from({ length: n }, (_, i) => h('span', { class: 'placeholder', style: `width: ${[72, 54, 64, 46, 60, 50][i % 6]}%` })));
+
+  // The artwork: the sleeve with the disc out beside it. A tap puts the disc back in the sleeve, the
+  // next one slides the sleeve away and leaves the disc, and the next brings both back.
+  function recordArt(record) {
+    const disc = h('div', { class: 'art-disc vinyl-disc' }, h('div', { class: 'disc-spin' }, h('div', { class: 'disc-label' })));
+    V.renderDisc(disc, V.discLook(record), record.id);
+    const art = h('button', {
+      type: 'button',
+      class: 'record-art',
+      id: 'record-art',
+      'data-art': detail.art,
+      'aria-label': ART_LABELS[detail.art],
+      onclick: (e) => {
+        detail.art = ART_NEXT[detail.art];
+        e.currentTarget.dataset.art = detail.art;
+        e.currentTarget.setAttribute('aria-label', ART_LABELS[detail.art]);
+      },
+    }, disc, h('div', { class: 'art-sleeve' }, cover(record, 'lg')));
+    return art;
+  }
+
+  // The vinyl as you'd describe it: the pressing's note, like "Blue marbled", or the color you picked.
+  function vinylText(record) {
+    const look = V.discLook(record);
+    const pressing = V.pressingOf(record);
+    if (look.vinyl.source === 'manual') {
+      const swatch = SWATCHES.find(([, hex]) => hex === look.vinyl.color);
+      const pattern = look.vinyl.pattern === 'solid' ? '' : ` ${(PATTERN_NAMES[look.vinyl.pattern] || '').toLowerCase()}`;
+      return `${swatch ? swatch[0] : look.vinyl.color}${pattern}, your choice`;
+    }
+    if (look.vinyl.source === 'pressing' && pressing && pressing.note) return pressing.note;
+    return 'Black';
+  }
+
+  function factRow(name, value) {
+    return value ? h('div', { class: 'fact' }, h('dt', {}, name), h('dd', {}, value)) : null;
+  }
+
+  // Your pressing, as a list of facts to check against the sleeve.
+  function pressingCard(record, state) {
+    const canChoose = Boolean(record.releaseGroupId);
+    const change = canChoose
+      ? h('button', { type: 'button', class: 'link small', id: 'record-change-pressing', onclick: () => choosePressingFor(record) }, record.releaseId ? 'Change' : 'Choose')
+      : null;
+    const vinyl = factRow('Vinyl', vinylText(record));
+    if (!record.releaseId) {
+      const data = state.status === 'ready' ? state.data : null;
+      const count = data && data.pressings;
+      const why = !canChoose
+        ? 'Added by hand, so there is no pressing to show. Add the album from search to link it to MusicBrainz.'
+        : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, 'vinyl pressing')} of this album.` : ''}`;
+      return card('record-pressing', 'Your pressing', change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, vinyl));
+    }
+    if (state.status === 'loading') return card('record-pressing', 'Your pressing', change, placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, vinyl));
+    const release = state.status === 'ready' && state.data.release;
+    if (!release) return card('record-pressing', 'Your pressing', change, h('dl', { class: 'facts' }, factRow('Pressing', (V.pressingOf(record) || {}).about), vinyl));
+    return card('record-pressing', 'Your pressing', change, h('dl', { class: 'facts' },
+      factRow('Released', meta(releaseDate(release.date), countryName(release.country))),
+      factRow('Label', release.label),
+      factRow('Catalog no.', release.catalog),
+      factRow('Barcode', release.barcode),
+      factRow('Format', release.format),
+      vinyl,
+      factRow('Note', release.note)));
+  }
+
+  // Opens the edit dialog with the list of pressings open.
+  function choosePressingFor(record) {
+    openEditor(record.id);
+    if ($('#pressing-picker').hidden) togglePressingPicker();
+    $('#edit-pressing-btn').scrollIntoView({ block: 'center' });
+  }
+
+  function trackRows(group) {
+    return h('ol', { class: 'tracks' }, group.tracks.map((track) => h('li', { class: 'track' },
+      h('span', { class: 'track-no' }, track.number),
+      h('span', { class: 'track-title' }, track.title),
+      h('span', { class: 'track-len' }, mb.duration(track.length)))));
+  }
+
+  function tracklistCard(record, state, groups) {
+    if (state.status === 'loading') {
+      return card('record-tracks', 'Tracklist', null,
+        h('p', { class: 'muted small loading-note', role: 'status' }, 'Loading tracks and credits from MusicBrainz…'),
+        h('div', { class: 'sides' }, h('div', { class: 'side' }, placeholderRows(6)), h('div', { class: 'side' }, placeholderRows(5))));
+    }
+    if (state.status === 'error') {
+      return card('record-tracks', 'Tracklist', null,
+        h('p', { class: 'small danger', role: 'alert' }, `Couldn't load the tracklist and credits. ${state.error}`),
+        h('button', { type: 'button', id: 'record-retry', onclick: retryDetails }, 'Try again'));
+    }
+    const release = state.data.release;
+    if (!release || !groups.length) return card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, 'MusicBrainz lists no tracks for this album yet.'));
+    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} pressing.`.replace(' · ', ' ')) : null;
+    return card('record-tracks', 'Tracklist', null, from,
+      h('div', { class: `sides${groups.length > 1 ? '' : ' one'}` }, groups.map((group) => h('section', { class: 'side', 'aria-label': group.label || 'Tracks' },
+        group.label ? h('h3', { class: 'side-head' }, h('span', {}, group.label), h('span', { class: 'side-len' }, mb.duration(group.length))) : null,
+        trackRows(group)))));
+  }
+
+  const SHORT_CREDITS = 3;
+
+  function creditsCard(release) {
+    const credits = (release && release.credits) || [];
+    if (!credits.length) return null;
+    const shown = detail.creditsOpen ? credits : credits.slice(0, SHORT_CREDITS);
+    const more = credits.length > SHORT_CREDITS
+      ? h('button', {
+        type: 'button',
+        class: 'link small show-all',
+        'aria-expanded': String(detail.creditsOpen),
+        onclick: () => {
+          detail.creditsOpen = !detail.creditsOpen;
+          renderRecordPage();
+        },
+      }, detail.creditsOpen ? 'Show fewer' : `Show all ${credits.length} credits`)
+      : null;
+    return card('record-credits', 'Credits', null,
+      h('dl', { class: 'facts credits' }, shown.map((credit) => factRow(credit.role, credit.names.join(', ')))),
+      more);
+  }
+
+  function notesCard(record, isWish) {
+    const edit = isWish ? null : h('button', { type: 'button', class: 'link small', onclick: () => openEditor(record.id) }, 'Edit');
+    return card('record-notes', 'Notes', edit,
+      record.notes ? h('p', { class: 'notes-text' }, record.notes) : h('p', { class: 'muted' }, 'No notes yet.'),
+      h('p', { class: 'muted small' }, `${isWish ? 'Added to your wishlist' : 'Added'} ${addedOn(record.addedAt)}`));
+  }
+
+  const PHOTO_NAMES = { Front: 'Front', Back: 'Back', Medium: 'Label', Booklet: 'Booklet', Liner: 'Inner sleeve', Tray: 'Tray', Obi: 'Obi', Spine: 'Spine', Sticker: 'Sticker', Poster: 'Poster', 'Matrix/Runout': 'Run-out' };
+
+  function photoCaption(photo) {
+    const name = PHOTO_NAMES[photo.types[0]] || photo.types[0] || 'Photo';
+    const comment = photo.comment.trim();
+    return comment && comment.length <= 24 ? `${name}, ${comment.charAt(0).toLowerCase()}${comment.slice(1)}` : name;
+  }
+
+  // A low, compact row, easy to scroll past. Each photo opens large in a new tab.
+  function photosCard(record, data) {
+    const photos = (data && data.photos) || [];
+    const release = data && data.release;
+    if (!photos.length || !release) return null;
+    return card('record-photos', 'Sleeve and labels', h('span', { class: 'muted small' }, plural(photos.length, 'photo')),
+      h('ul', { class: 'photo-row' }, photos.map((photo) => h('li', {},
+        h('a', { href: mb.releaseImageUrl(release.id, photo.id, 1200), target: '_blank', rel: 'noopener', 'aria-label': `${photoCaption(photo)}, opens large` },
+          h('img', { src: mb.releaseImageUrl(release.id, photo.id, 250), alt: '', loading: 'lazy', decoding: 'async' })),
+        h('span', { class: 'photo-caption' }, photoCaption(photo))))),
+      record.releaseId ? null : h('p', { class: 'muted small' }, 'Photos of the pressing the tracklist is from.'));
+  }
+
+  // One line of links out: "More on Discogs, Wikipedia and MusicBrainz."
+  function linksLine(release) {
+    if (!release) return null;
+    const links = [['Discogs', release.links.discogs], ['Wikipedia', release.links.wikipedia], ['MusicBrainz', release.links.musicbrainz]].filter(([, url]) => url);
+    const parts = ['More on '];
+    links.forEach(([name, url], i) => {
+      if (i) parts.push(i === links.length - 1 ? ' and ' : ', ');
+      parts.push(h('a', { href: url, target: '_blank', rel: 'noopener' }, name));
+    });
+    parts.push('.');
+    return h('p', { class: 'record-links' }, ...parts);
+  }
+
+  function recordActions(record, isWish) {
+    if (isWish) {
+      return h('div', { class: 'record-end' },
+        h('button', { type: 'button', class: 'link', id: 'record-to-collection', onclick: () => wishToCollection(record) }, 'Move to collection'),
+        h('button', { type: 'button', class: 'link danger', id: 'record-remove', onclick: () => removeWishFromPage(record) }, 'Remove from wishlist'));
+    }
+    return h('div', { class: 'record-end' },
+      h('button', { type: 'button', class: 'link', id: 'record-to-wishlist', onclick: () => recordToWishlist(record) }, 'Move to wishlist'),
+      h('button', { type: 'button', class: 'link danger', id: 'record-delete', onclick: () => deleteFromPage(record) }, 'Delete'));
+  }
+
+  // ----- Actions -----
+
+  // Delete returns you to where you came from, with Undo, as Delete in the edit dialog does.
+  function deleteFromPage(record) {
+    leaveRecord();
+    store.remove(record.id);
+    toast(`Deleted ${record.title}`, { label: 'Undo', run: () => store.add(record) });
+  }
+
+  function removeWishFromPage(wish) {
+    leaveRecord();
+    unwishWithUndo(wish);
+  }
+
+  // The page stays open: the record keeps its id on the wishlist, so it shows from there.
+  function recordToWishlist(record) {
+    store.remove(record.id);
+    let wish;
+    try {
+      wish = store.addToWishlist(record);
+    } catch (e) {
+      store.add(record);
+      toast(e.message);
+      return;
+    }
+    toast(`Moved ${record.title} to your wishlist`, {
+      label: 'Undo',
+      run: () => {
+        store.removeFromWishlist(wish.id);
+        store.add(record);
+      },
+    });
+  }
+
+  function wishToCollection(wish) {
+    addWithUndo({ ...wish, addedAt: null, format: $('#add-format').value });
+  }
+
+  function openArtist(record) {
+    const inCollection = S.collectionArtists(store.all()).some((a) => a.key === S.normArtist(record.artist));
+    if (inCollection || !record.artistId) {
+      goToDiscography(record.artist);
+      return;
+    }
+    location.hash = 'discography';
+    loadDiscography({ id: record.artistId, name: record.artist });
+  }
+
+  // ----- The page -----
+
+  function renderRecordPage(entering) {
+    const id = recordIdFromRoute();
+    const record = store.get(id) || findWishById(id);
+    const page = $('#record-page');
+    if (!record) {
+      // Deleted while the page was open: it is on its way back already.
+      if (detail.id === id) return;
+      leaveRecordPage();
+      page.replaceChildren(h('div', { class: 'card record-missing' },
+        h('h1', { id: 'record-title' }, 'Record not found'),
+        h('p', { class: 'muted' }, "This record isn't in your collection or on your wishlist anymore."),
+        h('a', { class: 'button', href: '#collection' }, 'Go to your collection')));
+      return;
+    }
+    const isWish = !store.get(id);
+    if (entering || detail.id !== id) {
+      detail.id = id;
+      detail.art = 'out';
+      detail.creditsOpen = false;
+      detail.key = undefined;
+      if (!isWish) fillPressing(record);
+    }
+    if (detail.key !== detailsKey(record)) startDetails(record);
+    const state = detail.state;
+    const data = state.status === 'ready' ? state.data : null;
+    const release = data && data.release;
+    const groups = release ? mb.groupSides(release.media) : [];
+
+    const glow = $('#record-glow');
+    glow.hidden = false;
+    $('#view-record').style.setProperty('--label', labelColor(record));
+    tintWithAlbum(glow, record, (color) => $('#view-record').style.setProperty('--label', color));
+
+    const sides = groups.filter((group) => group.side).length;
+    const total = groups.length && groups.every((group) => group.length) ? groups.reduce((sum, group) => sum + group.length, 0) : null;
+    const from = recordFrom();
+    const focused = document.activeElement && page.contains(document.activeElement) ? document.activeElement.id : null;
+
+    const hero = h('div', { class: 'record-hero' },
+      recordArt(record),
+      h('h1', { id: 'record-title', class: 'record-title' }, record.title),
+      h('button', { type: 'button', class: 'record-artist', onclick: () => openArtist(record) }, record.artist, icon('<path d="M7.5 4.5 13 10l-5.5 5.5"/>')),
+      h('p', { class: 'record-facts' }, meta(record.year, record.format, sides > 1 && `${sides} sides`, total && mb.duration(total), isWish && 'On your wishlist')),
+      release && release.genres.length
+        ? h('ul', { class: 'genres', 'aria-label': 'Genres' }, release.genres.slice(0, 4).map((genre) => h('li', {}, genre.charAt(0).toUpperCase() + genre.slice(1))))
+        : null,
+      h('div', { class: 'record-buttons' },
+        isWish ? null : h('button', { type: 'button', id: 'record-edit', onclick: () => openEditor(record.id) }, icon(ICONS.edit), 'Edit'),
+        h('button', { type: 'button', id: 'record-discography', onclick: () => openArtist(record) }, icon(ICONS.disc), 'Discography')));
+
+    const main = h('div', { class: 'record-main' },
+      isWish ? null : pressingCard(record, state),
+      state.status === 'none'
+        ? card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, "This record was added by hand, so it isn't linked to MusicBrainz and has no tracklist. Add the album from search to link it."))
+        : tracklistCard(record, state, groups),
+      creditsCard(release),
+      notesCard(record, isWish),
+      photosCard(record, data),
+      linksLine(release),
+      recordActions(record, isWish));
+
+    page.replaceChildren(
+      h('div', { class: 'record-top' },
+        h('button', { type: 'button', class: 'back-button', id: 'record-back', 'aria-label': `Back to ${ROUTE_NAMES[from]}`, onclick: leaveRecord }, icon(ICONS.back), ROUTE_NAMES[from])),
+      h('div', { class: 'record-layout' }, hero, main));
+    page.setAttribute('aria-busy', String(state.status === 'loading'));
+    if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
   }
 
   // ---------- Pressings ----------
@@ -2019,6 +2526,11 @@
     field.addEventListener('input', typeHex);
     field.addEventListener('change', typeHex);
   }
+  $('#edit-details').addEventListener('click', () => {
+    const id = editingId;
+    $('#edit-dialog').close('details');
+    if (id && store.get(id)) openRecord(id);
+  });
   $('#edit-discography').addEventListener('click', () => {
     const record = store.get(editingId);
     $('#edit-dialog').close('discography');
@@ -2039,6 +2551,11 @@
   $('#add-format').addEventListener('change', (e) => store.setPref('addFormat', e.target.value));
 
   $('#spin-btn').addEventListener('click', spin);
+  $('#random-details').addEventListener('click', () => pickId && store.get(pickId) && openRecord(pickId));
+  // The record slides out once per pick, not again each time you come back to Random.
+  $('#spin-stage').addEventListener('animationend', (e) => {
+    if (e.animationName === 'disc-out') e.currentTarget.classList.remove('spinning');
+  });
 
   $('#disco-artist').addEventListener('change', (e) => {
     const artist = S.collectionArtists(store.all()).find((a) => a.key === e.target.value);
@@ -2056,6 +2573,8 @@
     if (currentView() === 'random') renderRandomFilters();
     paintPickDisc();
     if (currentView() === 'discography') renderDiscoArtists();
+    if (currentView() === 'record') renderRecordPage();
+    $('#random-details').hidden = !(pickId && store.get(pickId));
     // Records waiting for a lookup, from a backup or an edit, start one. Not after an error, though:
     // that waits for "Try again".
     if (!lookup.running && !lookup.error && store.all().some((record) => record.pendingLookup)) runLookups();

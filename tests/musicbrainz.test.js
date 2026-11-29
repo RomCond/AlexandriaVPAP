@@ -592,3 +592,141 @@ test('findDiscPhoto finds a release\'s disc photo in the Cover Art Archive', asy
   assert.equal(await mb.findDiscPhoto('none'), null);
   await assert.rejects(mb.findDiscPhoto('broken'));
 });
+
+// ---------- The record page ----------
+
+const lookups = require('./fixtures/release-lookups.js');
+
+test('trimRelease keeps what the record page shows, and leaves the rest', () => {
+  const raw = lookups.rumours();
+  const trimmed = mb.trimRelease(raw);
+  assert.deepEqual(
+    { ...trimmed, media: undefined, credits: undefined },
+    {
+      id: 'rel-rumours', title: 'Rumours', date: '1977-02-04', country: 'US', barcode: '', label: 'Warner Bros. Records', catalog: 'BSK 3010',
+      format: '12" Vinyl', note: '', groupDate: '1977-02-04', media: undefined, credits: undefined,
+      genres: ['rock', 'soft rock', 'pop rock'],
+      links: {
+        musicbrainz: 'https://musicbrainz.org/release/rel-rumours',
+        discogs: 'https://www.discogs.com/release/1873013',
+        wikipedia: 'https://www.wikidata.org/wiki/Special:GoToLinkedPage/enwiki/Q207000',
+      },
+    },
+  );
+  assert.deepEqual(trimmed.media[0].tracks[0], { number: 'ONE 1', title: 'Second Hand News', length: 163000 });
+  assert.equal(trimmed.media[0].tracks.length, 11);
+  assert.deepEqual(trimmed.credits, [
+    { role: 'Producer', names: ['Ken Caillat', 'Richard Dashut', 'Fleetwood Mac'] },
+    { role: 'Recorded at', names: ['Zellerbach Auditorium'] },
+    { role: 'Engineer', names: ['Ken Caillat'] },
+    { role: 'Mastered by', names: ['Ken Perry'] },
+    { role: 'Photography', names: ['Herbert Worthington'] },
+    { role: 'Lead vocals', names: ['Stevie Nicks'] },
+    { role: 'Guitar', names: ['Lindsey Buckingham'] },
+    { role: 'Bass guitar', names: ['John McVie'] },
+  ], 'studio credits first, then the rest as they come, the recordings\' last');
+  assert.ok(JSON.stringify(trimmed).length < JSON.stringify(raw).length / 2, 'much smaller than the lookup');
+});
+
+test('trimRelease names roles with their attributes, and prefers a release\'s own links', () => {
+  const trimmed = mb.trimRelease(lookups.randomAccessMemories());
+  assert.deepEqual(trimmed.credits.map((c) => c.role), ['Producer', 'Mixed by', 'Executive producer']);
+  assert.deepEqual(trimmed.links, { musicbrainz: 'https://musicbrainz.org/release/rel-ram' });
+  assert.equal(trimmed.format, '2 x 12" Vinyl');
+  assert.equal(trimmed.barcode, '888837168618');
+  const withWikipedia = mb.trimRelease({
+    id: 'r', 'release-group': { relations: [{ type: 'wikipedia', url: { resource: 'https://en.wikipedia.org/wiki/Rumours_(album)' } }, { type: 'wikidata', url: { resource: 'https://www.wikidata.org/wiki/Q1' } }] },
+  });
+  assert.equal(withWikipedia.links.wikipedia, 'https://en.wikipedia.org/wiki/Rumours_(album)');
+  const bare = mb.trimRelease({ id: 'r', 'label-info': [{ 'catalog-number': '[none]', label: { name: '[no label]' } }] });
+  assert.deepEqual([bare.label, bare.catalog, bare.media, bare.genres, bare.credits], ['', '', [], [], []]);
+});
+
+test('trimRelease shows a catalog number once however it is spelled', () => {
+  const trimmed = mb.trimRelease({
+    id: 'r',
+    'label-info': [
+      { 'catalog-number': 'KLP-893', label: { name: 'Columbia' } },
+      { 'catalog-number': 'KLP 893', label: { name: 'Legacy' } },
+      { 'catalog-number': 'XYZ 1', label: { name: 'Columbia' } },
+    ],
+  });
+  assert.equal(trimmed.label, 'Columbia / Legacy');
+  assert.equal(trimmed.catalog, 'KLP-893, XYZ 1');
+});
+
+test('groupSides groups tracks by side letter, with each side\'s length', () => {
+  const groups = mb.groupSides(mb.trimRelease(lookups.randomAccessMemories()).media);
+  assert.deepEqual(groups.map((g) => [g.label, g.tracks.length, mb.duration(g.length)]), [
+    ['Side A', 3, '18:59'], ['Side B', 3, '15:18'], ['Side C', 3, '19:15'], ['Side D', 4, '20:52'],
+  ]);
+  assert.deepEqual(groups[0].tracks[0], { number: 'A1', title: 'Give Life Back to Music', length: 274000 });
+});
+
+test('groupSides reads sides spelled out as on the sleeve, like ONE 1 and TWO 1', () => {
+  const groups = mb.groupSides(mb.trimRelease(lookups.rumours()).media);
+  assert.deepEqual(groups.map((g) => [g.side, g.label, g.tracks.map((t) => t.number).join(' ')]), [
+    ['ONE', 'Side One', '1 2 3 4 5 6'], ['TWO', 'Side Two', '1 2 3 4 5'],
+  ]);
+  assert.equal(mb.duration(groups[0].length + groups[1].length), '39:03');
+});
+
+test('groupSides falls back to discs, and leaves out a side\'s length when a track has none', () => {
+  const t = (number, length = 60000) => ({ number, title: `Track ${number}`, length });
+  assert.deepEqual(mb.groupSides([{ tracks: [t('1'), t('2')] }]).map((g) => [g.side, g.label, g.tracks.length, g.length]), [[null, '', 2, 120000]]);
+  assert.deepEqual(mb.groupSides([{ tracks: [t('1')] }, { tracks: [t('1'), t('2', null)] }]).map((g) => [g.label, g.length]), [['Disc 1', 60000], ['Disc 2', null]]);
+  assert.deepEqual(mb.groupSides([{ tracks: [t('A'), t('AA')] }]).map((g) => g.label), ['Side A', 'Side AA'], 'a single\'s A and AA sides');
+  assert.deepEqual(mb.groupSides([{ tracks: [t('A1'), t('2')] }]).map((g) => g.label), [''], 'mixed numbering is one list');
+  assert.deepEqual(mb.groupSides([]), []);
+  assert.deepEqual(mb.groupSides(undefined), []);
+});
+
+test('duration writes minutes and seconds, and hours past an hour', () => {
+  assert.equal(mb.duration(263000), '4:23');
+  assert.equal(mb.duration(3725000), '1:02:05');
+  assert.equal(mb.duration(null), '');
+});
+
+test('getReleaseDetails asks for the tracklist, credits, links and genres in one lookup', async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(new URL(url));
+    return jsonResponse(lookups.rumours('rel-x'));
+  });
+  const details = await mb.getReleaseDetails('rel-x');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].pathname, '/ws/2/release/rel-x');
+  assert.equal(calls[0].searchParams.get('inc'), 'recordings+artist-credits+labels+artist-rels+place-rels+url-rels+release-groups+genres+release-group-level-rels+recording-level-rels');
+  assert.equal(details.id, 'rel-x');
+  assert.equal(details.catalog, 'BSK 3010');
+});
+
+test('pickAlbumRelease takes the earliest vinyl release, and counts the vinyl pressings', async (t) => {
+  const release = (id, date, format, status = 'Official') => ({ id, date, status, media: [{ format }] });
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({
+    'release-count': 5,
+    releases: [release('cd', '1977-01-01', 'CD'), release('lp-2', '1980', '12" Vinyl'), release('boot', '1976', '12" Vinyl', 'Bootleg'), release('lp-1', '1977-02-04', '12" Vinyl'), release('nodate', '', 'Vinyl')],
+  }));
+  assert.deepEqual(await mb.pickAlbumRelease('rg'), { releaseId: 'lp-1', vinylCount: 3, total: 5 });
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [release('cd2', '2001', 'CD'), release('cd1', '1999', 'CD')] }));
+  assert.equal((await mb.pickAlbumRelease('rg')).releaseId, 'cd1', 'the earliest release when none is on vinyl');
+});
+
+test('getCoverArtList trims the archive\'s list of photos', async (t) => {
+  const answers = {
+    'https://coverartarchive.org/release/with': jsonResponse({
+      images: [
+        { id: 1, types: ['Front'], front: true, comment: '', thumbnails: { 250: 'x' }, image: 'big' },
+        { id: 44145879720, types: ['Medium'], comment: 'Side A' },
+      ],
+    }),
+    'https://coverartarchive.org/release/none': jsonResponse(null, 404),
+    'https://coverartarchive.org/release/broken': jsonResponse(null, 502),
+  };
+  t.mock.method(globalThis, 'fetch', async (url) => answers[url]);
+  assert.deepEqual(await mb.getCoverArtList('with'), [{ id: '1', types: ['Front'], comment: '' }, { id: '44145879720', types: ['Medium'], comment: 'Side A' }]);
+  assert.deepEqual(await mb.getCoverArtList('none'), []);
+  await assert.rejects(mb.getCoverArtList('broken'), /Cover Art Archive returned an error \(502\)/);
+  assert.equal(mb.trimCoverArt({ images: Array.from({ length: 30 }, (_, i) => ({ id: i })) }).length, 12, 'twelve at most');
+  assert.equal(mb.releaseImageUrl('r', '5', 1200), 'https://coverartarchive.org/release/r/5-1200.jpg');
+});
