@@ -61,6 +61,9 @@
     <p class="banner">Your browser is blocking storage, so these records will be gone when you close this tab. Use Export backup before you leave.</p>
   </div>
 
+  <!-- Behind the top of a record's page, a fade from its cover's main color. -->
+  <div class="record-glow" id="record-glow" aria-hidden="true" hidden></div>
+
   <main class="wrap">
     <!-- Collection -->
     <section id="view-collection" class="view" aria-labelledby="collection-heading">
@@ -172,7 +175,13 @@
           <p class="muted">Can't decide? Let your shelf choose.</p>
         </div>
         <p class="status" id="random-status" role="status" hidden></p>
-        <button type="button" class="primary big" id="spin-btn">Pick a record</button>
+        <div class="pick-actions">
+          <button type="button" class="big" id="random-details" hidden>
+            <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg>
+            Details
+          </button>
+          <button type="button" class="primary big" id="spin-btn">Pick a record</button>
+        </div>
       </div>
     </section>
 
@@ -224,6 +233,11 @@
         </div>
       </div>
     </section>
+
+    <!-- One record: #record/<id>, opened with a Details button -->
+    <section id="view-record" class="view" aria-labelledby="record-title" hidden>
+      <div id="record-page"></div>
+    </section>
   </main>
 
   <dialog id="edit-dialog" aria-labelledby="edit-heading">
@@ -232,6 +246,10 @@
         <div id="edit-cover"></div>
         <h2 id="edit-heading" tabindex="-1" autofocus>Edit record</h2>
       </div>
+      <button type="button" class="details-link" id="edit-details">
+        <span class="details-link-text"><span class="details-link-title">Details</span><span class="details-link-sub">Tracklist, pressing, credits, photos</span></span>
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+      </button>
       <div class="form-grid">
         <label class="field span-2"><span>Artist</span><input name="artist" required autocomplete="off"></label>
         <label class="field span-2"><span>Title</span><input name="title" required autocomplete="off"></label>

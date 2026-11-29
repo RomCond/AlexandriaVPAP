@@ -1186,3 +1186,48 @@ test('a second vinyl color is kept through saving, backups and sync, and choices
 
   assert.deepEqual(phone.update('kob', { vinyl: { color: '#c8102e', color2: 'green', pattern: 'split' } }).vinyl, { color: '#c8102e', pattern: 'split' }, 'a second color that is not a hex code is dropped');
 });
+
+test('a record page\'s details go stale after a week and are dropped after four', (t) => {
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  assert.equal(store.getDetails('release:r1'), null);
+  const saved = store.saveDetails('release:r1', { release: { id: 'r1', title: 'Rumours' }, photos: [] });
+  assert.equal(typeof saved.fetchedAt, 'number');
+  assert.equal(store.getDetails('release:r1').release.title, 'Rumours');
+  assert.equal(store.detailsStale(store.getDetails('release:r1')), false);
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const clock = t.mock.method(Date, 'now', () => now + 8 * day);
+  assert.equal(store.getDetails('release:r1').release.title, 'Rumours', 'still shown while a new copy loads');
+  assert.equal(store.detailsStale(store.getDetails('release:r1')), true);
+  clock.mock.mockImplementation(() => now + 29 * day);
+  assert.equal(store.getDetails('release:r1'), null);
+  store.saveDetails('group:g2', { release: null, photos: [] });
+  assert.deepEqual(Object.keys(JSON.parse(storage.getItem(S.KEYS.details))), ['group:g2'], 'saving clears out copies older than four weeks');
+  assert.equal(S.KEYS.details, 'alexandria.details.v1');
+});
+
+test('the details cache stays on this device: it is not part of what syncs or backs up', () => {
+  const store = S.createStore(S.memoryStorage());
+  store.add({ artist: 'Fleetwood Mac', title: 'Rumours', releaseId: 'r1' });
+  store.saveDetails('release:r1', { release: { id: 'r1', title: 'Rumours' }, photos: [] });
+  assert.doesNotMatch(JSON.stringify(store.syncState()), /fetchedAt/);
+  assert.doesNotMatch(store.exportJSON(), /fetchedAt/);
+});
+
+test('when storage is full, the oldest details make room for new ones', () => {
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  const base = Date.now() - 1000;
+  store.saveDetails('a', { release: null, fetchedAt: base });
+  store.saveDetails('b', { release: null, fetchedAt: base + 1 });
+  const setItem = storage.setItem.bind(storage);
+  // Room for two copies at most.
+  storage.setItem = (key, value) => {
+    if (key === S.KEYS.details && Object.keys(JSON.parse(value)).length > 2) throw new Error('QuotaExceededError');
+    setItem(key, value);
+  };
+  store.saveDetails('c', { release: null });
+  assert.deepEqual(Object.keys(JSON.parse(storage.getItem(S.KEYS.details))).sort(), ['b', 'c']);
+  assert.equal(store.getDetails('a'), null);
+});

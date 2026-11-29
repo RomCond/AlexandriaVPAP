@@ -16,6 +16,7 @@
     confirmed: 'alexandria.confirmed.v2', // releases you've confirmed came out on vinyl, and when (v2: with times)
     deleted: 'alexandria.deleted.v1', // what you deleted and when, so syncing another device's copy doesn't bring it back
     discographies: 'alexandria.discographies.v6', // v6: vinyl from browsing official releases, not search
+    details: 'alexandria.details.v1', // what the record page shows from MusicBrainz and the Cover Art Archive, by release
     prefs: 'alexandria.prefs.v1',
   };
   // Keys saved before the app was called Alexandria. createStore moves each renamed one to its
@@ -64,6 +65,10 @@
   // happens. After four weeks it's deleted, and the artist loads from scratch.
   const DISCOGRAPHY_FRESH_FOR = 7 * DAY;
   const DISCOGRAPHY_KEPT_FOR = 28 * DAY;
+  // A record page's details follow the same rules: fresh for a week, then refreshed behind the page,
+  // and dropped after four weeks.
+  const DETAILS_FRESH_FOR = 7 * DAY;
+  const DETAILS_KEPT_FOR = 28 * DAY;
 
   const now = () => new Date().toISOString();
   // The time of a change nobody wrote down, like a confirmation saved before they had times. Older than any real change.
@@ -1278,6 +1283,40 @@
           } catch (ignored) {}
         }
         return cache[artistId];
+      },
+
+      // ----- The record page's details, cached on this device only and never synced -----
+
+      getDetails(key) {
+        const entry = read(KEYS.details, {})[key];
+        if (!entry || typeof entry.fetchedAt !== 'number' || Date.now() - entry.fetchedAt > DETAILS_KEPT_FOR) return null;
+        return entry;
+      },
+
+      detailsStale(entry) {
+        return Date.now() - entry.fetchedAt > DETAILS_FRESH_FOR;
+      },
+
+      // Saving clears out copies older than four weeks. When storage is full, the oldest copies go
+      // first, so the collection itself always has room.
+      saveDetails(key, data) {
+        const cache = read(KEYS.details, {});
+        for (const [id, entry] of Object.entries(cache)) {
+          if (!entry || Date.now() - entry.fetchedAt > DETAILS_KEPT_FOR) delete cache[id];
+        }
+        delete cache[key];
+        const entry = { ...data, fetchedAt: data.fetchedAt || Date.now() };
+        const oldestFirst = Object.keys(cache).sort((a, b) => cache[a].fetchedAt - cache[b].fetchedAt);
+        for (;;) {
+          try {
+            write(KEYS.details, { ...cache, [key]: entry });
+            break;
+          } catch (e) {
+            if (!oldestFirst.length) break;
+            delete cache[oldestFirst.shift()];
+          }
+        }
+        return entry;
       },
 
       getPref(key, fallback) {
