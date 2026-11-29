@@ -1,0 +1,119 @@
+--- a/js/musicbrainz.js	2026-11-29 04:50:00.909984264 +0000
++++ b/js/musicbrainz.js	2026-11-29 04:50:21.864022664 +0000
+@@ -12,6 +12,9 @@
+ 
+   const API = 'https://musicbrainz.org/ws/2/';
+   const COVERS = 'https://coverartarchive.org/release-group/';
++  // Discogs' database search finds a barcode MusicBrainz doesn't have. It answers browsers (CORS) and
++  // needed no token in November 2026, at 25 requests a minute per address. Its terms ask for a credit.
++  const DISCOGS_SEARCH = 'https://api.discogs.com/database/search';
+   const MIN_GAP_MS = 1100;
+   const MAX_DISCOGRAPHY_PAGES = 15;
+   // 5,000 releases. The Beatles have 2,308 official and promotional albums, EPs and singles.
+@@ -395,11 +398,55 @@
+     };
+   }
+ 
++  /*
++   * The record Discogs lists under a barcode, for when MusicBrainz has none: { artist, title, year,
++   * vinyl, discogsId }, or null when Discogs has nothing or can't be reached. A vinyl pressing wins
++   * over a CD, and a regular one over a mispress, whose title is often odd. Discogs adds a number to
++   * tell artists with the same name apart, "Nirvana (2)", and a star to a name as credited; both go.
++   */
++  async function discogsBarcode(barcode, signal) {
++    const url = new URL(DISCOGS_SEARCH);
++    url.searchParams.set('barcode', barcode);
++    url.searchParams.set('per_page', '10');
++    let data = null;
++    try {
++      const res = await fetch(url, { signal });
++      if (!res.ok) return null;
++      data = await res.json();
++    } catch (e) {
++      if (e.name === 'AbortError') throw e;
++      return null;
++    }
++    const results = (data.results || []).filter((r) => r.title && r.title.includes(' - '));
++    const formats = (r) => r.format || [];
++    const best = results.find((r) => formats(r).includes('Vinyl') && !formats(r).includes('Mispress'))
++      || results.find((r) => formats(r).includes('Vinyl')) || results[0];
++    if (!best) return null;
++    const [artist, ...title] = best.title.split(' - ');
++    return {
++      artist: artist.replace(/\s*\(\d+\)$/, '').replace(/\*$/, '').trim(),
++      title: title.join(' - ').trim(),
++      year: Number(best.year) || null,
++      vinyl: formats(best).includes('Vinyl'),
++      discogsId: best.id,
++    };
++  }
++
+   // What the single search box on the Add page calls. Pass { small: true } to include 45s and 10"
+-  // records. Resolves to { results, artist, hiddenNonVinyl, hiddenSmall }; artist is null for a barcode.
++  // records. Resolves to { results, artist, hiddenNonVinyl, hiddenSmall, discogs }; artist is null for
++  // a barcode. When MusicBrainz has no release at all with a barcode, discogs is what Discogs lists
++  // under it (or null), and the results are a text search for its artist and title.
+   async function search(text, signal, { small = false } = {}) {
+-    if (looksLikeBarcode(text)) return { ...(await searchBarcode(text.replace(/\D/g, ''), signal, small)), artist: null };
+-    return { ...(await searchReleaseGroups(text, signal, small)), hiddenNonVinyl: 0, hiddenSmall: 0 };
++    if (looksLikeBarcode(text)) {
++      const barcode = text.replace(/\D/g, '');
++      const found = await searchBarcode(barcode, signal, small);
++      if (found.results.length || found.hiddenNonVinyl || found.hiddenSmall) return { ...found, artist: null, discogs: null };
++      const discogs = await discogsBarcode(barcode, signal);
++      if (!discogs || !discogs.vinyl) return { ...found, artist: null, discogs };
++      const named = await searchReleaseGroups(`${discogs.artist} ${discogs.title}`, signal, small);
++      return { ...found, results: named.results, artist: null, discogs };
++    }
++    return { ...(await searchReleaseGroups(text, signal, small)), hiddenNonVinyl: 0, hiddenSmall: 0, discogs: null };
+   }
+ 
+   /*
+@@ -571,6 +618,7 @@
+     search,
+     searchReleaseGroups,
+     searchBarcode,
++    discogsBarcode,
+     searchArtists,
+     searchAlbumCandidates,
+     looksLikeBarcode,
+--- a/js/app.js	2026-11-29 04:50:00.910182029 +0000
++++ b/js/app.js	2026-11-29 04:50:31.983813756 +0000
+@@ -624,14 +624,20 @@
+     // The previous results stay up until the new ones arrive, so the list doesn't flicker while typing.
+     setStatus('#search-status', mb.looksLikeBarcode(text) ? 'Looking up that barcode…' : 'Searching…', 'busy');
+     try {
+-      const { results: found, artist, hiddenNonVinyl, hiddenSmall } = await mb.search(text, controller.signal, { small: smallRecords() });
++      const { results: found, artist, hiddenNonVinyl, hiddenSmall, discogs } = await mb.search(text, controller.signal, { small: smallRecords() });
+       if (controller !== searchController) return;
+       results = found;
+       resultArtist = artist;
++      const named = discogs && `${discogs.title} by ${discogs.artist}`;
+       let note = '';
+       if (!found.length && hiddenSmall) note = 'That barcode is for a 45 or a 10" record. Turn on "Include 45s and 10" records" to add it.';
+       else if (!found.length && hiddenNonVinyl) note = 'That barcode is for a CD or cassette, not a vinyl record.';
++      else if (discogs && !discogs.vinyl) note = `Discogs lists that barcode as ${named}, but not on vinyl. Check the numbers, or search by name.`;
++      else if (discogs && found.length) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}, so here are matches for that. Data from Discogs.`;
++      else if (discogs) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}. Add it by hand below. Data from Discogs.`;
++      else if (mb.looksLikeBarcode(text)) note = "Neither MusicBrainz nor Discogs knows this barcode. Check the numbers under the bars, or type the artist and album instead.";
+       else if (!found.length) note = 'No vinyl records found. Try fewer words, check the spelling, or add it by hand below.';
++      if (discogs && discogs.vinyl && !found.length) prefillManual(discogs);
+       setStatus('#search-status', note);
+       renderResults();
+     } catch (e) {
+@@ -730,6 +736,15 @@
+     $('#scan-dialog').close();
+   }
+ 
++  // Fills in and opens "Add it by hand" with what Discogs knows about a barcode MusicBrainz doesn't have.
++  function prefillManual({ artist, title, year }) {
++    const fields = $('#manual-form').elements;
++    fields.artist.value = artist;
++    fields.title.value = title;
++    fields.year.value = year || '';
++    $('#manual-add').open = true;
++  }
++
+   function onManualSubmit(event) {
+     event.preventDefault();
+     const form = event.target;

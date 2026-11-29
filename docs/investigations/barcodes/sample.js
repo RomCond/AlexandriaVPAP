@@ -1,4 +1,6 @@
-// Question 2. Samples vinyl releases from MusicBrainz's search index by era, at seeded random offsets,
+// Question 2. Samples vinyl releases from MusicBrainz's search index by era. Search paging stops at 500
+// results, so the sample takes every vinyl release in a few random slices of release ids (MBIDs are
+// random UUIDs, so "reid:3fa*" is an unbiased 1/4096 slice),
 // to (a) count how many have no barcode and (b) run the barcodes they do have through the app's lookup
 // in the form a scanner returns and in the other 12/13 digit form. Writes sample.json.
 //
@@ -14,12 +16,13 @@ const { load } = require('./appmb');
 const { checkOk, forms } = require('./forms');
 
 const ERAS = [
-  { name: 'before 1980', from: '1900', to: '1979' },
-  { name: '1980-1999', from: '1980', to: '1999' },
-  { name: '2000-2014', from: '2000', to: '2014' },
-  { name: '2015 or later', from: '2015', to: '2026' },
+  // Dates are strings like "1987-05-01", so the upper bound is exclusive at the next year.
+  { name: 'before 1980', from: '1900', to: '1980' },
+  { name: '1980-1999', from: '1980', to: '2000' },
+  { name: '2000-2014', from: '2000', to: '2015' },
+  { name: '2015 or later', from: '2015', to: '2027' },
 ];
-const PAGES_PER_ERA = Number(process.env.PAGES || 3);
+const SLICES_PER_ERA = Number(process.env.SLICES || 8);
 const PER_GROUP = 50; // barcodes to test for 2015+ and for before 2015
 const VINYL = 'format:(vinyl OR 12vinyl OR 7vinyl OR 10vinyl)';
 
@@ -45,21 +48,24 @@ function otherForm(b) {
   const pool = { recent: [], older: [] };
 
   for (const era of ERAS) {
-    const query = `${VINYL} AND date:[${era.from} TO ${era.to}]`;
+    const query = `${VINYL} AND date:[${era.from} TO ${era.to}}`;
     const first = await getJson(mbUrl({ query, limit: 1 }));
     const total = first.body.count;
     const seen = new Map();
-    for (let p = 0; p < PAGES_PER_ERA; p++) {
-      const offset = Math.floor(rand() * Math.max(0, Math.min(total, 9900) - 100)); // search offsets are capped near 10,000
-      const page = await getJson(mbUrl({ query, limit: 100, offset }));
+    const slices = [];
+    for (let p = 0; p < SLICES_PER_ERA; p++) {
+      const prefix = Math.floor(rand() * 4096).toString(16).padStart(3, '0');
+      slices.push(prefix);
+      const page = await getJson(mbUrl({ query: `${query} AND reid:${prefix}*`, limit: 100 }));
+      if (page.status !== 200) throw new Error(`MusicBrainz ${page.status}: ${JSON.stringify(page.body).slice(0, 200)}`);
       for (const r of page.body.releases || []) if (isVinyl(r)) seen.set(r.id, r);
     }
     const releases = [...seen.values()];
     const withBarcode = releases.filter((r) => r.barcode && r.barcode.trim());
     const explicitNone = releases.filter((r) => r.barcode === '');
-    out.eras.push({ era: era.name, indexCount: total, sampled: releases.length, withBarcode: withBarcode.length, markedNoBarcode: explicitNone.length, unknown: releases.length - withBarcode.length - explicitNone.length });
+    out.eras.push({ era: era.name, indexCount: total, slices: slices.join(' '), sampled: releases.length, withBarcode: withBarcode.length, markedNoBarcode: explicitNone.length, unknown: releases.length - withBarcode.length - explicitNone.length });
     const digitsOnly = withBarcode.filter((r) => /^\d{8,14}$/.test(r.barcode.replace(/[\s-]/g, '')));
-    for (const r of digitsOnly) (era.from >= '2015' ? pool.recent : pool.older).push({ era: era.name, r });
+    for (const r of digitsOnly) (era.from === '2015' ? pool.recent : pool.older).push({ era: era.name, r });
   }
 
   // Shuffle and take 50 of each.
