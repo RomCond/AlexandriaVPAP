@@ -27,7 +27,9 @@ const plain = (s) => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').to
   }
   const dfile = path.join(__dirname, 'discogs.json');
   if (fs.existsSync(dfile)) {
-    for (const r of JSON.parse(fs.readFileSync(dfile, 'utf8')).random.filter((x) => !x.mb.found)) cases.push({ source: 'Discogs random', barcode: r.barcode, wantTitle: r.title });
+    const d = JSON.parse(fs.readFileSync(dfile, 'utf8'));
+    for (const r of d.random.filter((x) => !x.mb.found)) cases.push({ source: 'Discogs random ids', barcode: r.barcode, wantTitle: r.title });
+    for (const r of d.search.filter((x) => !x.mb.found)) cases.push({ source: `Discogs search ${r.era}`, barcode: r.barcode, wantTitle: r.title });
   }
   const rows = [];
   for (const c of cases) {
