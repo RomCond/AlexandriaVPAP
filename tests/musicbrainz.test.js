@@ -542,3 +542,36 @@ test('searchAlbumCandidates searches by artist and title, then by alias when the
     releaseGroupId: 'rg9', title: 'SEYCHELLES', artist: '高中正義', artistId: 'mt', year: 1976, primaryType: 'Album', secondaryTypes: [], artistFound: true,
   }]);
 });
+
+test('genres come from the release group, and from its artist only when it has none', async (t) => {
+  const calls = [];
+  const answers = {
+    '/ws/2/release-group/rg-okc': { genres: [{ name: 'alternative rock', count: 28 }], 'artist-credit': [{ name: 'Radiohead', artist: { id: 'a-radiohead', name: 'Radiohead' } }] },
+    '/ws/2/release-group/rg-aja': { genres: [], 'artist-credit': [{ name: 'Steely Dan', artist: { id: 'a-sd', name: 'Steely Dan' } }] },
+    '/ws/2/release-group/rg-gaucho': { genres: [{ name: 'rock', count: 0 }], 'artist-credit': [{ name: 'Steely Dan', artist: { id: 'a-sd', name: 'Steely Dan' } }] },
+    '/ws/2/artist/a-sd': { genres: [{ name: 'yacht rock', count: 6 }] },
+  };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const parsed = new URL(url);
+    calls.push(parsed);
+    if (parsed.pathname === '/ws/2/release-group/rg-gone') return jsonResponse(null, 404);
+    return jsonResponse(answers[parsed.pathname]);
+  });
+
+  const okc = await mb.lookupGenres({ releaseGroupId: 'rg-okc', artistId: 'a-radiohead' });
+  assert.deepEqual(okc, { album: [{ name: 'alternative rock', count: 28 }], artist: [] });
+  assert.equal(calls.length, 1, 'one request when the album has genres');
+  assert.equal(calls[0].searchParams.get('inc'), 'genres+artist-credits');
+
+  const artists = new Map();
+  const aja = await mb.lookupGenres({ releaseGroupId: 'rg-aja' }, { artists });
+  assert.deepEqual(aja.artist, [{ name: 'yacht rock', count: 6 }], 'the artist from the album\'s credit');
+  assert.deepEqual(calls.slice(1).map((url) => url.pathname), ['/ws/2/release-group/rg-aja', '/ws/2/artist/a-sd']);
+  const gaucho = await mb.lookupGenres({ releaseGroupId: 'rg-gaucho' }, { artists });
+  assert.deepEqual(gaucho.artist, [{ name: 'yacht rock', count: 6 }], 'a genre with no votes left counts as none');
+  assert.equal(calls.length, 4, 'the artist is looked up once for both albums');
+
+  const gone = await mb.lookupGenres({ releaseGroupId: 'rg-gone' });
+  assert.deepEqual(gone, { album: [], artist: [] }, 'an album gone from MusicBrainz has none');
+  assert.equal(mb.busy(), false);
+});
