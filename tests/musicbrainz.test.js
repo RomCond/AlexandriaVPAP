@@ -618,6 +618,21 @@ test('albums MusicBrainz finds for Discogs\' name show only when the title match
   assert.equal(out.discogs.title, 'Unreal Unearth');
 });
 
+test('an album counts as the one Discogs named only when artist and title both match', () => {
+  const { sameRecord } = mb.internals;
+  const named = (artist, title) => ({ artist, title });
+  assert.equal(sameRecord(named('Hozier', 'Unreal Unearth'), named('Hozier', 'Unreal Unearth Unending')), true, 'an edition word after the title');
+  assert.equal(sameRecord(named('Radiohead', 'Kid A (Deluxe)'), named('Radiohead', 'Kid A')), true, 'brackets don\'t count');
+  assert.equal(sameRecord(named('Hozier', 'Unreal Unearth'), named('Hozier', 'Unreal Unearth Unending Companion Edition')), true, 'edition words don\'t count');
+  assert.equal(sameRecord(named('Mavis Staples', 'Sad and Beautiful World'), named('Mavis Staples', 'Sad And Beautiful World')), true);
+  assert.equal(sameRecord(named('Bob Marley & The Wailers', 'Exodus'), named('Bob Marley & The Wailers', 'Exodus')), true);
+  assert.equal(sameRecord(named('Juice Newton', 'Juice Newton’s Greatest Hits (and More)'), named('Juice Newton', 'Juice')), false);
+  assert.equal(sameRecord(named('Sun', 'Sun'), named('Art Department', 'Sun Comes Up')), false);
+  assert.equal(sameRecord(named('Roll', 'Roll'), named('Various', '2009-2019 // Ten Years Of Rock & Roll')), false);
+  assert.equal(sameRecord(named('Hozier', 'Wasteland, Baby!'), named('Hozier', 'Unreal Unearth')), false);
+  assert.equal(sameRecord(named('Various Artists', 'Now 100'), named('Various', 'Now 100')), true, 'Discogs\' "Various" matches any compilation credit');
+});
+
 test('a barcode Discogs lists only on CD is not searched by name', async (t) => {
   const calls = fakeServices(t, { discogs: { results: [discogsResult('Hozier - Unreal Unearth', ['CD', 'Album'])] } });
   const out = await mb.search('602455237989');

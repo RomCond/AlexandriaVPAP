@@ -456,6 +456,30 @@
     };
   }
 
+  /*
+   * Whether an album the text search found is the record Discogs named. The artist has to match, one
+   * name within the other, unless Discogs says "Various". The title has to match too, or one title
+   * has to start with the other followed by a note like "Unending" or "Deluxe Edition", as long as the
+   * shorter one is at least half the longer one's words. So "Juice" isn't "Juice Newton's Greatest
+   * Hits", and "Sun" isn't "Sun Comes Up". Brackets and words like "Edition" don't count, so "Kid A
+   * (Deluxe)" is "Kid A", and "Unreal Unearth Unending Companion Edition" is "Unreal Unearth".
+   */
+  const EDITION_WORDS = new Set(['edition', 'version', 'deluxe', 'expanded', 'companion', 'special', 'limited', 'anniversary', 'remastered', 'remaster', 'reissue']);
+  function sameRecord(result, discogs) {
+    const words = (text) => plain(String(text || '').replace(/[([][^)\]]*[)\]]/g, ' '))
+      .split(' ').filter((word) => !EDITION_WORDS.has(word)).join(' ');
+    const a = words(result.title);
+    const b = words(discogs.title);
+    if (!a || !b) return false;
+    const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+    const titleOk = short === long
+      || (long.startsWith(`${short} `) && short.split(' ').length * 2 >= long.split(' ').length);
+    const artist = plain(discogs.artist);
+    const theirs = plain(result.artist);
+    const artistOk = artist === 'various' || (artist && theirs && (theirs.includes(artist) || artist.includes(theirs)));
+    return Boolean(titleOk && artistOk);
+  }
+
   // What the single search box on the Add page calls. Pass { small: true } to include 45s and 10"
   // records. Resolves to { results, artist, hiddenNonVinyl, hiddenSmall, discogs, discogsAnswered };
   // artist is null for a barcode. When MusicBrainz has no release at all with a barcode, the app asks
@@ -471,17 +495,12 @@
       if (!answer) return { ...found, ...none };
       const discogs = answer.record;
       if (!discogs || !discogs.vinyl) return { ...found, ...none, discogs, discogsAnswered: true };
-      // The text search matches loosely, so it keeps only albums whose title is the one Discogs gave,
-      // allowing for an edition note or a subtitle on either side. With none, or if MusicBrainz can't
-      // be searched just now, Discogs' name fills in Add it by hand instead.
+      // The text search matches loosely, so it keeps only albums that are what Discogs named. With
+      // none, or if MusicBrainz can't be searched just now, Discogs' name fills in Add it by hand.
       let named = [];
       try {
-        const wanted = plain(discogs.title);
         named = (await searchReleaseGroups(`${discogs.artist} ${discogs.title}`, signal, small)).results
-          .filter((result) => {
-            const title = plain(result.title);
-            return wanted && title && (title.includes(wanted) || wanted.includes(title));
-          });
+          .filter((result) => sameRecord(result, discogs));
       } catch (e) {
         if (e.name === 'AbortError') throw e;
       }
@@ -667,6 +686,6 @@
     addAllReleaseGroups,
     coverUrl,
     yearOf,
-    internals: { field, formatFromMedia, mediaLabel, creditName },
+    internals: { field, formatFromMedia, mediaLabel, creditName, sameRecord },
   };
 });
