@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept B: Record sheet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="../../../css/styles.css">
+<link rel="stylesheet" href="mockup.css">
+<style>
+  /* Concept B: the record opens over the collection. A bottom sheet on a phone, a side panel on a PC.
+     The collection stays where it was, so closing it puts you back at the same scroll position. */
+  body { overflow: hidden; height: 100vh; }
+  .scrim { position: fixed; inset: 0; z-index: 20; background: rgb(6 8 18 / 0.5); }
+  .sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 21;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -10px 40px rgb(0 0 0 / 0.3);
+  }
+  .sheet.half { height: 64vh; }
+  .sheet.full { top: 28px; }
+  .sheet-scroll { height: 100%; overflow: hidden; padding: 0 16px 24px; }
+  .sheet-top {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--album) 32%, var(--surface)) 0, var(--surface) 170px);
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
+  .handle { display: block; width: 40px; height: 5px; margin: 0 auto; border-radius: 3px; background: var(--line); }
+  .sheet-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 2px; }
+  .sheet-bar .handle { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); }
+  .sum { display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: center; padding-top: 4px; }
+  .sum-art { position: relative; width: 104px; height: 104px; }
+  .half .sum-art img { position: relative; z-index: 1; width: 104px; height: 104px; border-radius: 5px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.3); object-fit: cover; }
+  .sum .d-title { font-size: 1.2rem; }
+  .sum .d-artist { margin-top: 2px; font-size: 0.975rem; }
+  .sum .d-meta { font-size: 0.85rem; }
+  .sheet .actions { margin-top: 14px; }
+  .sheet .d-card { box-shadow: none; background: var(--bg); margin-bottom: 12px; }
+  .peek { position: relative; max-height: 150px; overflow: hidden; }
+  .peek::after { content: ""; position: absolute; inset: auto 0 0; height: 70px; background: linear-gradient(transparent, var(--bg)); }
+  .more-hint { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; text-align: center; }
+  .full .sum { grid-template-columns: 1fr; text-align: center; }
+  .full .sum-art { width: auto; height: auto; }
+  .pressing-mini { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; }
+  .full .chips { justify-content: center; }
+
+  /* PC: a panel on the right, under the header. The collection on the left stays usable. */
+  @media (min-width: 900px) {
+    body { overflow: hidden; }
+    .wrap.coll { max-width: none; margin: 0; padding: 0 500px 0 32px; }
+    .scrim { display: none; }
+    .sheet, .sheet.half, .sheet.full {
+      top: 69px;
+      left: auto;
+      width: 468px;
+      height: auto;
+      border: 0;
+      border-left: 1px solid var(--line);
+      border-radius: 0;
+      box-shadow: -12px 0 40px rgb(0 0 0 / 0.12);
+    }
+    .handle { display: none; }
+    .sheet-scroll { padding: 0 24px 24px; }
+    .sheet-top { margin: 0 -24px; padding: 0 24px; }
+    .tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+  const a = M.album;
+  const state = M.params.get('state') || 'half';
+  const wide = innerWidth >= 900;
+  const full = state === 'full' || wide;
+  const summary = full
+    ? `<div class="sum"><div class="sum-art">${M.duo(a)}</div><div>${M.titleBlock(a)}</div></div>`
+    : `<div class="sum"><div class="sum-art"><img src="${a.images.front[0]}" alt=""></div><div>${M.titleBlock(a, { chips: false })}<p class="pressing-mini">Your pressing: ${M.pressingLine(a)}</p></div></div>`;
+  const body = full
+    ? `${M.pressingCard(a)}${M.tracklistCard(a)}${M.imagesCard(a)}${M.creditsCard(a)}${M.notesCard(a)}${M.linksCard(a)}${M.quietActions()}`
+    : `<section class="d-card"><h2>Tracklist</h2><div class="peek">${M.tracklist(a, { only: ['A'] })}</div></section><p class="more-hint">Drag up for the tracklist, photos and credits</p>`;
+  document.getElementById('app').innerHTML = `
+    ${M.header('collection')}
+    <main class="wrap coll">${M.collectionTop()}<p class="summary muted">214 records by 131 artists</p>${M.tiles(M.key)}</main>
+    <div class="scrim"></div>
+    <section class="sheet ${full ? 'full' : 'half'}" style="--album:${a.coverColor}">
+      <div class="sheet-scroll">
+        <div class="sheet-top">
+          <div class="sheet-bar" style="position:relative"><span class="handle"></span>
+            <button class="icon-btn link" aria-label="Close" style="color:var(--ink)">${M.icon.close}</button>
+            <button class="icon-btn link" aria-label="More" style="color:var(--ink)">${M.icon.more}</button></div>
+          ${summary}
+          ${M.actions()}
+        </div>
+        <div style="margin-top:14px">${body}</div>
+      </div>
+    </section>`;
+</script>
+</body>
+</html>

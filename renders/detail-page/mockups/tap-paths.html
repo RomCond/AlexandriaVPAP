@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap paths</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="../../../css/styles.css">
+<link rel="stylesheet" href="mockup.css">
+<style>
+  body { padding: 28px 32px 36px; }
+  h1 { font-size: 1.5rem; }
+  .sub { margin: 6px 0 22px; color: var(--muted); }
+  .flow { display: grid; grid-template-columns: 1fr 230px 1fr; gap: 0 40px; align-items: center; }
+  .col h2 { margin: 0 0 10px; color: var(--muted); font-family: var(--font-body); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .step { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-bottom: 8px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); font-size: 0.9rem; }
+  .step b { font-weight: 600; }
+  .step .how { display: block; color: var(--muted); font-size: 0.8rem; }
+  .in .step::after, .out .step::before { content: ""; position: absolute; top: 50%; width: 40px; border-top: 2px solid var(--accent); }
+  .in .step::after { right: -41px; }
+  .out .step::before { left: -41px; }
+  .n { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+  .n.warn { background: var(--danger-soft); color: var(--danger); }
+  .n.ok { background: var(--ok-soft); color: var(--ok); }
+  .hub { padding: 18px; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--surface); text-align: center; box-shadow: var(--shadow); }
+  .hub h3 { font-size: 1.05rem; }
+  .hub p { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; }
+  .hub img { width: 96px; height: 96px; margin-bottom: 10px; border-radius: 4px; box-shadow: 0 4px 12px rgb(0 0 0 / 0.25); }
+  .legend { display: flex; gap: 18px; margin-top: 18px; color: var(--muted); font-size: 0.85rem; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  table { width: 100%; margin-top: 22px; border-collapse: collapse; font-size: 0.875rem; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  td.c { text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+  // Tap counts. "from there" counts taps from the screen named; the table counts from anywhere in the app.
+  const C = {
+    a: {
+      name: 'Concept A: Record page',
+      hub: 'Full page at #record/&lt;id&gt;', hubNote: 'Header and tabs stay on screen. Android back returns to the same scroll spot.',
+      img: M.A.rumours.images.front[0],
+    },
+    b: {
+      name: 'Concept B: Record sheet',
+      hub: 'Bottom sheet (phone), side panel (PC)', hubNote: 'Opens over the collection. Half height first, drag up for everything.',
+      img: M.A.ram.images.front[0],
+    },
+    c: {
+      name: 'Concept C: Turntable dialog',
+      hub: 'Full-screen dialog (phone), large dialog (PC)', hubNote: 'Covers the header. Content in five tabs, tracks one side at a time.',
+      img: M.A.inr.images.front[0],
+    },
+  };
+  const ins = [
+    ['Collection', 'Tap a cover or a list row', '1'],
+    ['Wishlist', 'Tap a record. Same page, with Got it in place of Spin it', '1'],
+    ['Random', 'Tap the picked sleeve', '1'],
+    ['Discography', 'Tap an album marked In collection', '1'],
+    ['Add', 'Tap a result marked In collection', '1'],
+  ];
+  const outs = {
+    a: [['Edit', 'Edit button', '1'], ['Artist discography', 'Artist name or Discography', '1'], ['Random, Add, Collection', 'Header tabs stay visible', '1'], ['Change pressing', 'Change, pick, Use this pressing', '1 + 2'], ['Move to wishlist', 'Link at the bottom, or More', '1'], ['Delete', 'Link at the bottom, with Undo', '1'], ['Discogs, Wikipedia', 'Elsewhere card', '1'], ['Back', 'Back button or Android back', '1']],
+    b: [['Edit', 'Edit button', '1'], ['Artist discography', 'Artist name or Discography', '1'], ['Random, Add', 'Phone: close, then tab. PC: tab', '2 / 1'], ['Change pressing', 'Drag up, Change, pick, use', '1 + 2'], ['Move to wishlist', 'More, then Move to wishlist', '2'], ['Delete', 'More, then Delete', '2'], ['Another record', 'PC: tap any tile, panel swaps', '1'], ['Back', 'Close, swipe down or Android back', '1']],
+    c: [['Edit', 'Edit in the dock', '1'], ['Artist discography', 'Artist in the dock', '1'], ['Random, Add', 'Close, then tab', '2'], ['Change pressing', 'Pressing tab, then pick', '2'], ['Move to wishlist', 'More, then Move to wishlist', '2'], ['Delete', 'More, then Delete', '2'], ['Photos, credits, notes', 'One tab each', '1'], ['Back', 'Close or Android back', '1']],
+  };
+  // From anywhere: the worst case, starting on another tab.
+  const table = [
+    ['Open a record', '2', '2', '2'],
+    ['Edit a record', '3', '3', '3'],
+    ['Open the picker for your pressing', '3', '3 + drag', '3'],
+    ['Delete a record', '3', '4', '4'],
+    ['Move a record to the wishlist', '3', '4', '4'],
+    ['Its artist\'s discography', '3', '3', '3'],
+    ['Random, from a record', '1', '2 (PC 1)', '2'],
+  ];
+  const k = M.params.get('concept') || 'a';
+  const c = C[k];
+  const n = (v) => `<span class="n ${/^4/.test(v) ? 'warn' : ''}">${v}</span>`;
+  const col = { a: 1, b: 2, c: 3 }[k];
+  document.getElementById('app').innerHTML = `
+    <h1>${c.name}: tap paths</h1>
+    <p class="sub">Numbers are taps from the screen on the left, or from the record on the right. Counts include any tap needed to close something first. Reaching a section from anywhere is one more tap.</p>
+    <div class="flow">
+      <div class="col in"><h2>Ways in</h2>${ins.map(([w, h, t]) => `<div class="step"><span><b>${w}</b><span class="how">${h}</span></span>${n(t)}</div>`).join('')}</div>
+      <div class="hub"><img src="${c.img}" alt=""><h3>Record</h3><p><b style="color:var(--ink)">${c.hub}</b></p><p>${c.hubNote}</p></div>
+      <div class="col out"><h2>Ways out</h2>${outs[k].map(([w, h, t]) => `<div class="step"><span><b>${w}</b><span class="how">${h}</span></span>${n(t)}</div>`).join('')}</div>
+    </div>
+    <table><thead><tr><th>From anywhere in the app, worst case</th><th class="c">A: Page</th><th class="c">B: Sheet</th><th class="c">C: Dialog</th></tr></thead>
+    <tbody>${table.map(([w, ...v]) => `<tr><td>${w}</td>${v.map((x, i) => `<td class="c" style="${i + 1 === col ? 'background:var(--accent-soft)' : ''}">${/^4/.test(x) ? `<span class="n warn">${x}</span>` : x}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div class="legend"><span><span class="n">1</span> taps</span><span><span class="n warn">4</span> over the 3-tap limit</span><span>Scrolling and dragging are not counted as taps</span></div>`;
+</script>
+</body>
+</html>

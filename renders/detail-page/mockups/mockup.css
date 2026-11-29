@@ -1,0 +1,275 @@
+/*
+ * Mockup styles for the record detail page concepts. Loaded after the app's own css/styles.css,
+ * so every token (colors, radius, shadow) is the app's. This file only adds the rebrand
+ * (Unbounded headings, the Temple logo) and the new detail page parts.
+ */
+
+:root {
+  --font-heading: "Unbounded", var(--sans);
+  --heading-weight: 600;
+  --heading-tracking: -0.01em;
+}
+
+.brand {
+  font-size: 1.05rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.temple { width: 30px; height: 30px; flex: none; }
+
+/* ---------- Shared detail parts ---------- */
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 12px;
+}
+
+.back {
+  padding-left: 6px;
+  padding-right: 10px;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.back svg, .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.icon-btn {
+  width: 44px;
+  padding: 0;
+}
+
+.d-title {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.d-artist {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+  color: var(--accent);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.d-artist svg { width: 18px; height: 18px; }
+
+.d-meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.925rem;
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+.chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.actions button { padding-left: 8px; padding-right: 8px; }
+.actions .icon { width: 18px; height: 18px; }
+
+.d-card {
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.d-card > h2, .d-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+}
+
+.d-h .link, .d-card > h2 .link { min-height: 32px; padding: 4px 8px; font-family: var(--font-body); font-size: 0.875rem; }
+
+/* Your pressing */
+.pressing {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.pressing-line { font-weight: 600; }
+.pressing-sub { color: var(--muted); font-size: 0.875rem; }
+
+/* Tracklist */
+.side + .side { margin-top: 14px; }
+
+.side-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tracks { margin: 0; padding: 0; list-style: none; }
+
+.track {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.95rem;
+}
+
+.track:first-child { border-top: 0; }
+.track-n { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.track-len { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+
+/* Credits */
+.credits { display: grid; gap: 8px; margin: 0; }
+.credits div { display: grid; grid-template-columns: 116px 1fr; gap: 10px; font-size: 0.925rem; }
+.credits dt { color: var(--muted); }
+.credits dd { margin: 0; }
+
+/* Images */
+.strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 0 16px 2px;
+  scrollbar-width: none;
+}
+
+.strip figure { flex: none; width: 116px; margin: 0; }
+.strip img { display: block; width: 116px; height: 116px; border-radius: 6px; object-fit: cover; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.strip img.round { border-radius: 50%; }
+.strip figcaption { margin-top: 4px; color: var(--muted); font-size: 0.78rem; }
+
+/* Links */
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+.links a { min-height: 40px; padding: 7px 12px; font-size: 0.9rem; }
+.links svg { width: 15px; height: 15px; }
+
+.notes { margin: 0; white-space: pre-wrap; }
+.added { margin: 10px 0 0; color: var(--muted); font-size: 0.85rem; }
+
+.quiet-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin: 6px 0 4px; }
+
+/* ---------- The disc ---------- */
+
+.disc {
+  position: relative;
+  aspect-ratio: 1;
+  isolation: isolate;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, var(--disc, #111) 0 1.4px, color-mix(in srgb, var(--disc, #111) 88%, #fff) 1.6px 2.1px, var(--disc, #111) 2.3px 3px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35), inset 0 0 0 2px color-mix(in srgb, var(--disc, #111) 70%, #000);
+}
+
+.disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 20deg, transparent 0 6%, rgb(255 255 255 / 0.16) 11%, transparent 17% 50%, rgb(255 255 255 / 0.11) 61%, transparent 67%);
+  pointer-events: none;
+}
+
+.disc-turn { position: absolute; inset: 0; border-radius: 50%; }
+.spinning .disc-turn { animation: logo-spin 1.8s linear infinite; }
+
+.disc-label {
+  position: absolute;
+  top: 31%;
+  left: 31%;
+  width: 38%;
+  height: 38%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--label, var(--accent));
+}
+
+.disc-label img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.04); }
+
+.disc-hole {
+  position: absolute;
+  top: 48.6%;
+  left: 48.6%;
+  width: 2.8%;
+  height: 2.8%;
+  border-radius: 50%;
+  background: var(--bg);
+  z-index: 2;
+}
+
+/* Sleeve with the disc pulled half out, like the Random page */
+.duo {
+  position: relative;
+  width: min(100%, 358px);
+  aspect-ratio: 1.5625;
+  margin: 0 auto;
+}
+
+.duo .sleeve {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 64%;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  object-fit: cover;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.3);
+}
+
+.duo .disc { position: absolute; top: 3%; right: 0; width: 60%; }
+
+/* Album color behind the top of a page, the same fade as the Random card. */
+.album-fade {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--album) var(--album-strong), var(--bg)) 0,
+    color-mix(in srgb, var(--album) var(--album-soft), var(--bg)) 190px,
+    var(--bg) 330px);
+  background-repeat: no-repeat;
+}
+
+/* ---------- Loading ---------- */
+
+.skel {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 0, color-mix(in srgb, var(--surface-2) 60%, var(--surface)) 50%, var(--surface-2) 100%);
+}
+
+.skel-row { display: grid; grid-template-columns: 32px 1fr 40px; gap: 8px; padding: 11px 0; border-top: 1px solid var(--line); }
+.skel-row:first-of-type { border-top: 0; }
+.loading-note { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--muted); font-size: 0.875rem; }
+.loading-note::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; }

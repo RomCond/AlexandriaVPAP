@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept C: Turntable dialog</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="../../../css/styles.css">
+<link rel="stylesheet" href="mockup.css">
+<style>
+  /* Concept C: a large dialog built around the disc. Full screen on a phone, a big centered dialog on a PC.
+     Content is split into tabs, and the tracklist goes one side at a time, like flipping the record. */
+  body { overflow: hidden; height: 100vh; }
+  .scrim { position: fixed; inset: 0; z-index: 20; background: rgb(6 8 18 / 0.6); }
+  .big {
+    position: fixed;
+    inset: 0;
+    z-index: 21;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .stage-c {
+    position: relative;
+    padding: 6px 16px 16px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--album) var(--album-strong), var(--surface)) 0, color-mix(in srgb, var(--album) var(--album-soft), var(--surface)) 60%, var(--surface) 100%);
+    text-align: center;
+  }
+  .bar { display: flex; justify-content: space-between; align-items: center; }
+  .bar button { width: 44px; padding: 0; border-color: transparent; background: rgb(255 255 255 / 0.55); color: #0e1220; border-radius: 50%; }
+  .table { position: relative; width: 250px; height: 228px; margin: -6px auto 12px; }
+  .table .disc { position: absolute; top: 0; right: 0; width: 228px; }
+  .table .mini-sleeve { position: absolute; left: 0; bottom: 0; z-index: 3; width: 104px; height: 104px; border-radius: 4px; object-fit: cover; box-shadow: 0 8px 20px rgb(0 0 0 / 0.35); }
+  .stage-c .d-title { font-size: 1.35rem; }
+  .stage-c .d-artist { margin-top: 2px; }
+  .ctabs { display: flex; gap: 4px; margin: 0 16px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
+  .ctabs a { flex: 1; padding: 7px 4px; border-radius: 9px; color: var(--muted); font-size: 0.85rem; font-weight: 600; text-align: center; text-decoration: none; }
+  .ctabs a[aria-current] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+  .pane { flex: 1; overflow: hidden; padding: 14px 16px 90px; }
+  .flip { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .flip button { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-family: var(--font-heading); font-size: 1rem; }
+  .flip button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+  .flip .muted { margin-left: auto; font-size: 0.85rem; }
+  .dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    padding: 12px 16px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .flip ~ .side .side-head { display: none; }
+  .sw { display: inline-block; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, var(--surface) 0 7%, var(--lab) 8% 34%, transparent 35%), repeating-radial-gradient(circle, var(--c) 0 1.5px, color-mix(in srgb, var(--c) 85%, #fff) 1.5px 2.5px); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+  .pick-list { margin: 0; padding: 0; list-style: none; }
+  .pick-row { display: grid; grid-template-columns: 22px 30px 1fr; align-items: start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 0.925rem; }
+  .pick-row:first-child { border-top: 0; }
+  .pick-row input { width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; accent-color: var(--accent); }
+  .pick-row b { font-weight: 600; }
+  .pick-row .muted { font-size: 0.85rem; }
+
+  /* PC: a large dialog over the collection. The disc on the left, the tabs on the right. */
+  @media (min-width: 900px) {
+    .big {
+      inset: 50% auto auto 50%;
+      width: 1040px;
+      height: 690px;
+      transform: translate(-50%, -50%);
+      flex-direction: row;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
+    }
+    .stage-c { width: 420px; flex: none; padding: 16px 28px; background: linear-gradient(180deg, color-mix(in srgb, var(--album) var(--album-strong), var(--surface)) 0, color-mix(in srgb, var(--album) var(--album-soft), var(--surface)) 70%, var(--surface) 100%); }
+    .table { width: 340px; height: 310px; margin: 18px auto 22px; }
+    .table .disc { width: 310px; }
+    .table .mini-sleeve { width: 140px; height: 140px; }
+    .stage-c .d-title { font-size: 1.6rem; }
+    .stage-c .dock { position: static; padding: 18px 0 0; border: 0; background: none; }
+    .right-c { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-top: 18px; }
+    .pane { padding: 18px 28px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+    .two .side + .side { margin-top: 0; }
+    .ctabs { margin: 0 28px; }
+    .pane .d-card { box-shadow: none; background: var(--bg); }
+    .pane .credits div { grid-template-columns: 96px 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+  const a = M.album;
+  const tab = M.params.get('tab') || 'tracks';
+  const wide = innerWidth >= 900;
+  const tabs = [['tracks', 'Tracks'], ['pressing', 'Pressing'], ['credits', 'Credits'], ['photos', 'Photos'], ['notes', 'Notes']];
+  const sides = Object.keys(a.sides);
+  const panes = {
+    tracks: wide
+      ? `<div class="two">${M.tracklist(a)}</div><div class="two" style="margin-top:22px">${M.pressingCard(a)}<section class="d-card"><h2>Credits <button class="link small">All</button></h2>${M.credits(a, 3)}</section></div>`
+      : `<div class="flip">${sides.map((s, i) => `<button aria-pressed="${i === 0}">${s}</button>`).join('')}<span class="muted">Side A · ${a.sides.A.length} tracks · ${M.totalOf(a.sides.A)}</span></div>${M.tracklist(a, { only: ['A'] })}`,
+    pressing: `<p class="muted small" style="margin:0 0 6px">Which copy is yours? ${a.pressings.length} vinyl pressings on MusicBrainz.</p>
+      <ul class="pick-list">${a.pressings.slice(0, 6).map((p) => `<li><label class="pick-row"><input type="radio" name="p" ${p.mine ? 'checked' : ''}><span class="sw" style="--c:${/clear/i.test(p.note) ? 'rgb(214 222 230 / 0.7)' : '#111'};--lab:${/clear/i.test(p.note) ? '#e9e4d8' : '#2b2b2b'}"></span>
+      <span><b>${[p.year || 'Year unknown', M.countryName(p.country)].filter(Boolean).join(' ')} · ${M.esc(p.label || 'Label unknown')}</b><br><span class="muted">${M.esc(p.cat || 'No cat. no.')}${p.discs > 1 ? ` · ${p.discs} discs` : ''}${p.note ? ` · ${M.esc(p.note)}` : ''}</span></span></label></li>`).join('')}</ul>`,
+  };
+  const dockHtml = `<div class="dock"><button>${M.icon.edit}Edit</button><button>${M.icon.disco}Artist</button><button class="primary">${M.icon.spin}Spin it</button></div>`;
+  document.getElementById('app').innerHTML = `
+    ${M.header('collection')}
+    <main class="wrap">${M.collectionTop()}${M.tiles(M.key)}</main>
+    <div class="scrim"></div>
+    <section class="big" style="--album:${a.coverColor}">
+      <div class="stage-c">
+        <div class="bar"><button aria-label="Close">${M.icon.close}</button><button aria-label="More">${M.icon.more}</button></div>
+        <div class="table">${M.disc(a, { spinning: true })}<img class="mini-sleeve" src="${a.images.front[0]}" alt=""></div>
+        ${M.titleBlock(a, { chips: false })}
+        ${wide ? dockHtml : ''}
+      </div>
+      <div class="right-c">
+        <nav class="ctabs">${tabs.map(([k, l]) => `<a href="#"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+        <div class="pane">${panes[tab] || ''}</div>
+      </div>
+      ${wide ? '' : dockHtml}
+    </section>`;
+</script>
+</body>
+</html>

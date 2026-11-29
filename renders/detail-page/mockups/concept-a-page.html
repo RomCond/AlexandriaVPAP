@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept A: Record page</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="../../../css/styles.css">
+<link rel="stylesheet" href="mockup.css">
+<style>
+  /* Concept A: a full page at #record/<id>. The header and tabs stay, so every section is one tap away. */
+  .hero { padding: 18px 0 4px; }
+  .hero-inner { text-align: center; }
+  .hero .duo { margin-bottom: 18px; }
+  .hero .chips { justify-content: center; }
+  .hero .actions { max-width: 420px; margin-left: auto; margin-right: auto; }
+  .crumbs { justify-content: space-between; }
+  main.detail { padding-top: 12px; }
+
+  /* PC: two columns. The sleeve, title and actions stay put on the left while the right side scrolls. */
+  @media (min-width: 900px) {
+    .page-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
+    .left { position: sticky; top: 84px; }
+    .hero { padding-top: 0; }
+    .hero-inner { text-align: left; }
+    .hero .chips { justify-content: flex-start; }
+    .hero .duo { margin: 0 0 18px; width: 100%; }
+    .tracks-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
+    .tracks-2 .side + .side { margin-top: 0; }
+    .wrap { max-width: 1040px; }
+    .d-title { font-size: 1.75rem; }
+  }
+
+  /* Loading state (?state=loading): what the page shows from the saved record while MusicBrainz answers. */
+  .is-loading .fetched { display: none; }
+  .loading-only { display: none; }
+  .is-loading .loading-only { display: block; }
+  /* Pressing picker (?state=pressing): a sheet listing every vinyl pressing of the album. */
+  .pp-scrim { position: fixed; inset: 0; z-index: 30; background: rgb(6 8 18 / 0.55); }
+  .pp { position: fixed; left: 0; right: 0; bottom: 0; top: 70px; z-index: 31; display: flex; flex-direction: column; border-radius: 20px 20px 0 0; background: var(--surface); box-shadow: 0 -10px 40px rgb(0 0 0 / 0.3); }
+  .pp-head { padding: 16px 16px 10px; border-bottom: 1px solid var(--line); }
+  .pp-head h2 { font-size: 1.1rem; }
+  .pp-head p { margin: 4px 0 10px; }
+  .pp-list { flex: 1; overflow: hidden; margin: 0; padding: 0 16px; list-style: none; }
+  .pp-row { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 0.925rem; }
+  .pp-row:first-child { border-top: 0; }
+  .pp-row input { width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; accent-color: var(--accent); }
+  .pp-row b { font-weight: 600; }
+  .pp-foot { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+  .pp-foot .primary { flex: 1; }
+  @media (min-width: 900px) {
+    .pp { top: 50%; left: 50%; right: auto; bottom: auto; width: 560px; height: 640px; transform: translate(-50%, -50%); border-radius: var(--radius); }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+  const a = M.album;
+  const loading = M.params.get('state') === 'loading';
+  const skelSide = (n) => `<div class="side"><div class="side-head"><span>Side A</span><span></span></div>${Array.from({ length: n }, (_, i) => `<div class="skel-row"><span class="skel" style="width:22px"></span><span class="skel" style="width:${55 + ((i * 37) % 35)}%"></span><span class="skel"></span></div>`).join('')}</div>`;
+  document.getElementById('app').innerHTML = `
+    ${M.header('collection')}
+    <div class="album-fade" style="--album:${a.coverColor}">
+      <main class="wrap detail ${loading ? 'is-loading' : ''}" style="padding-bottom:40px">
+        <div class="crumbs"><button class="back">${M.icon.back}Collection</button><button class="icon-btn" aria-label="More">${M.icon.more}</button></div>
+        <div class="page-grid">
+          <div class="left">
+            <div class="hero"><div class="hero-inner">
+              ${M.duo(a)}
+              ${M.titleBlock(a, { chips: !loading })}
+              ${M.actions()}
+            </div></div>
+          </div>
+          <div class="right" style="margin-top:18px">
+            ${M.pressingCard(a)}
+            <section class="d-card"><h2>Tracklist</h2>
+              <div class="fetched tracks-2">${M.tracklist(a)}</div>
+              <div class="loading-only"><p class="loading-note">Loading tracks and credits from MusicBrainz</p>${skelSide(5)}</div>
+            </section>
+            <div class="fetched">${M.imagesCard(a)}${M.creditsCard(a)}</div>
+            ${M.notesCard(a)}
+            <div class="fetched">${M.linksCard(a)}</div>
+            ${M.quietActions()}
+          </div>
+        </div>
+      </main>
+    </div>`;
+  if (M.params.get('state') === 'pressing') {
+    const rows = [...a.pressings].sort((x, y) => y.mine - x.mine).map((p) => `<li><label class="pp-row"><input type="radio" name="p" ${p.mine ? 'checked' : ''}><span><b>${[p.year || 'Year unknown', M.countryName(p.country)].filter(Boolean).join(' ')} · ${M.esc(p.label || 'Label unknown')}</b><br><span class="muted small">${M.esc(p.cat || 'No cat. no.')}${p.discs > 1 ? ` · ${p.discs} discs` : ''}${p.note ? ` · ${M.esc(p.note)}` : ''}</span></span></label></li>`).join('');
+    document.body.insertAdjacentHTML('beforeend', `<div class="pp-scrim"></div><section class="pp">
+      <div class="pp-head"><h2>Which pressing is yours?</h2><p class="muted small">${a.pressings.length} vinyl pressings of ${M.esc(a.title)} on MusicBrainz. Check the catalog number on the spine or the label.</p>
+      <input type="search" placeholder="Filter by year, country, label or cat. no."></div>
+      <ul class="pp-list">${rows}</ul>
+      <div class="pp-foot"><button class="primary">Use this pressing</button><button>Cancel</button></div></section>`);
+  }
+  if (loading) {
+    // Saved on the record: title, artist, year, format, cover, cover color, pressing id and notes.
+    document.querySelector('.d-meta').textContent = `${a.year} · ${a.format}`;
+    // The pressing id is saved, but its label and catalog number come with the lookup.
+    document.querySelector('.pressing-line').innerHTML = '<span class="skel" style="width:70%;height:14px;margin:3px 0 8px"></span>';
+    document.querySelector('.pressing-sub').innerHTML = '<span class="skel" style="width:50%"></span>';
+    document.querySelector('.d-card .link').hidden = true;
+  }
+</script>
+</body>
+</html>
