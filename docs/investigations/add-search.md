@@ -2,6 +2,8 @@
 
 Iterations 1 and 2 of the investigation. November 2026. The scripts, query set and saved MusicBrainz replies are in [add-search/](add-search/).
 
+Both iterations have since merged into the app. In this report, "today's search" means the search before iteration 1, and "this branch" means the branch the work was done on.
+
 ## The short answer
 
 Keep one search box and make it smarter. Don't add toggles.

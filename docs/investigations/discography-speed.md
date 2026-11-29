@@ -1,6 +1,6 @@
 # Discography load speed
 
-Iteration 1 measured the options below. Iterations 2 and 3 built the recommendation. Their results are near the end.
+Iteration 1 measured the options below. Iterations 2 and 3 built the recommendation, and both have merged into the app. Their results are near the end. "Today" in this report means the loader before iteration 2.
 
 ## Summary
 
