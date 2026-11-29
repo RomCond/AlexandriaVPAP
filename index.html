@@ -141,7 +141,7 @@
           <select id="random-artist" aria-label="Artist"></select>
         </div>
         <div class="stage" id="spin-stage">
-          <div class="stage-disc" id="spin-disc"></div>
+          <div class="stage-disc vinyl-disc" id="spin-disc"><div class="disc-label"></div></div>
           <div class="stage-sleeve" id="spin-sleeve"><span class="sleeve-empty">?</span></div>
         </div>
         <div class="pick" id="spin-meta" aria-live="polite">
@@ -215,6 +215,27 @@
         <label class="field"><span>Format</span><select name="format"></select></label>
         <label class="field span-2"><span>Notes</span><textarea name="notes" rows="3"></textarea></label>
       </div>
+      <section class="vinyl-section" aria-labelledby="vinyl-heading">
+        <div class="vinyl-head">
+          <div class="vinyl-disc mini" id="edit-disc"><div class="disc-label"></div></div>
+          <div class="vinyl-about">
+            <h3 id="vinyl-heading">Vinyl</h3>
+            <p class="muted small" id="edit-pressing-summary"></p>
+            <button type="button" class="link small" id="edit-pressing-btn" aria-expanded="false" aria-controls="pressing-picker">Which pressing do I have?</button>
+          </div>
+        </div>
+        <div class="pressing-picker" id="pressing-picker" hidden>
+          <input type="search" id="pressing-filter" aria-label="Filter pressings" placeholder="Filter by year, country, label or catalog number" autocomplete="off">
+          <p class="status" id="pressing-status" role="status" hidden></p>
+          <ul class="pressing-list" id="pressing-list"></ul>
+        </div>
+        <div class="vinyl-choice">
+          <span class="choice-label" id="vinyl-color-label">Color</span>
+          <div class="swatches" id="vinyl-swatches" role="group" aria-labelledby="vinyl-color-label"></div>
+          <span class="choice-label" id="vinyl-pattern-label">Pattern</span>
+          <div class="toggles" id="vinyl-patterns" role="group" aria-labelledby="vinyl-pattern-label"></div>
+        </div>
+      </section>
       <div class="dialog-actions">
         <button value="save" class="primary">Save</button>
         <button type="button" id="edit-cancel">Cancel</button>

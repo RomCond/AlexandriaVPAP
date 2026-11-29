@@ -1167,10 +1167,11 @@ button.wished {
   background: linear-gradient(180deg, color-mix(in srgb, var(--album) 30%, var(--surface)) 0, var(--surface) 150px);
 }
 
+/* Wide enough for the disc to slide out past the sleeve far enough to show its whole label. */
 .stage {
   position: relative;
-  width: min(100%, 340px);
-  aspect-ratio: 1.3;
+  width: min(100%, 440px);
+  aspect-ratio: 1.62;
   margin: 22px auto 14px;
 }
 
@@ -1181,7 +1182,7 @@ button.wished {
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 76.9%;
+  width: 61.7%;
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 4px;
@@ -1202,14 +1203,77 @@ button.wished {
 
 .stage-disc {
   position: absolute;
-  top: 3%;
+  top: 7%;
   right: 0;
-  width: 72%;
+  width: 53%;
+}
+
+/* A record drawn from its look (js/vinyl.js renderDisc): the vinyl's color with its pattern, grooves
+   over both, a soft sheen, and the label on top. The grooves and sheen leave out the smooth run-out
+   area around the label and the rim. */
+.vinyl-disc {
+  --vinyl-color: var(--vinyl);
+  --vinyl-lines: var(--vinyl-groove);
+  --vinyl-pattern: none;
+  --disc-label: var(--label, var(--accent));
+  --disc-hole: var(--bg);
+  --disc-grooves: radial-gradient(circle closest-side, transparent 0 46%, #000 47.5% 95.5%, transparent 96.5%);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--vinyl-pattern) center / 100% 100% no-repeat, var(--vinyl-color);
+}
+
+.vinyl-disc::before,
+.vinyl-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  -webkit-mask: var(--disc-grooves);
+  mask: var(--disc-grooves);
+  pointer-events: none;
+}
+
+.vinyl-disc::before { background: repeating-radial-gradient(circle, transparent 0 2px, var(--vinyl-lines) 2px 3px); }
+
+.vinyl-disc::after {
+  background: conic-gradient(from 20deg, transparent 0 4%, rgb(255 255 255 / 0.13) 10%, transparent 17% 50%, rgb(255 255 255 / 0.1) 60%, transparent 67%);
+}
+
+.vinyl-disc[data-pattern="clear"] {
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.35), inset 0 0 18px rgb(255 255 255 / 0.18);
+}
+
+.disc-label {
+  position: absolute;
+  inset: 29%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--disc-label);
+}
+
+.disc-label img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.disc-label img.shown { opacity: 1; }
+
+/* The spindle hole. */
+.disc-label::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8.5%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background:
-    radial-gradient(circle, var(--bg) 0 2.5%, var(--label, var(--accent)) 3% 30%, transparent 30.5%),
-    repeating-radial-gradient(circle, var(--vinyl) 0 2px, var(--vinyl-groove) 2px 3px);
+  background: var(--disc-hole);
+  transform: translate(-50%, -50%);
 }
 
 .stage.spinning .stage-disc { animation: disc-out 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
@@ -1357,6 +1421,173 @@ dialog h2[tabindex="-1"]:focus { outline: none; }
 
 .spacer { flex: 1; }
 
+/* ---------- Vinyl, in the edit dialog ---------- */
+
+.vinyl-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.vinyl-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.vinyl-disc.mini {
+  --disc-hole: var(--surface);
+  position: relative;
+  flex: none;
+  width: 76px;
+}
+
+.vinyl-about { min-width: 0; }
+.vinyl-about h3 { margin: 0; font-size: 1rem; }
+.vinyl-about p { margin: 2px 0 4px; }
+.vinyl-about .link { margin-left: -8px; }
+
+.vinyl-choice {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.vinyl-choice .toggles { margin-bottom: 4px; }
+.vinyl-choice .swatches { margin-bottom: 8px; }
+
+.choice-label {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.swatch {
+  position: relative;
+  width: 30px;
+  min-width: 0;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgb(127 127 127 / 0.45);
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+button.swatch:hover { background: var(--swatch); }
+button.swatch.auto:hover { background: var(--surface-2); }
+
+.swatch[aria-pressed="true"],
+.swatch.on {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.swatch.auto {
+  width: auto;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.swatch.custom {
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  background: conic-gradient(#c8102e, #f5d000, #2e8b3a, #1f5fbf, #6a3d9a, #c8102e);
+}
+
+.swatch.custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.vinyl-choice .toggle { min-height: 0; }
+.vinyl-choice .toggle[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pressing-picker { margin-top: 12px; }
+
+.pressing-list {
+  max-height: 320px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.pressing-list:empty { display: none; }
+
+.pressing-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.pressing-row + .pressing-row { border-top: 1px solid var(--line); }
+.pressing-row.chosen { background: var(--accent-soft); }
+
+.pressing-photo {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+.pressing-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.pressing-photo img.shown { opacity: 1; }
+
+.pressing-text { flex: 1; min-width: 0; }
+.pressing-text p { margin: 0; overflow-wrap: anywhere; }
+.pressing-when { font-weight: 600; }
+
+.pressing-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.swatch-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgb(127 127 127 / 0.5);
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
 .scan-view {
   position: relative;
   aspect-ratio: 4 / 3;
@@ -1425,7 +1656,7 @@ dialog h2[tabindex="-1"]:focus { outline: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @keyframes disc-out {
-  from { transform: translateX(-38%) rotate(-220deg); }
+  from { transform: translateX(-60%) rotate(-220deg); }
   to { transform: translateX(0) rotate(0); }
 }
 
