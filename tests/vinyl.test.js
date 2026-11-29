@@ -19,6 +19,22 @@ test('reads the vinyl color from a release disambiguation', () => {
   assert.equal(read('Remastered 2009'), null);
 });
 
+test('reads split and color-in-color pressings, with the base color first', () => {
+  assert.deepEqual(read('red/black split'), { words: ['red', 'black'], pattern: 'split' });
+  assert.deepEqual(read('Half and half red and black'), { words: ['red', 'black'], pattern: 'split' });
+  assert.deepEqual(read('half orange half white vinyl'), { words: ['orange', 'white'], pattern: 'split' });
+  assert.deepEqual(read('A-side/B-side split, red and blue'), { words: ['red', 'blue'], pattern: 'split' });
+  assert.equal(read('split LP with Thou'), null, 'a split album by two bands is not a split disc');
+  assert.equal(read('half-speed master'), null);
+  assert.deepEqual(read('yellow in red'), { words: ['red', 'yellow'], pattern: 'color-in-color' }, 'red outside, yellow inside');
+  assert.deepEqual(read('Indie exclusive orange-in-blue vinyl'), { words: ['blue', 'orange'], pattern: 'color-in-color' });
+  assert.deepEqual(read('colour in colour, white in green'), { words: ['green', 'white'], pattern: 'color-in-color' });
+  assert.deepEqual(read('green splatter on red'), { words: ['red', 'green'], pattern: 'splatter' });
+  assert.deepEqual(read('red with green splatter'), { words: ['red', 'green'], pattern: 'splatter' });
+  assert.deepEqual(read('Pressed in red vinyl', { loose: false }), { words: ['red'], pattern: null }, 'pressed in is not color in color');
+  assert.deepEqual(read('Limited to 500 copies on half black half gold vinyl.', { loose: false }), { words: ['black', 'gold'], pattern: 'split' });
+});
+
 test('leaves out words that name something else', () => {
   assert.equal(read('Blue Note Tone Poet series'), null, 'a record label');
   assert.equal(read('Back to Black, 2008 reissue'), null);
@@ -40,6 +56,8 @@ test('pressingVinyl gives a pressing its colors, pattern and a short note', () =
   assert.deepEqual(V.pressingVinyl({ title: 'Nevermind', disambiguation: '', annotation: 'Includes a blue/white splatter vinyl and a poster.' }).pattern, 'splatter');
   assert.deepEqual(V.pressingVinyl({ title: 'Rumours', disambiguation: '', annotation: '' }), { colors: [], pattern: null, note: '' });
   assert.deepEqual(V.pressingVinyl({ title: 'SOUR', disambiguation: 'picture disc' }), { colors: [], pattern: null, note: 'Picture disc' });
+  assert.deepEqual(V.pressingVinyl({ title: 'x', disambiguation: 'half and half red and black' }), { colors: ['#c8102e', '#111111'], pattern: 'split', note: 'Red/black split' });
+  assert.deepEqual(V.pressingVinyl({ title: 'x', disambiguation: 'yellow in clear' }), { colors: ['#dfe3e8', '#f5d000'], pattern: 'color-in-color', note: 'Yellow in clear' });
 });
 
 // A photo as canvas getImageData gives it, drawn by a function from (x, y) to [r, g, b].
@@ -95,7 +113,7 @@ const pressing = (extra = {}) => ({ id: 'rel-1', colors: [], pattern: null, note
 
 test('discLook: your own color wins, then the pressing, then black', () => {
   const plain = { id: 'r', releaseId: null, vinyl: null, pressing: null };
-  assert.deepEqual(V.discLook(plain).vinyl, { color: '#111111', accent: '#111111', pattern: 'solid', source: 'default' });
+  assert.deepEqual(V.discLook(plain).vinyl, { color: '#111111', color2: '#111111', pattern: 'solid', source: 'default' });
 
   const pressed = { ...plain, releaseId: 'rel-1', pressing: pressing({ colors: ['#1f5fbf'], pattern: 'marbled' }) };
   assert.equal(V.discLook(pressed).vinyl.source, 'pressing');
@@ -103,7 +121,11 @@ test('discLook: your own color wins, then the pressing, then black', () => {
   assert.equal(V.discLook(pressed).vinyl.pattern, 'marbled');
 
   const chosen = { ...pressed, vinyl: { color: '#c8102e', pattern: 'splatter' } };
-  assert.deepEqual(V.discLook(chosen).vinyl, { color: '#c8102e', accent: '#f4f1ea', pattern: 'splatter', source: 'manual' });
+  assert.deepEqual(V.discLook(chosen).vinyl, { color: '#c8102e', color2: '#f4f1ea', pattern: 'splatter', source: 'manual' }, 'a second color that goes with the first');
+  const redGreen = { ...pressed, vinyl: { color: '#c8102e', color2: '#2e8b3a', pattern: 'splatter' } };
+  assert.equal(V.discLook(redGreen).vinyl.color2, '#2e8b3a', 'your second color');
+  const named = { ...plain, releaseId: 'rel-1', pressing: pressing({ colors: ['#c8102e', '#111111'], pattern: 'split' }) };
+  assert.deepEqual(V.discLook(named).vinyl, { color: '#c8102e', color2: '#111111', pattern: 'split', source: 'pressing' }, "the pressing's second color");
 
   const stale = { ...pressed, releaseId: 'rel-2' };
   assert.equal(V.discLook(stale).vinyl.source, 'default', 'a lookup for another pressing is ignored');
@@ -137,13 +159,48 @@ test('discStyle draws each pattern, the same way each time for a record', () => 
   assert.match(splatter.props['--vinyl-pattern'], /^url\("data:image\/svg\+xml,/);
   assert.equal(splatter.props['--vinyl-pattern'], V.discStyle(look({ color: '#f2f2f2', pattern: 'splatter' }), 'r1').props['--vinyl-pattern']);
   assert.notEqual(splatter.props['--vinyl-pattern'], V.discStyle(look({ color: '#f2f2f2', pattern: 'splatter' }), 'r2').props['--vinyl-pattern']);
-  assert.match(V.discStyle(look({ color: '#1f5fbf', pattern: 'marbled' })).props['--vinyl-pattern'], /feTurbulence/);
+  assert.match(V.discStyle(look({ color: '#c8102e', color2: '#111111', pattern: 'split' }), 'r1').props['--vinyl-pattern'], /^linear-gradient\(\d+deg, #c8102e 48.5%, #111111 51.5%\)$/, 'two halves with a soft line between');
   assert.equal(V.discStyle(look({ color: '#f28a1e', pattern: 'clear' })).props['--vinyl-color'], '#f28a1e8c', 'clear vinyl lets the background through');
+});
+
+test('paints marbled and color-in-color discs the same way each time for a record', () => {
+  const marble = V.paintPattern('marbled', '#1f5fbf', '#f2f2f2', 'r1', 64);
+  assert.deepEqual(marble, V.paintPattern('marbled', '#1f5fbf', '#f2f2f2', 'r1', 64));
+  assert.notDeepEqual(marble, V.paintPattern('marbled', '#1f5fbf', '#f2f2f2', 'r2', 64));
+  // Both colors show as streaks across the grooves, between the label and the rim.
+  const grooves = (pixels, size) => {
+    const out = [];
+    for (let i = 0; i < size * size; i++) {
+      const r = Math.hypot((i % size) + 0.5 - size / 2, Math.floor(i / size) + 0.5 - size / 2) / (size / 2);
+      if (r > 0.45 && r < 0.95) out.push(pixels[i * 4 + 2] - pixels[i * 4]);
+    }
+    return out;
+  };
+  const tint = grooves(V.paintPattern('marbled', '#1f5fbf', '#f2f2f2', 'r1', 320), 320);
+  const blue = tint.filter((d) => d > 136).length / tint.length;
+  const white = tint.filter((d) => d < 34).length / tint.length;
+  assert.ok(blue > 0.25 && white > 0.05, `blue ${blue}, white ${white}`);
+
+  // Yellow inside, red around it.
+  const ring = V.paintPattern('color-in-color', '#c8102e', '#f5d000', 'r1', 100);
+  const at = (x, y) => Array.from(ring.slice((y * 100 + x) * 4, (y * 100 + x) * 4 + 3));
+  assert.deepEqual(at(50, 25).map((v) => Math.round(v / 40)), [6, 5, 0], 'yellow just past the label');
+  assert.deepEqual(at(50, 2).map((v) => Math.round(v / 40)), [5, 0, 1], 'red at the rim');
+});
+
+test('a hex code is #rgb or #rrggbb', () => {
+  assert.equal(V.parseHex('#C8102E'), '#c8102e');
+  assert.equal(V.parseHex(' #f0a '), '#ff00aa');
+  assert.equal(V.parseHex('2e8b3a'), '#2e8b3a', 'the # can be left out');
+  for (const bad of ['', '#12', '#1234', '#12345g', 'red', '#c8102e0', null]) assert.equal(V.parseHex(bad), null, String(bad));
 });
 
 test('saved vinyl choices and pressings are checked when read', () => {
   assert.deepEqual(V.cleanVinyl({ color: '#c8102e', pattern: 'splatter' }), { color: '#c8102e', pattern: 'splatter' });
   assert.deepEqual(V.cleanVinyl({ color: '#c8102e', pattern: 'paisley' }), { color: '#c8102e', pattern: 'solid' });
+  assert.deepEqual(V.cleanVinyl({ color: '#c8102e', color2: '#2e8b3a', pattern: 'splatter' }), { color: '#c8102e', color2: '#2e8b3a', pattern: 'splatter' });
+  assert.deepEqual(V.cleanVinyl({ color: '#c8102e', color2: 'green', pattern: 'color-in-color' }), { color: '#c8102e', pattern: 'color-in-color' });
+  assert.deepEqual(V.cleanPressing({ id: 'rel-1', colors: ['#c8102e', '#111111'], pattern: 'split' }), pressing({ colors: ['#c8102e', '#111111'], pattern: 'split' }));
   assert.equal(V.cleanVinyl({ color: 'red' }), null);
   assert.equal(V.cleanVinyl(null), null);
 

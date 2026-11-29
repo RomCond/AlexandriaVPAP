@@ -1066,8 +1066,31 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
     assert.deepEqual(await disc('#spin-disc'), { vinyl: 'manual', label: 'photo', pattern: 'splatter', color: '#c8102e', photo: 'https://coverartarchive.org/release/rel-okc-16/222-250.jpg' });
     assert.match(await page.locator('#spin-disc').evaluate((el) => el.style.getPropertyValue('--vinyl-pattern')), /^url\("data:image\/svg\+xml/);
 
+    // Two colors typed as hex codes: red vinyl with green splatter
     await openTab(page, 'collection');
     await editOkc();
+    assert.equal(await page.locator('#vinyl-color2-row').isVisible(), true, 'splatter has a second color');
+    await page.locator('#vinyl-hex').fill('#zz1');
+    await page.locator('#vinyl-hex').dispatchEvent('change');
+    assert.equal(await page.locator('#vinyl-hex').getAttribute('aria-invalid'), '', 'not a color');
+    await page.locator('#vinyl-hex').fill('#C00');
+    assert.equal(await page.locator('#vinyl-hex').getAttribute('aria-invalid'), null);
+    await page.locator('#vinyl-hex-2').fill('2e8b3a');
+    await page.locator('#vinyl-hex-2').blur();
+    assert.equal(await page.locator('#vinyl-hex-2').inputValue(), '#2e8b3a');
+    assert.equal(await page.locator('#vinyl-swatches-2 [aria-label="Green"]').getAttribute('aria-pressed'), 'true');
+    await save();
+    assert.deepEqual((await saved('okc')).vinyl, { color: '#cc0000', color2: '#2e8b3a', pattern: 'splatter' });
+    await spin('Radiohead');
+    const splatter = await page.locator('#spin-disc').evaluate((el) => [el.style.getPropertyValue('--vinyl-color'), el.style.getPropertyValue('--vinyl-pattern')]);
+    assert.equal(splatter[0], '#cc0000');
+    assert.match(splatter[1], /fill%3D%22%232e8b3a%22/, 'green speckles');
+    assert.ok(await page.locator('#spin-disc .disc-spin .disc-label').count(), 'the label turns with the vinyl');
+
+    await openTab(page, 'collection');
+    await editOkc();
+    await page.click('#vinyl-patterns button:has-text("Solid")');
+    assert.equal(await page.locator('#vinyl-color2-row').isVisible(), false, 'solid has one color');
     await page.click('#vinyl-swatches .auto');
     await save();
     assert.equal((await saved('okc')).vinyl, null);

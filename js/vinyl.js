@@ -18,7 +18,10 @@
   const LABEL_MODE = 'photo';
 
   // The patterns a disc can have. Each record's own choice, or a pressing's, is one of these.
-  const PATTERNS = ['solid', 'splatter', 'marbled', 'clear'];
+  // 'split' is two halves, and 'color-in-color' one color inside a ring of another.
+  const PATTERNS = ['solid', 'splatter', 'marbled', 'split', 'color-in-color', 'clear'];
+  // The patterns drawn with a second color.
+  const TWO_COLOR = ['splatter', 'marbled', 'split', 'color-in-color'];
   const HEX = /^#[0-9a-f]{6}$/;
   const BLACK = '#111111';
   // A clear record with no tint named.
@@ -41,8 +44,9 @@
   const TEXT_PATTERNS = [
     ['picture disc', /picture[\s-]?dis[ck]/i, null],
     ['splatter', /splatter|spatter/i, 'splatter'],
+    ['color in color', /colou?r[\s-]in[\s-]colou?r/i, 'color-in-color'],
     ['marbled', /marble|swirl|\bsmoke[dy]?\b|galaxy|vortex/i, 'marbled'],
-    ['split', /\bsplit\b|half\s*(and|&|\/)\s*half/i, null],
+    ['split', /\bsplit\b|\bhalf\b[\s-]*(?:and|&|\/|n)?[\s-]*\bhalf\b|\bhalf\b[^,;]*\bhalf\b|\b[ab][\s-]?side\s*[/&]\s*[ab][\s-]?side\b/i, 'split'],
     ['translucent', /translucent|transparent|see[\s-]?through/i, 'clear'],
     ['clear', /\bclear\b|crystal/i, 'clear'],
     ['glow in the dark', /glow[\s-]in[\s-]the[\s-]dark/i, null],
@@ -54,7 +58,12 @@
   // "gold label" or "white / silver labels": the center label's color, not the vinyl's.
   const LABEL_TEXT = new RegExp(`((?:\\b(?:${WORDS.join('|')})\\b[\\s/&,+-]*(?:and)?[\\s/&,+-]*){1,3})labels?\\b`, 'gi');
   // In a long annotation, only a color right before "vinyl", "wax", "LP", "disc" or "pressing" counts.
-  const ANNOTATION_COLOR = new RegExp(`((?:\\b(?:${WORDS.join('|')}|splatter|marbled?|translucent|transparent|opaque)\\b[\\s/&,+-]*(?:and|with|in)?[\\s/&,+-]*){1,4})(?:colou?red\\s+)?(?:vinyl|wax|\\bLP\\b|disc|pressing)`, 'gi');
+  const ANNOTATION_COLOR = new RegExp(`((?:\\b(?:${WORDS.join('|')}|splatter|marbled?|split|half|translucent|transparent|opaque)\\b[\\s/&,+-]*(?:and|with|in)?[\\s/&,+-]*){1,4})(?:colou?red\\s+)?(?:vinyl|wax|\\bLP\\b|disc|pressing)`, 'gi');
+
+  // "yellow in red": one color inside a ring of the other.
+  const COLOR_IN_COLOR = new RegExp(`\\b(?:${WORDS.join('|')})[\\s-]+in[\\s-]+(?:a[\\s-]+)?(?:${WORDS.join('|')})\\b`, 'i');
+  // "green splatter on red": the color named last is the base.
+  const ON_BASE = /\b(?:splatter|spatter|marbled?|swirl\w*)\s+on\b/i;
 
   const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -68,7 +77,7 @@
     if (title) s = s.replace(new RegExp(`\\b${escapeRegExp(title)}\\b`, 'gi'), ' ');
     if (!loose) s = `${(s.match(ANNOTATION_COLOR) || []).join(' ; ')} ${(s.match(/picture[\s-]?dis[ck]|colou?red vinyl/gi) || []).join(' ')}`;
     if (!s.trim()) return null;
-    const features = TEXT_PATTERNS.filter(([, re]) => re.test(s));
+    let features = TEXT_PATTERNS.filter(([name, re]) => re.test(s) || (name === 'color in color' && COLOR_IN_COLOR.test(s)));
     const lower = ` ${s.toLowerCase().replace(/[^a-z0-9/&+-]+/g, ' ')} `;
     let rest = lower;
     const words = [];
@@ -78,12 +87,17 @@
         rest = rest.split(word).join(' ');
       }
     }
-    if (!features.length && !words.length) return null;
     words.sort((a, b) => lower.indexOf(a) - lower.indexOf(b));
+    // Split and color in color need two colors, so a "split LP" by two bands isn't a split disc.
+    if (words.length < 2) features = features.filter(([name]) => name !== 'split' && name !== 'color in color');
+    if (!features.length && !words.length) return null;
     const pattern = (features.find(([, , drawn]) => drawn) || [])[2] || null;
+    // The base color comes first: the outer ring of "yellow in red", and the color under "splatter on".
+    if (pattern === 'color-in-color' || (ON_BASE.test(s) && words.length > 1)) words.reverse();
     return {
       words,
-      colors: words.map((word) => COLORS[word]).filter(Boolean),
+      // A clear half or ring shows as the plain clear tint.
+      colors: words.map((word) => COLORS[word] || (TWO_COLOR.includes(pattern) && pattern !== 'splatter' ? CLEAR : null)).filter(Boolean),
       pattern,
       features: features.map(([name]) => name),
     };
@@ -103,10 +117,14 @@
     const parsed = parseVinylText(disambiguation, { title, loose: disambiguation.length <= 60 })
       || parseVinylText(release && release.annotation, { title, loose: false });
     if (!parsed) return { colors: [], pattern: null, note: '' };
+    const colors = parsed.colors.slice(0, 2);
+    const [base, other] = parsed.words;
+    if (parsed.pattern === 'split' && other) return { colors, pattern: 'split', note: capitalize(`${base}/${other} split`) };
+    if (parsed.pattern === 'color-in-color' && other) return { colors, pattern: 'color-in-color', note: capitalize(`${other} in ${base}`) };
     const extra = parsed.features.filter((name) => name !== 'colored' || !parsed.words.length);
     const words = [...parsed.words, ...extra.filter((name) => !parsed.words.includes(name))];
     const note = capitalize(words.map((word) => (word === 'colored' ? 'colored vinyl' : word)).join(' '));
-    return { colors: parsed.colors.slice(0, 2), pattern: parsed.pattern, note };
+    return { colors, pattern: parsed.pattern, note };
   }
 
   // ---------- Colors ----------
@@ -117,6 +135,13 @@
   const lightness = (rgb) => (Math.max(...rgb) + Math.min(...rgb)) / 510;
   const isLight = (hex) => lightness(rgbOf(hex)) > 0.55;
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+  // A color typed as #rgb or #rrggbb, with or without the #, as #rrggbb. null when it isn't one.
+  function parseHex(text) {
+    const m = String(text || '').trim().toLowerCase().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/);
+    if (!m) return null;
+    return `#${m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]}`;
+  }
 
   // ---------- Finding the label in a photo of the disc ----------
 
@@ -233,9 +258,10 @@
   // ---------- The disc's look ----------
 
   /*
-   * How a record's disc looks: { vinyl: { color, accent, pattern, source }, label: { color, photo, source } }.
+   * How a record's disc looks: { vinyl: { color, color2, pattern, source }, label: { color, photo, source } }.
    * - The vinyl is the record's own choice when it has one (source 'manual'), else the color its
-   *   pressing's text names ('pressing'), else black ('default').
+   *   pressing's text names ('pressing'), else black ('default'). color2 is the second color of a
+   *   two-color pattern: the one chosen or named, else one that goes with color.
    * - The label is the pressing's photo ('photo'), when LABEL_MODE is 'photo' and the label was found in
    *   it, else the color read from that photo ('pressing'), else the album cover's color ('cover').
    *   photo is { url, crop } or null.
@@ -243,15 +269,15 @@
    */
   function discLook(record, { coverColor = null, labelMode = LABEL_MODE } = {}) {
     const pressing = pressingOf(record);
-    let vinyl = { color: BLACK, accent: null, pattern: 'solid', source: 'default' };
+    let vinyl = { color: BLACK, color2: null, pattern: 'solid', source: 'default' };
     if (record.vinyl) {
-      vinyl = { color: record.vinyl.color, accent: null, pattern: record.vinyl.pattern, source: 'manual' };
+      vinyl = { color: record.vinyl.color, color2: record.vinyl.color2 || null, pattern: record.vinyl.pattern, source: 'manual' };
     } else if (pressing && (pressing.colors.length || pressing.pattern)) {
       const pattern = pressing.pattern || 'solid';
       const color = pressing.colors[0] || (pattern === 'clear' ? CLEAR : BLACK);
-      vinyl = { color, accent: pressing.colors[1] || null, pattern, source: 'pressing' };
+      vinyl = { color, color2: pressing.colors[1] || null, pattern, source: 'pressing' };
     }
-    if (!vinyl.accent) vinyl.accent = autoAccent(vinyl.color, vinyl.pattern);
+    if (!vinyl.color2) vinyl.color2 = autoColor2(vinyl.color, vinyl.pattern);
 
     const label = pressing && pressing.label;
     if (label && label.image && label.crop && labelMode === 'photo') {
@@ -261,10 +287,13 @@
     return { vinyl, label: { color: coverColor, photo: null, source: 'cover' } };
   }
 
-  // The second color of a splatter or marbled disc with only one color given.
-  function autoAccent(color, pattern) {
-    if (pattern === 'splatter') return isLight(color) ? '#1a1a1a' : '#f4f1ea';
-    if (pattern === 'marbled') return isLight(color) ? mix(color, '#000000', 0.35) : mix(color, '#ffffff', 0.55);
+  // The second color of a two-color pattern with only one color given.
+  function autoColor2(color, pattern) {
+    const light = isLight(color);
+    if (pattern === 'splatter') return light ? '#1a1a1a' : '#f4f1ea';
+    if (pattern === 'marbled') return light ? mix(color, '#000000', 0.35) : mix(color, '#ffffff', 0.55);
+    if (pattern === 'split') return light ? BLACK : '#f2f2f2';
+    if (pattern === 'color-in-color') return light ? mix(color, '#000000', 0.45) : mix(color, '#ffffff', 0.6);
     return color;
   }
 
@@ -290,10 +319,165 @@
     };
   }
 
+  // Smooth 3D gradient noise from -1 to 1, shuffled by random. Three dimensions let the marble wrap
+  // around the center with no seam.
+  function gradientNoise(random) {
+    const perm = new Uint8Array(512);
+    const order = Array.from({ length: 256 }, (_, i) => i);
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = order[i & 255];
+    const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const grad = (hash, x, y, z) => {
+      const h = hash & 15;
+      const u = h < 8 ? x : y;
+      const v = h < 4 ? y : h === 12 || h === 14 ? x : z;
+      return (h & 1 ? -u : u) + (h & 2 ? -v : v);
+    };
+    const noise = (x, y, z) => {
+      const fx = Math.floor(x);
+      const fy = Math.floor(y);
+      const fz = Math.floor(z);
+      const X = fx & 255;
+      const Y = fy & 255;
+      const Z = fz & 255;
+      x -= fx;
+      y -= fy;
+      z -= fz;
+      const u = fade(x);
+      const v = fade(y);
+      const w = fade(z);
+      const A = perm[X] + Y;
+      const B = perm[X + 1] + Y;
+      const AA = perm[A] + Z;
+      const AB = perm[A + 1] + Z;
+      const BA = perm[B] + Z;
+      const BB = perm[B + 1] + Z;
+      return lerp(
+        lerp(lerp(grad(perm[AA], x, y, z), grad(perm[BA], x - 1, y, z), u), lerp(grad(perm[AB], x, y - 1, z), grad(perm[BB], x - 1, y - 1, z), u), v),
+        lerp(lerp(grad(perm[AA + 1], x, y, z - 1), grad(perm[BA + 1], x - 1, y, z - 1), u), lerp(grad(perm[AB + 1], x, y - 1, z - 1), grad(perm[BB + 1], x - 1, y - 1, z - 1), u), v),
+        w);
+    };
+    // Several octaves of it, each finer and fainter.
+    return (x, y, z, octaves) => {
+      let sum = 0;
+      let amp = 0.5;
+      let f = 1;
+      for (let i = 0; i < octaves; i++) {
+        sum += amp * noise(x * f, y * f, z * f);
+        amp *= 0.5;
+        f *= 2.03;
+      }
+      return sum;
+    };
+  }
+
+  const smoothstep = (from, to, x) => {
+    const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+  };
+
+  /*
+   * How much of color2 shows at each point of a marbled disc, from 0 to 1. Real marbled vinyl is a
+   * puck of mixed colors pressed flat, so its streaks spread out from the center in gentle spirals:
+   * the noise is stretched along log spirals, with crisp edges across them, thin veins running the
+   * same way, and a little soft blending.
+   */
+  function marbleField(random) {
+    const fbm = gradientNoise(random);
+    const turn = random() * Math.PI * 2;
+    return (x, y, r, px) => {
+      const lr = Math.log(Math.max(r, 0.05));
+      const across = Math.atan2(y, x) + turn + 1.8 * lr + 0.6 * fbm(x * 1.5, y * 1.5, 3.3, 2);
+      const along = lr * 4 + 0.4 * fbm(x * 2.5, y * 2.5, 8.8, 2);
+      const sx = Math.cos(across) * 8;
+      const sy = Math.sin(across) * 8;
+      const f = fbm(sx, sy, along, 3);
+      // About a pixel wide, so edges stay crisp but not jagged at any size.
+      const edge = (px * 20) / Math.max(r, 0.2) + 0.008;
+      let m = 0.75 * smoothstep(0.1 - edge, 0.1 + edge, f) + 0.25 * smoothstep(-0.15, 0.25, f);
+      const v = fbm(sx * 1.3 + 3, sy * 1.3, along * 1.6 + 11, 2);
+      const vein = (1 - smoothstep(0.006, 0.02 + edge, Math.abs(v))) * smoothstep(0, 0.3, fbm(x * 3, y * 3, 17, 1) + 0.1);
+      m += (1 - 2 * m) * vein * 0.7;
+      return { m, shade: 1 + 0.05 * fbm(sx * 2, sy * 2, along * 3 + 21, 1) };
+    };
+  }
+
+  // One color poured inside another: color2 out to a wavy edge past the label, color around it.
+  function colorInColorField(random) {
+    const fbm = gradientNoise(random);
+    const reach = 0.64 + random() * 0.08;
+    return (x, y, r, px) => {
+      const a = Math.atan2(y, x);
+      const edgeAt = reach + 0.07 * fbm(Math.cos(a) * 1.6, Math.sin(a) * 1.6, 2.5, 4) + 0.012 * fbm(x * 9, y * 9, 7.1, 2);
+      const soft = 0.012 + px;
+      return { m: 1 - smoothstep(edgeAt - soft, edgeAt + soft, r), shade: 1 + 0.03 * fbm(x * 5, y * 5, 13.7, 2) };
+    };
+  }
+
+  const FIELDS = { marbled: marbleField, 'color-in-color': colorInColorField };
+
+  /*
+   * The pixels of a marbled or color-in-color disc, size by size, as RGBA for canvas putImageData.
+   * The same pattern, colors and seed always give the same pixels.
+   */
+  function paintPattern(pattern, color, color2, seed, size) {
+    const field = FIELDS[pattern](seeded(`${seed}|${pattern}`));
+    const a = rgbOf(color);
+    const b = rgbOf(color2);
+    const out = new Uint8ClampedArray(size * size * 4);
+    const px = 2 / size;
+    const middle = [...(pattern === 'color-in-color' ? b : a), 255];
+    for (let j = 0; j < size; j++) {
+      for (let i = 0; i < size; i++) {
+        const x = (i + 0.5) * px - 1;
+        const y = (j + 0.5) * px - 1;
+        const r = Math.hypot(x, y);
+        const k = (j * size + i) * 4;
+        out[k + 3] = 255;
+        // The corners are cut off, and the label covers the middle.
+        if (r > 1.01) continue;
+        if (r < 0.4) {
+          out.set(middle, k);
+          continue;
+        }
+        const { m, shade } = field(x, y, r, px);
+        for (let c = 0; c < 3; c++) out[k + c] = (a[c] + (b[c] - a[c]) * m) * shade;
+      }
+    }
+    return out;
+  }
+
+  // Painted patterns as image URLs, by colors and seed. Painting takes a moment, so each is painted once.
+  const painted = new Map();
+  const PAINT_SIZE = 640;
+
+  function paintedLayer(pattern, color, color2, seed) {
+    if (typeof document === 'undefined') return 'none';
+    const key = `${pattern}|${color}|${color2}|${seed}`;
+    if (!painted.has(key)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = PAINT_SIZE;
+      canvas.height = PAINT_SIZE;
+      const ctx = canvas.getContext('2d');
+      ctx.putImageData(new ImageData(paintPattern(pattern, color, color2, seed, PAINT_SIZE), PAINT_SIZE, PAINT_SIZE), 0, 0);
+      painted.set(key, `url("${canvas.toDataURL('image/jpeg', 0.9)}")`);
+    }
+    return painted.get(key);
+  }
+
+  // Two halves, with a soft line between them the way the colors meet in the press.
+  function splitLayer(color, color2, random) {
+    return `linear-gradient(${Math.round(random() * 360)}deg, ${color} 48.5%, ${color2} 51.5%)`;
+  }
+
   const svgUrl = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
-  // Speckles of the accent color, a few of them big, spread over the grooves.
-  function splatterLayer(accent, random) {
+  // Speckles of the second color, a few of them big, spread over the grooves.
+  function splatterLayer(color2, random) {
     const dots = [];
     for (let i = 0; i < 70; i++) {
       const angle = random() * Math.PI * 2;
@@ -303,17 +487,7 @@
       const y = (50 + Math.sin(angle) * at).toFixed(1);
       dots.push(`<ellipse cx="${x}" cy="${y}" rx="${size.toFixed(2)}" ry="${(size * (0.6 + random() * 0.5)).toFixed(2)}" transform="rotate(${Math.round(random() * 180)} ${x} ${y})"/>`);
     }
-    return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="${accent}">${dots.join('')}</g></svg>`);
-  }
-
-  // Clouds of the accent color, swirled around the center like poured vinyl.
-  function marbledLayer(accent, random) {
-    const seed = Math.floor(random() * 1000);
-    return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><filter id="m" x="0" y="0" width="100%" height="100%">`
-      + `<feTurbulence type="fractalNoise" baseFrequency="0.011 0.03" numOctaves="3" seed="${seed}"/>`
-      + `<feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -9 5.2"/>`
-      + `<feComposite in="SourceGraphic" operator="in"/></filter>`
-      + `<g transform="rotate(${Math.round(random() * 360)} 100 100)"><rect width="200" height="200" fill="${accent}" filter="url(#m)"/></g></svg>`);
+    return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="${color2}">${dots.join('')}</g></svg>`);
   }
 
   /*
@@ -321,25 +495,31 @@
    * seed keeps a record's splatter and swirls the same each time it shows.
    */
   function discStyle(look, seed = '') {
-    const { color, accent, pattern } = look.vinyl;
-    const random = seeded(`${seed}|${pattern}|${color}|${accent}`);
+    const { color, color2, pattern } = look.vinyl;
+    const random = seeded(`${seed}|${pattern}|${color}|${color2}`);
     const light = isLight(color);
     const clear = pattern === 'clear';
     // Plain black vinyl keeps the theme's own black and grooves.
     const black = color === BLACK && pattern === 'solid';
     const props = {
       '--vinyl-color': black ? 'var(--vinyl)' : clear ? `${color}8c` : color,
-      // Grooves are a little lighter than dark vinyl, and a little darker than light vinyl.
-      '--vinyl-lines': black ? 'var(--vinyl-groove)' : `${mix(color, light ? '#000000' : '#ffffff', light ? 0.12 : 0.1)}${clear ? '50' : '80'}`,
-      '--vinyl-pattern': pattern === 'splatter' ? splatterLayer(accent, random) : pattern === 'marbled' ? marbledLayer(accent, random) : 'none',
+      // Grooves are a little lighter than dark vinyl, and a little darker than light vinyl. Over two
+      // colors they are a faint grey that shows on both.
+      '--vinyl-lines': black ? 'var(--vinyl-groove)'
+        : TWO_COLOR.includes(pattern) && pattern !== 'splatter' ? '#8080802e'
+          : `${mix(color, light ? '#000000' : '#ffffff', light ? 0.12 : 0.1)}${clear ? '50' : '80'}`,
+      '--vinyl-pattern': pattern === 'splatter' ? splatterLayer(color2, random)
+        : pattern === 'split' ? splitLayer(color, color2, random)
+          : FIELDS[pattern] ? paintedLayer(pattern, color, color2, seed) : 'none',
       '--disc-label': look.label.color || 'var(--label, var(--accent))',
     };
     return { props, pattern, photo: look.label.photo };
   }
 
   /*
-   * Draws a record's disc into el, which has the vinyl-disc class. The label is a child element, so a
-   * photo can be cropped to a circle.
+   * Draws a record's disc into el, which has the vinyl-disc class. The vinyl and label are in a
+   * .disc-spin child that can turn while the sheen on el stays still, and the label is its own
+   * element so a photo can be cropped to a circle.
    */
   function renderDisc(el, look, seed) {
     const { props, pattern, photo } = discStyle(look, seed);
@@ -347,12 +527,13 @@
     el.dataset.pattern = pattern;
     el.dataset.vinylSource = look.vinyl.source;
     el.dataset.labelSource = look.label.source;
-    let label = el.querySelector('.disc-label');
-    if (!label) {
-      label = el.ownerDocument.createElement('div');
-      label.className = 'disc-label';
-      el.append(label);
-    }
+    const make = (parent, className) => {
+      const child = el.ownerDocument.createElement('div');
+      child.className = className;
+      return parent.appendChild(child);
+    };
+    const spin = el.querySelector('.disc-spin') || make(el, 'disc-spin');
+    const label = spin.querySelector('.disc-label') || make(spin, 'disc-label');
     const img = label.querySelector('img');
     if (!photo) {
       if (img) img.remove();
@@ -377,10 +558,13 @@
 
   // ---------- Checking saved values ----------
 
-  // A record's own vinyl choice as saved or sent by another device: { color, pattern } or null.
+  // A record's own vinyl choice as saved or sent by another device: { color, color2?, pattern } or null.
+  // color2 is there only when chosen. Choices saved before it existed have none.
   function cleanVinyl(input) {
     if (!input || typeof input !== 'object' || !HEX.test(input.color)) return null;
-    return { color: input.color, pattern: PATTERNS.includes(input.pattern) ? input.pattern : 'solid' };
+    const clean = { color: input.color, pattern: PATTERNS.includes(input.pattern) ? input.pattern : 'solid' };
+    if (HEX.test(input.color2)) clean.color2 = input.color2;
+    return clean;
   }
 
   const cleanColor = (value) => (HEX.test(value) ? value : null);
@@ -409,12 +593,15 @@
   return {
     LABEL_MODE,
     PATTERNS,
+    TWO_COLOR,
     COLORS,
+    parseHex,
     parseVinylText,
     pressingVinyl,
     analyzeLabelPhoto,
     discLook,
     discStyle,
+    paintPattern,
     renderDisc,
     pressingOf,
     labelPhotoUrl,

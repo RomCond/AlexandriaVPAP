@@ -1167,11 +1167,11 @@ button.wished {
   background: linear-gradient(180deg, color-mix(in srgb, var(--album) 30%, var(--surface)) 0, var(--surface) 150px);
 }
 
-/* Wide enough for the disc to slide out past the sleeve far enough to show its whole label. */
+/* The disc peeks out past the sleeve far enough to show part of its label as it turns. */
 .stage {
   position: relative;
-  width: min(100%, 440px);
-  aspect-ratio: 1.62;
+  width: min(100%, 340px);
+  aspect-ratio: 1.418;
   margin: 22px auto 14px;
 }
 
@@ -1182,7 +1182,7 @@ button.wished {
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 61.7%;
+  width: 70.5%;
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 4px;
@@ -1203,14 +1203,23 @@ button.wished {
 
 .stage-disc {
   position: absolute;
-  top: 7%;
+  top: 3.9%;
   right: 0;
-  width: 53%;
+  width: 65%;
 }
 
+/* A slow turn, so the label and the vinyl's pattern pass by. The sleeve and the sheen stay still. */
+.stage-disc .disc-spin {
+  animation: disc-turn 6s linear infinite;
+  will-change: transform;
+}
+
+@keyframes disc-turn { to { transform: rotate(360deg); } }
+
 /* A record drawn from its look (js/vinyl.js renderDisc): the vinyl's color with its pattern, grooves
-   over both, a soft sheen, and the label on top. The grooves and sheen leave out the smooth run-out
-   area around the label and the rim. */
+   over both, and the label, all in .disc-spin, which can turn. A soft sheen stays still on top, like
+   light on a real record. The grooves and sheen leave out the smooth run-out area around the label
+   and the rim. */
 .vinyl-disc {
   --vinyl-color: var(--vinyl);
   --vinyl-lines: var(--vinyl-groove);
@@ -1221,10 +1230,16 @@ button.wished {
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
+}
+
+.disc-spin {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
   background: var(--vinyl-pattern) center / 100% 100% no-repeat, var(--vinyl-color);
 }
 
-.vinyl-disc::before,
+.disc-spin::before,
 .vinyl-disc::after {
   content: "";
   position: absolute;
@@ -1235,13 +1250,13 @@ button.wished {
   pointer-events: none;
 }
 
-.vinyl-disc::before { background: repeating-radial-gradient(circle, transparent 0 2px, var(--vinyl-lines) 2px 3px); }
+.disc-spin::before { background: repeating-radial-gradient(circle, transparent 0 2px, var(--vinyl-lines) 2px 3px); }
 
 .vinyl-disc::after {
   background: conic-gradient(from 20deg, transparent 0 4%, rgb(255 255 255 / 0.13) 10%, transparent 17% 50%, rgb(255 255 255 / 0.1) 60%, transparent 67%);
 }
 
-.vinyl-disc[data-pattern="clear"] {
+.vinyl-disc[data-pattern="clear"] .disc-spin {
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.35), inset 0 0 18px rgb(255 255 255 / 0.18);
 }
 
@@ -1454,7 +1469,40 @@ dialog h2[tabindex="-1"]:focus { outline: none; }
 }
 
 .vinyl-choice .toggles { margin-bottom: 4px; }
-.vinyl-choice .swatches { margin-bottom: 8px; }
+.vinyl-choice .color-row { margin-bottom: 8px; }
+
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.hex-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.hex-field .swatch-dot { width: 16px; height: 16px; }
+
+.hex-field input {
+  width: 7.5ch;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1rem;
+}
+
+.hex-field input:focus { outline: none; }
+.hex-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hex-field:has(input[aria-invalid]) { border-color: var(--danger); }
 
 .choice-label {
   color: var(--muted);
@@ -1671,5 +1719,6 @@ button.swatch.auto:hover { background: var(--surface-2); }
     animation-iteration-count: 1 !important; /* otherwise looping animations flicker instead of stopping */
     transition-duration: 0.01ms !important;
   }
-  .logo-spin { animation: none !important; }
+  .logo-spin,
+  .disc-spin { animation: none !important; }
 }

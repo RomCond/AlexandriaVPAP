@@ -141,7 +141,7 @@
           <select id="random-artist" aria-label="Artist"></select>
         </div>
         <div class="stage" id="spin-stage">
-          <div class="stage-disc vinyl-disc" id="spin-disc"><div class="disc-label"></div></div>
+          <div class="stage-disc vinyl-disc" id="spin-disc"><div class="disc-spin"><div class="disc-label"></div></div></div>
           <div class="stage-sleeve" id="spin-sleeve"><span class="sleeve-empty">?</span></div>
         </div>
         <div class="pick" id="spin-meta" aria-live="polite">
@@ -217,7 +217,7 @@
       </div>
       <section class="vinyl-section" aria-labelledby="vinyl-heading">
         <div class="vinyl-head">
-          <div class="vinyl-disc mini" id="edit-disc"><div class="disc-label"></div></div>
+          <div class="vinyl-disc mini" id="edit-disc"><div class="disc-spin"><div class="disc-label"></div></div></div>
           <div class="vinyl-about">
             <h3 id="vinyl-heading">Vinyl</h3>
             <p class="muted small" id="edit-pressing-summary"></p>
@@ -230,10 +230,18 @@
           <ul class="pressing-list" id="pressing-list"></ul>
         </div>
         <div class="vinyl-choice">
-          <span class="choice-label" id="vinyl-color-label">Color</span>
-          <div class="swatches" id="vinyl-swatches" role="group" aria-labelledby="vinyl-color-label"></div>
           <span class="choice-label" id="vinyl-pattern-label">Pattern</span>
           <div class="toggles" id="vinyl-patterns" role="group" aria-labelledby="vinyl-pattern-label"></div>
+          <span class="choice-label" id="vinyl-color-label">Color</span>
+          <div class="color-row">
+            <div class="swatches" id="vinyl-swatches" role="group" aria-labelledby="vinyl-color-label"></div>
+            <label class="hex-field"><span class="swatch-dot" aria-hidden="true"></span><input id="vinyl-hex" data-which="color" aria-label="Color hex code" placeholder="#rrggbb" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+          </div>
+          <span class="choice-label" id="vinyl-color2-label" hidden>Color 2</span>
+          <div class="color-row" id="vinyl-color2-row" hidden>
+            <div class="swatches" id="vinyl-swatches-2" role="group" aria-labelledby="vinyl-color2-label"></div>
+            <label class="hex-field"><span class="swatch-dot" aria-hidden="true"></span><input id="vinyl-hex-2" data-which="color2" aria-label="Color 2 hex code" placeholder="#rrggbb" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+          </div>
         </div>
       </section>
       <div class="dialog-actions">

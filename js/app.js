@@ -581,7 +581,7 @@
     ['Black', '#111111'], ['White', '#f2f2f2'], ['Red', '#c8102e'], ['Orange', '#f28a1e'], ['Yellow', '#f5d000'],
     ['Green', '#2e8b3a'], ['Blue', '#1f5fbf'], ['Purple', '#6a3d9a'], ['Pink', '#f08bb4'], ['Gold', '#c9a227'],
   ];
-  const PATTERN_NAMES = { solid: 'Solid', splatter: 'Splatter', marbled: 'Marbled', clear: 'Clear' };
+  const PATTERN_NAMES = { solid: 'Solid', splatter: 'Splatter', marbled: 'Marbled', split: 'Split', 'color-in-color': 'Color in color', clear: 'Clear' };
 
   // The pressing and vinyl color as the dialog shows them, saved with Save: { releaseId, pressing, vinyl }.
   let vinylDraft = { releaseId: null, pressing: null, vinyl: null };
@@ -613,31 +613,61 @@
     const look = V.discLook(record);
     V.renderDisc($('#edit-disc'), look, record.id);
     $('#edit-pressing-summary').textContent = pressingSummary(record);
-    const chosen = vinylDraft.vinyl && vinylDraft.vinyl.color;
-    const custom = chosen && !SWATCHES.some(([, hex]) => hex === chosen);
     const pressed = (on) => String(Boolean(on));
-    $('#vinyl-swatches').replaceChildren(
-      h('button', { type: 'button', class: 'swatch auto', 'aria-pressed': pressed(!vinylDraft.vinyl), title: 'Go by the pressing', onclick: () => setDraftVinyl(null) }, 'Auto'),
-      ...SWATCHES.map(([name, hex]) => {
-        const button = h('button', { type: 'button', class: 'swatch', 'aria-label': name, title: name, 'aria-pressed': pressed(chosen === hex), onclick: () => setDraftVinyl({ color: hex }) });
-        button.style.setProperty('--swatch', hex);
-        return button;
-      }),
-      h('label', { class: `swatch custom${custom ? ' on' : ''}`, title: 'Another color' },
-        h('input', { type: 'color', 'aria-label': 'Another color', value: custom ? chosen : '#7f4fc9', onchange: (e) => setDraftVinyl({ color: e.target.value }) })));
+    const two = V.TWO_COLOR.includes(look.vinyl.pattern);
+    const chosen = vinylDraft.vinyl || {};
+    colorRow('#vinyl-swatches', '#vinyl-hex', 'color', chosen.color, look.vinyl.color, two ? 'Color 1' : 'Color');
+    colorRow('#vinyl-swatches-2', '#vinyl-hex-2', 'color2', chosen.color2, look.vinyl.color2, 'Color 2');
+    $('#vinyl-swatches').prepend(h('button', { type: 'button', class: 'swatch auto', 'aria-pressed': pressed(!vinylDraft.vinyl), title: 'Go by the pressing', onclick: () => setDraftVinyl(null) }, 'Auto'));
+    $('#vinyl-color-label').textContent = two ? 'Color 1' : 'Color';
+    $('#vinyl-color2-label').hidden = !two;
+    $('#vinyl-color2-row').hidden = !two;
     $('#vinyl-patterns').replaceChildren(...V.PATTERNS.map((pattern) => h('button', {
       type: 'button', class: 'toggle', 'aria-pressed': pressed(look.vinyl.pattern === pattern), onclick: () => setDraftVinyl({ pattern }),
     }, PATTERN_NAMES[pattern])));
   }
 
-  // Your own color always wins over the pressing's. Picking only a color or a pattern keeps the other
-  // as the disc shows it now. null goes back to the pressing.
+  // One color's swatches, its color picker and hex field. chosen is the color you picked, if any, and
+  // shown the color the disc shows now.
+  function colorRow(swatches, hexField, which, chosen, shown, name) {
+    const custom = chosen && !SWATCHES.some(([, hex]) => hex === chosen);
+    $(swatches).replaceChildren(
+      ...SWATCHES.map(([label, hex]) => {
+        const button = h('button', { type: 'button', class: 'swatch', 'aria-label': label, title: label, 'aria-pressed': String(chosen === hex), onclick: () => setDraftVinyl({ [which]: hex }) });
+        button.style.setProperty('--swatch', hex);
+        return button;
+      }),
+      h('label', { class: `swatch custom${custom ? ' on' : ''}`, title: 'Another color' },
+        h('input', { type: 'color', 'aria-label': 'Another color', value: shown, onchange: (e) => setDraftVinyl({ [which]: e.target.value }) })));
+    const input = $(hexField);
+    input.setAttribute('aria-label', `${name} hex code`);
+    input.closest('.hex-field').style.setProperty('--swatch', shown);
+    // Not while you type in it.
+    if (document.activeElement !== input) {
+      input.value = shown;
+      input.removeAttribute('aria-invalid');
+    }
+  }
+
+  // A hex code typed in a color's field applies as soon as it is a whole color.
+  function typeHex(e) {
+    const color = V.parseHex(e.target.value);
+    e.target.toggleAttribute('aria-invalid', !color && e.type === 'change');
+    if (color) setDraftVinyl({ [e.target.dataset.which]: color });
+  }
+
+  // Your own color always wins over the pressing's. Picking only a color or a pattern keeps the rest
+  // as the disc shows it now, and a second color the pressing names comes along. null goes back to
+  // the pressing.
   function setDraftVinyl(change) {
     if (!change) {
       vinylDraft.vinyl = null;
     } else {
-      const now = V.discLook(draftRecord()).vinyl;
-      vinylDraft.vinyl = { color: change.color || now.color, pattern: change.pattern || now.pattern };
+      const record = draftRecord();
+      const now = V.discLook(record).vinyl;
+      const pressing = V.pressingOf(record);
+      const color2 = change.color2 || (vinylDraft.vinyl ? vinylDraft.vinyl.color2 : pressing && pressing.colors[1]);
+      vinylDraft.vinyl = { color: change.color || now.color, ...(color2 ? { color2 } : {}), pattern: change.pattern || now.pattern };
     }
     renderVinylEditor();
   }
@@ -706,7 +736,7 @@
     const chosen = item.id === vinylDraft.releaseId;
     const photo = h('div', { class: 'pressing-photo', 'aria-hidden': 'true' });
     const note = facts.note
-      ? h('p', { class: 'pressing-note' }, ...(facts.colors.length ? [swatchDot(facts.colors[0])] : []), facts.note)
+      ? h('p', { class: 'pressing-note' }, ...(facts.colors.length ? [swatchDot(facts.colors)] : []), facts.note)
       : null;
     const row = h('li', { class: `pressing-row${chosen ? ' chosen' : ''}` },
       photo,
@@ -723,9 +753,10 @@
     return row;
   }
 
-  function swatchDot(color) {
+  // A dot of a pressing's color, or half and half of its two.
+  function swatchDot([color, color2 = color]) {
     const dot = h('span', { class: 'swatch-dot', 'aria-hidden': 'true' });
-    dot.style.setProperty('--swatch', color);
+    dot.style.setProperty('--swatch', `linear-gradient(135deg, ${color} 50%, ${color2} 50%)`);
     return dot;
   }
 
@@ -1984,6 +2015,10 @@
   $('#edit-delete').addEventListener('click', deleteEditing);
   $('#edit-pressing-btn').addEventListener('click', togglePressingPicker);
   $('#pressing-filter').addEventListener('input', renderPressingList);
+  for (const field of [$('#vinyl-hex'), $('#vinyl-hex-2')]) {
+    field.addEventListener('input', typeHex);
+    field.addEventListener('change', typeHex);
+  }
   $('#edit-discography').addEventListener('click', () => {
     const record = store.get(editingId);
     $('#edit-dialog').close('discography');

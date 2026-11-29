@@ -1157,3 +1157,32 @@ test('two stores that sync keep a color chosen on one and a pressing looked up o
   assert.deepEqual(phone.get('kob').vinyl, { color: '#f5d000', pattern: 'splatter' });
   assert.deepEqual(phone.get('kob').pressing.label, labelFound);
 });
+
+test('a second vinyl color is kept through saving, backups and sync, and choices without one still load', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(at(1)) });
+  const storage = S.memoryStorage();
+  const phone = S.createStore(storage);
+  phone.add(kindOfBlue);
+  const computer = S.createStore(S.memoryStorage());
+  computer.applySyncState(phone.syncState());
+
+  t.mock.timers.setTime(Date.parse(at(2)));
+  const redGreen = { color: '#c8102e', color2: '#2e8b3a', pattern: 'splatter' };
+  phone.update('kob', { vinyl: redGreen });
+  assert.deepEqual(S.createStore(storage).get('kob').vinyl, redGreen, 'saved');
+
+  const copy = S.createStore(S.memoryStorage());
+  restore(copy, phone.exportJSON());
+  assert.deepEqual(copy.get('kob').vinyl, redGreen, 'in a backup');
+
+  computer.applySyncState(JSON.parse(JSON.stringify(phone.syncState())));
+  assert.deepEqual(computer.get('kob').vinyl, redGreen, 'synced');
+
+  // A newer one-color choice on the other device replaces the pair as a whole.
+  t.mock.timers.setTime(Date.parse(at(3)));
+  computer.update('kob', { vinyl: { color: '#1f5fbf', pattern: 'solid' } });
+  phone.applySyncState(JSON.parse(JSON.stringify(computer.syncState())));
+  assert.deepEqual(phone.get('kob').vinyl, { color: '#1f5fbf', pattern: 'solid' });
+
+  assert.deepEqual(phone.update('kob', { vinyl: { color: '#c8102e', color2: 'green', pattern: 'split' } }).vinyl, { color: '#c8102e', pattern: 'split' }, 'a second color that is not a hex code is dropped');
+});
