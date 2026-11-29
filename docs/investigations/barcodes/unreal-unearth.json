@@ -1,0 +1,770 @@
+{
+  "musicbrainz": [
+    {
+      "group": "Unreal Unearth",
+      "id": "010f26fd-e6f8-4aa7-ae7d-e7bfdb78e8d2",
+      "title": "Unreal Unearth: Unaired",
+      "date": "2024-08-19",
+      "country": "US",
+      "barcode": "196872373004",
+      "formats": "Digital Media + Digital Media + Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "097749fa-917e-4542-94d2-a03363c44e3f",
+      "title": "Unreal Unearth",
+      "date": "2023-08-18",
+      "country": "XE",
+      "barcode": "602455237989",
+      "formats": "CD"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "1589a5ec-5e69-4b65-ad57-75fcdc60e00b",
+      "title": "Unreal Unearth",
+      "date": "2023-08-18",
+      "country": "",
+      "barcode": "00602455844415",
+      "formats": "Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "3c2d5f35-5f81-4f03-a810-72eccb403e61",
+      "title": "Unreal Unearth",
+      "date": "2023-08-18",
+      "country": "AU",
+      "barcode": "196871347532",
+      "formats": "Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "6650a8e7-e55b-4baf-821c-7f82bf64d786",
+      "title": "Unreal Unearth: Unaired",
+      "date": "2024-08-19",
+      "country": "XW",
+      "barcode": "602475133650",
+      "formats": "Digital Media + Digital Media + Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "84fa476f-1be9-40b8-9a30-74615c8f490f",
+      "title": "Unreal Unearth",
+      "date": "2023-08-18",
+      "country": "XW",
+      "barcode": "00602455770578",
+      "formats": "Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "88334325-a80a-41e1-828a-b463a2ba019c",
+      "title": "Unreal Unearth",
+      "date": "2024-03-22",
+      "country": "AU",
+      "barcode": "196871992916",
+      "formats": "Digital Media + Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "971f1fcf-8bed-431f-a025-cf35e1b39428",
+      "title": "Unreal Unearth",
+      "date": "2023-08-18",
+      "country": "",
+      "barcode": "00602455770585",
+      "formats": "Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "9cd89ba3-a77c-456f-b14d-91593cd14ca5",
+      "title": "Unreal Unearth Unending",
+      "date": "2024-12-06",
+      "country": "XE",
+      "barcode": "0602465619287",
+      "formats": "CD + CD"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "b59eaa49-3ad8-4631-9659-42a44bdd9c35",
+      "title": "Unreal Unearth: Unending",
+      "date": "2024-12-06",
+      "country": "",
+      "barcode": "602475462958",
+      "formats": "Digital Media + Digital Media + Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "c7989827-db95-4b43-9081-4c64d7cd9e99",
+      "title": "Unreal Unearth: Unending",
+      "date": "2024-12-06",
+      "country": "AU",
+      "barcode": "196872387544",
+      "formats": "Digital Media + Digital Media + Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "ccbc2788-cef7-4a4b-b33f-e7635221469e",
+      "title": "Unreal Unearth",
+      "date": "2023-08-18",
+      "country": "AU",
+      "barcode": "196871101493",
+      "formats": "Digital Media"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "ed1eb34f-f71e-4a08-b47c-e76ad4d47962",
+      "title": "Unreal Unearth",
+      "date": "2023-08-18",
+      "country": "US",
+      "barcode": "196588162428",
+      "formats": "CD"
+    },
+    {
+      "group": "Unreal Unearth",
+      "id": "f0fb1914-ae4c-4951-b93e-94e23a1e1247",
+      "title": "Unreal Unearth",
+      "date": "2023-08-18",
+      "country": "XW",
+      "barcode": "",
+      "formats": "Digital Media"
+    }
+  ],
+  "discogsVinyl": [
+    {
+      "discogsId": 28053432,
+      "title": "Unreal Unearth",
+      "country": "Europe",
+      "year": 2023,
+      "catno": "5523805",
+      "label": "Island Records",
+      "format": "LP, Album",
+      "barcodes": [
+        "602455238054"
+      ]
+    },
+    {
+      "discogsId": 28019751,
+      "title": "Unreal Unearth",
+      "country": "US",
+      "year": 2023,
+      "catno": "19658805581",
+      "label": "Columbia",
+      "format": "LP, Album",
+      "barcodes": [
+        "196588055812"
+      ]
+    },
+    {
+      "discogsId": 28020819,
+      "title": "Unreal Unearth",
+      "country": "US",
+      "year": 2023,
+      "catno": "196588278419",
+      "label": "Columbia",
+      "format": "LP, Album",
+      "barcodes": [
+        "196588278419"
+      ]
+    },
+    {
+      "discogsId": 28006518,
+      "title": "Unreal Unearth",
+      "country": "UK & Europe",
+      "year": 2023,
+      "catno": "5523814",
+      "label": "Island Records",
+      "format": "LP, Album, Limited Edition",
+      "barcodes": [
+        "602455238146"
+      ]
+    },
+    {
+      "discogsId": 28352659,
+      "title": "Unreal Unearth / Greatest Hits",
+      "country": "Europe",
+      "year": 2023,
+      "catno": "602455238115, 5523811",
+      "label": "Island Records",
+      "format": "LP, Album, Limited Edition, Mispress",
+      "barcodes": [
+        "602455238115"
+      ]
+    },
+    {
+      "discogsId": 28016454,
+      "title": "Unreal Unearth ",
+      "country": "Germany",
+      "year": 2023,
+      "catno": "Hozier - Unreal Unearth OS - Ltd.",
+      "label": "Columbia",
+      "format": "LP, Album, Limited Edition",
+      "barcodes": [
+        "0602458415902"
+      ]
+    },
+    {
+      "discogsId": 28003947,
+      "title": "Unreal Unearth",
+      "country": "Europe",
+      "year": 2023,
+      "catno": "602455238115, 5523811",
+      "label": "Island Records",
+      "format": "LP, Album, Limited Edition",
+      "barcodes": [
+        "602455238115"
+      ]
+    },
+    {
+      "discogsId": 28044522,
+      "title": "Unreal Unearth",
+      "country": "US",
+      "year": 2023,
+      "catno": "19658805581",
+      "label": "Columbia",
+      "format": "LP, Limited Edition",
+      "barcodes": [
+        "196588150715"
+      ]
+    },
+    {
+      "discogsId": 28017789,
+      "title": "Unreal Unearth",
+      "country": "US",
+      "year": 2023,
+      "catno": "19658805581",
+      "label": "Columbia",
+      "format": "LP, Album",
+      "barcodes": [
+        "196588150616"
+      ]
+    },
+    {
+      "discogsId": 28028973,
+      "title": "Unreal Unearth",
+      "country": "Europe",
+      "year": 2023,
+      "catno": "5544162",
+      "label": "Island Records",
+      "format": "LP, Limited Edition",
+      "barcodes": [
+        "602455441621"
+      ]
+    },
+    {
+      "discogsId": 28003845,
+      "title": "Unreal Unearth",
+      "country": "US",
+      "year": 2023,
+      "catno": "19658805581",
+      "label": "Columbia",
+      "format": "LP, Album, Stereo",
+      "barcodes": [
+        "196588150814"
+      ]
+    },
+    {
+      "discogsId": 32513688,
+      "title": "Unreal Unearth Unending",
+      "country": "USA & Canada",
+      "year": 2024,
+      "catno": "19802843931",
+      "label": "Columbia",
+      "format": "LP, Special Edition, Stereo",
+      "barcodes": [
+        "198028755115"
+      ]
+    },
+    {
+      "discogsId": 32489220,
+      "title": "Unreal Unearth Unending",
+      "country": "Worldwide",
+      "year": 2024,
+      "catno": "6561926",
+      "label": "Island Records",
+      "format": "LP, Album, Deluxe Edition",
+      "barcodes": [
+        "602465619263"
+      ]
+    },
+    {
+      "discogsId": 32492064,
+      "title": "Unreal Unearth Unending Companion Edition ",
+      "country": "UK & Europe",
+      "year": 2024,
+      "catno": "6561925",
+      "label": "Island Records",
+      "format": "12\", 33 ⅓ RPM, Album, Limited Edition",
+      "barcodes": [
+        "602465619256"
+      ]
+    },
+    {
+      "discogsId": 32555979,
+      "title": "Unreal Unearth Unending",
+      "country": "Worldwide",
+      "year": 2024,
+      "catno": "6561926",
+      "label": "Island Records",
+      "format": "LP, Album, Limited Edition, Special Edition, Stereo",
+      "barcodes": [
+        "198028439312"
+      ]
+    },
+    {
+      "discogsId": 32728368,
+      "title": "Unreal Unearth Unending (Companion Version)",
+      "country": "Germany",
+      "year": 2024,
+      "catno": "00602475424529",
+      "label": "Rubyworks Ltd.",
+      "format": "LP, Stereo",
+      "barcodes": [
+        "602475424529"
+      ]
+    },
+    {
+      "discogsId": 32520408,
+      "title": "Unreal Unearth Unending",
+      "country": "US",
+      "year": 2024,
+      "catno": "19802843931, 19802843921S1",
+      "label": "Columbia",
+      "format": "LP, Album, Deluxe Edition",
+      "barcodes": [
+        "198028439213"
+      ]
+    }
+  ],
+  "lookups": [
+    {
+      "barcode": "602455238054",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:602455238054"
+    },
+    {
+      "barcode": "0602455238054",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0602455238054"
+    },
+    {
+      "barcode": "00602455238054",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00602455238054"
+    },
+    {
+      "barcode": "196588055812",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:196588055812"
+    },
+    {
+      "barcode": "0196588055812",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0196588055812"
+    },
+    {
+      "barcode": "00196588055812",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00196588055812"
+    },
+    {
+      "barcode": "196588278419",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:196588278419"
+    },
+    {
+      "barcode": "0196588278419",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0196588278419"
+    },
+    {
+      "barcode": "00196588278419",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00196588278419"
+    },
+    {
+      "barcode": "602455238146",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:602455238146"
+    },
+    {
+      "barcode": "0602455238146",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0602455238146"
+    },
+    {
+      "barcode": "00602455238146",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00602455238146"
+    },
+    {
+      "barcode": "602455238115",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:602455238115"
+    },
+    {
+      "barcode": "0602455238115",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0602455238115"
+    },
+    {
+      "barcode": "00602455238115",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00602455238115"
+    },
+    {
+      "barcode": "602458415902",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:602458415902"
+    },
+    {
+      "barcode": "0602458415902",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0602458415902"
+    },
+    {
+      "barcode": "00602458415902",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00602458415902"
+    },
+    {
+      "barcode": "196588150715",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:196588150715"
+    },
+    {
+      "barcode": "0196588150715",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0196588150715"
+    },
+    {
+      "barcode": "00196588150715",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00196588150715"
+    },
+    {
+      "barcode": "196588150616",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:196588150616"
+    },
+    {
+      "barcode": "0196588150616",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0196588150616"
+    },
+    {
+      "barcode": "00196588150616",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00196588150616"
+    },
+    {
+      "barcode": "602455441621",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:602455441621"
+    },
+    {
+      "barcode": "0602455441621",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0602455441621"
+    },
+    {
+      "barcode": "00602455441621",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00602455441621"
+    },
+    {
+      "barcode": "196588150814",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:196588150814"
+    },
+    {
+      "barcode": "0196588150814",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0196588150814"
+    },
+    {
+      "barcode": "00196588150814",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00196588150814"
+    },
+    {
+      "barcode": "198028755115",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:198028755115"
+    },
+    {
+      "barcode": "0198028755115",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0198028755115"
+    },
+    {
+      "barcode": "00198028755115",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00198028755115"
+    },
+    {
+      "barcode": "602465619263",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:602465619263"
+    },
+    {
+      "barcode": "0602465619263",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0602465619263"
+    },
+    {
+      "barcode": "00602465619263",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00602465619263"
+    },
+    {
+      "barcode": "602465619256",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:602465619256"
+    },
+    {
+      "barcode": "0602465619256",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0602465619256"
+    },
+    {
+      "barcode": "00602465619256",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00602465619256"
+    },
+    {
+      "barcode": "198028439312",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:198028439312"
+    },
+    {
+      "barcode": "0198028439312",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0198028439312"
+    },
+    {
+      "barcode": "00198028439312",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00198028439312"
+    },
+    {
+      "barcode": "602475424529",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:602475424529"
+    },
+    {
+      "barcode": "0602475424529",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0602475424529"
+    },
+    {
+      "barcode": "00602475424529",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00602475424529"
+    },
+    {
+      "barcode": "198028439213",
+      "digits": 12,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:198028439213"
+    },
+    {
+      "barcode": "0198028439213",
+      "digits": 13,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:0198028439213"
+    },
+    {
+      "barcode": "00198028439213",
+      "digits": 14,
+      "checkDigitOk": true,
+      "mbReleasesFound": 0,
+      "appResults": 0,
+      "hiddenNonVinyl": 0,
+      "query": "barcode:00198028439213"
+    }
+  ]
+}
