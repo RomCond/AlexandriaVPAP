@@ -15,13 +15,20 @@ const firebaseError = (code) => Object.assign(new Error(`Firebase: ${code}`), { 
 // and the access records. The owner is OWNER, as the rules would name it.
 // `watchers` are the listeners on version documents, each { id, onVersions, onError }. Each new
 // version document goes to its account's listeners at once, before the transaction that wrote it
-// returns, which is the soonest Firebase could send it.
+// returns, which is the soonest Firebase could send it. `settings` is the owner's switch in
+// settings/sync, and setSettings sends a new one to every listener on it.
 function memoryServer() {
   const buckets = new Map();
   const versions = new Map();
   const server = {
     access: new Map(),
     watchers: new Set(),
+    settings: null,
+    settingsWatchers: new Set(),
+    setSettings(value) {
+      server.settings = value;
+      for (const watcher of [...server.settingsWatchers]) watcher(value && { ...value });
+    },
     bucketsOf: (id) => buckets.get(id) || buckets.set(id, new Map()).get(id),
     versionsOf: (id) => versions.get(id) || null,
     setVersions(id, value) {
@@ -160,6 +167,33 @@ function memoryService({ account = OWNER, server = memoryServer() } = {}) {
     async withdrawAccess() {
       if ((mine() || {}).status !== 'pending') deny();
       server.access.delete(service.user.id);
+    },
+    // A listener on settings/sync. Every signed-in account may read it. Its first snapshot comes a moment
+    // later and counts as one read in `settingsReads`. Set `failSettings` to refuse it with that error,
+    // as rules from before the setting do.
+    failSettings: null,
+    settingsReads: 0,
+    settingsStarts: 0,
+    watchSettings(onSettings, onError) {
+      service.settingsStarts += 1;
+      if (service.failSettings) {
+        const failure = service.failSettings;
+        queueMicrotask(() => onError(failure));
+        return () => {};
+      }
+      const watcher = (value) => {
+        service.settingsReads += 1;
+        onSettings(value);
+      };
+      server.settingsWatchers.add(watcher);
+      queueMicrotask(() => {
+        if (server.settingsWatchers.has(watcher)) watcher(server.settings && { ...server.settings });
+      });
+      return () => server.settingsWatchers.delete(watcher);
+    },
+    async writeSettings({ paused }) {
+      if (!isOwner()) deny();
+      server.setSettings({ paused, pausedAt: new Date().toISOString() });
     },
     async decideAccess(id, status) {
       service.decisions = (service.decisions || 0) + 1;
@@ -758,11 +792,12 @@ function fakeEnvironment() {
 
 // A signed-in device of `account` whose page has just opened, with automatic syncing.
 // `live: false` gives it a service without watchVersions, which syncs as the app did before live updates.
-async function autoDevice({ account = OWNER, server = memoryServer(), env = fakeEnvironment(), live = true } = {}) {
+async function autoDevice({ account = OWNER, server = memoryServer(), env = fakeEnvironment(), live = true, prepare = null } = {}) {
   const store = S.createStore(S.memoryStorage());
   const service = memoryService({ account, server });
   service.user = account;
   if (!live) delete service.watchVersions;
+  if (prepare) prepare(service);
   const watches = live ? countWatches(service) : null;
   const sync = Sync.startSync(store, { service, auto: env });
   await settle();
@@ -1302,4 +1337,127 @@ test('a listener that fails waits for the next sync, view or reconnect to start 
   pc.store.add({ artist: 'Can', title: 'Tago Mago' });
   await pc.env.advance(Sync.AUTO.CHANGE_DELAY);
   assert.deepEqual([watches.starts, pc.sync.state.live, server.watchersOf(OWNER.id)], [2, true, 1], 'a sync that works starts it again');
+});
+
+// ---- Paused by the owner ----
+
+const bucketsHold = (server, id, title) => [...server.bucketsOf(id).values()].some((bucket) => bucket.state.includes(title));
+
+test('while sync is paused, a device reads and writes no buckets and does not listen, then syncs its changes on resume', async () => {
+  const server = memoryServer();
+  server.setSettings({ paused: true, pausedAt: '2026-11-01T10:00:00.000Z' });
+  server.access.set(ANA.id, { id: ANA.id, status: 'approved' });
+  const ana = await autoDevice({ account: ANA, server });
+  assert.deepEqual([ana.sync.state.access, ana.sync.state.paused, ana.sync.state.pausedAt, ana.sync.state.live], ['approved', true, '2026-11-01T10:00:00.000Z', false]);
+  assert.deepEqual([ana.syncs(), ana.service.reads.length, ana.watches.starts, server.watchersOf(ANA.id)], [0, 0, 0, 0], 'no bucket reads, no writes, no listener');
+
+  ana.store.add({ artist: 'Can', title: 'Tago Mago' });
+  assert.equal(ana.sync.state.waiting, true, 'the change waits on the device');
+  await ana.env.advance(3600000);
+  await ana.env.fire('hidden');
+  await ana.env.fire('visible');
+  await ana.env.fire('offline');
+  await ana.env.fire('online');
+  await ana.sync.syncNow();
+  await ana.env.advance(3600000);
+  assert.deepEqual([ana.syncs(), ana.service.reads.length, ana.watches.starts], [0, 0, 0], 'no automatic sync, view, reconnect or Sync now syncs while paused');
+  assert.deepEqual([ana.sync.state.phase, ana.sync.state.problem, ana.sync.state.waiting], ['idle', null, true]);
+  assert.deepEqual(titles(ana.store), ['Tago Mago'], 'local use goes on');
+
+  server.setSettings({ paused: false, pausedAt: '2026-11-01T11:00:00.000Z' });
+  await ana.env.advance(0);
+  assert.deepEqual([ana.sync.state.paused, ana.syncs(), ana.sync.state.waiting, ana.sync.state.live], [false, 1, false, true], 'resuming syncs at once and listens again');
+  assert.ok(bucketsHold(server, ANA.id, 'Tago Mago'), 'the change made while paused reached Firebase');
+});
+
+test('pausing while the page is open stops syncing at once, and changes from both sides merge on resume', async () => {
+  const server = memoryServer();
+  const pc = await autoDevice({ server });
+  const phone = await autoDevice({ server });
+  assert.deepEqual([pc.syncs(), phone.syncs(), server.watchersOf(OWNER.id)], [1, 1, 2]);
+
+  pc.store.add({ artist: 'Steely Dan', title: 'Aja' });
+  await pc.env.advance(1000);
+  server.setSettings({ paused: true, pausedAt: '2026-11-01T10:00:00.000Z' });
+  await settle();
+  assert.deepEqual([pc.sync.state.paused, pc.sync.state.live, server.watchersOf(OWNER.id)], [true, false, 0]);
+  await pc.env.advance(Sync.AUTO.CHANGE_MAX_WAIT * 2);
+  phone.store.add({ artist: 'Can', title: 'Tago Mago' });
+  await phone.env.advance(Sync.AUTO.CHANGE_MAX_WAIT * 2);
+  assert.deepEqual([pc.syncs(), phone.syncs()], [1, 1], 'the sync that was due is cancelled, and new changes wait');
+
+  server.setSettings({ paused: false, pausedAt: '2026-11-01T11:00:00.000Z' });
+  await pc.env.advance(0);
+  await phone.env.advance(0);
+  await pc.env.advance(Sync.AUTO.LIVE_DELAY);
+  await phone.env.advance(Sync.AUTO.LIVE_DELAY);
+  assert.deepEqual(titles(pc.store), ['Aja', 'Tago Mago']);
+  assert.deepEqual(titles(phone.store), ['Aja', 'Tago Mago']);
+  assert.deepEqual([pc.sync.state.waiting, phone.sync.state.waiting], [false, false]);
+});
+
+test('only the owner can pause, and pausing stops the owner too', async () => {
+  const server = memoryServer();
+  server.access.set(ANA.id, { id: ANA.id, status: 'approved' });
+  const owner = await autoDevice({ server });
+  const ana = await autoDevice({ account: ANA, server });
+  assert.deepEqual([owner.syncs(), ana.syncs()], [1, 1]);
+
+  await ana.sync.setPaused(true);
+  assert.deepEqual([server.settings, ana.sync.state.paused], [null, false], 'a friend has no switch');
+  await assert.rejects(ana.service.writeSettings({ paused: true }), { code: 'permission-denied' });
+
+  await owner.sync.setPaused(true);
+  assert.equal(server.settings.paused, true);
+  assert.deepEqual([owner.sync.state.paused, ana.sync.state.paused, owner.sync.state.phase], [true, true, 'idle']);
+  owner.store.add({ artist: 'Steely Dan', title: 'Aja' });
+  ana.store.add({ artist: 'Can', title: 'Tago Mago' });
+  await owner.env.advance(3600000);
+  await ana.env.advance(3600000);
+  await owner.sync.syncNow();
+  assert.deepEqual([owner.syncs(), ana.syncs()], [1, 1], "the owner's own sync stops too");
+
+  await owner.sync.setPaused(false);
+  await owner.env.advance(0);
+  await ana.env.advance(0);
+  assert.deepEqual([server.settings.paused, owner.sync.state.paused, ana.sync.state.paused], [false, false, false]);
+  assert.deepEqual([owner.syncs(), ana.syncs()], [2, 2]);
+  assert.ok(bucketsHold(server, OWNER.id, 'Aja') && bucketsHold(server, ANA.id, 'Tago Mago'));
+});
+
+test('a refused read of the setting counts as not paused, and the next access check tries again', async () => {
+  const server = memoryServer();
+  server.setSettings({ paused: true });
+  const pc = await autoDevice({ server, prepare: (service) => { service.failSettings = firebaseError('permission-denied'); } });
+  assert.deepEqual([pc.sync.state.paused, pc.sync.state.problem, pc.syncs(), pc.sync.state.live], [false, null, 1, true], 'syncs as before the setting existed');
+  pc.store.add({ artist: 'Can', title: 'Tago Mago' });
+  await pc.env.advance(Sync.AUTO.CHANGE_DELAY);
+  assert.deepEqual([pc.syncs(), pc.service.settingsStarts], [2, 1], 'an automatic sync does not ask again');
+  pc.service.failSettings = null;
+  await pc.sync.syncNow();
+  assert.deepEqual([pc.service.settingsStarts, pc.sync.state.paused, pc.syncs()], [2, true, 2], 'Sync now asks again, and finds sync paused');
+});
+
+test('the setting costs one read per page open, however long the page stays open', async () => {
+  const server = memoryServer();
+  server.access.set(ANA.id, { id: ANA.id, status: 'approved' });
+  server.access.set(BEN.id, { id: BEN.id, status: 'pending' });
+  const ana = await autoDevice({ account: ANA, server });
+  const ben = await autoDevice({ account: BEN, server });
+  assert.deepEqual([ana.service.settingsReads, ben.service.settingsStarts], [1, 0], 'an account that does not sync never reads it');
+  for (let i = 0; i < 5; i++) {
+    ana.store.add({ artist: 'Can', title: `Album ${i}` });
+    await ana.env.advance(Sync.AUTO.CHANGE_DELAY);
+  }
+  await ana.env.fire('hidden');
+  await ana.env.advance(Sync.AUTO.HIDDEN_GRACE * 3);
+  await ana.env.fire('visible');
+  await ana.sync.syncNow();
+  await ana.env.advance(3600000);
+  assert.deepEqual([ana.service.settingsReads, ana.service.settingsStarts], [1, 1]);
+  server.setSettings({ paused: true });
+  server.setSettings({ paused: false });
+  assert.equal(ana.service.settingsReads, 3, 'each turn of the switch is one more');
+  await ana.sync.signOut();
+  assert.equal(server.settingsWatchers.size, 0, 'signing out stops the listener');
 });
