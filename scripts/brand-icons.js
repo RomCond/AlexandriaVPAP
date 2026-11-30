@@ -1,7 +1,7 @@
 /*
  * Draws the Temple logo and writes the app's icon files from it:
  *
- *   icons/favicon.svg            the browser tab icon
+ *   icons/favicon.svg            the browser tab icon, with its own light and dark colors
  *   apple-touch-icon.png         180px, for the iPhone home screen
  *   icons/icon-192.png           192px and 512px, for the web app manifest
  *   icons/icon-512.png
@@ -10,83 +10,74 @@
  *
  * Run it from the project folder with `node scripts/brand-icons.js`. It renders each image in
  * Chromium with Playwright and needs a connection to load Unbounded from Google Fonts for the
- * link preview. The header logo in index.html is the same drawing with CSS colors, kept in step
- * by hand.
- *
- * Pass --preview <dir> to write the two home-screen backgrounds that were compared, side by side,
- * without changing the icon files.
+ * link preview. `node scripts/brand-icons.js --header` prints the header logo markup for
+ * index.html, which takes its colors from the --logo-* variables in css/styles.css.
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..');
 
-const LIGHT = { record: '#11141c', edge: null, groove: '#2c3244', blue: '#1f4dff' };
-const BLUE = '#1f4dff';
-const OFF_WHITE = '#f3f5fb';
-
-// The Temple in a 64 x 64 viewBox. The drawing spans x 4.5 to 59.5 and y 7 to 59.
-function temple(colors, { id = 'temple-roof', label, beam } = {}) {
-  const c = { ...colors, label: label || colors.blue, beam: beam || colors.blue };
-  const roof = 'M7 32A25 25 0 0 1 57 32Z';
-  const grooves = [10.5, 12.6, 14.7, 16.8, 18.9, 21, 23.1].map((r) => `<circle cx="32" cy="32" r="${r}"/>`).join('');
-  const columns = [11, 21.5, 37.5, 48].map((x) =>
-    `<rect x="${x - 0.8}" y="37.8" width="6.6" height="1.6" rx=".4"/>` +
-    `<rect x="${x}" y="39.4" width="5" height="11"/>` +
-    `<rect x="${x - 0.8}" y="50.4" width="6.6" height="1.4" rx=".4"/>`).join('');
-  return `<clipPath id="${id}"><path d="${roof}"/></clipPath>` +
-    `<path d="${roof}" fill="${c.record}"${c.edge ? ` stroke="${c.edge}" stroke-width=".9"` : ''}/>` +
-    `<g clip-path="url(#${id})" fill="none" stroke="${c.groove}" stroke-width=".5">${grooves}</g>` +
-    '<path d="M14 22A20 20 0 0 1 24 13.5" stroke="#fff" stroke-opacity=".28" stroke-width="1.1" fill="none" stroke-linecap="round"/>' +
-    `<path d="M23.5 32A8.5 8.5 0 0 1 40.5 32Z" fill="${c.label}"/>` +
-    `<circle cx="32" cy="31.2" r=".9" fill="${c.record}"/>` +
-    `<g fill="${c.beam}"><rect x="6" y="33" width="52" height="3.6" rx=".8"/>${columns}` +
-    '<rect x="4.5" y="53" width="55" height="3.4" rx=".8"/>' +
-    '<rect x="7.5" y="56.4" width="49" height="2.6" rx=".6" fill-opacity=".6"/></g>';
-}
-
-// A square icon: the Temple centred on a background. `side` is the width of the square in logo
-// units; the drawing is 55 wide, so a larger side leaves more room around it.
-function iconSvg({ side, background, colors, beam }) {
-  const x = 32 - side / 2;
-  const y = 33 - side / 2; // the drawing's middle is at (32, 33)
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${side} ${side}">` +
-    `<rect x="${x}" y="${y}" width="${side}" height="${side}" fill="${background}"/>` +
-    `${temple(colors, { beam, label: beam })}</svg>`;
-}
-
-// The two home-screen backgrounds that were compared. The chosen one is BLUE_TILE: a white temple
-// under a dark record on Alexandria blue.
-const BLUE_TILE = { background: BLUE, colors: { ...LIGHT, record: '#11141c' }, beam: '#ffffff' };
-const LIGHT_TILE = { background: OFF_WHITE, colors: LIGHT };
+// The logo's colors. The building is a soft blue; the record stays dark. There is no white.
+const DARK = { record: '#2c3449', groove: '#414b66', blue: '#6e92ff' };
+const LIGHT = { record: '#1a1f2c', groove: '#2c3244', blue: '#5b85ff' };
+// The tab icon's record is lighter in dark mode so it shows on a dark tab bar at 16px.
+const FAVICON_DARK = { record: '#3b4560', groove: '#55607e', blue: '#6e92ff' };
+const BACKGROUND = '#07090f'; // the app's dark background
+const TILE = '#10131c'; // the app's dark surface, behind the home-screen icon
 
 /*
- * The tab icon, redrawn on a 16 x 16 pixel grid so it stays sharp at 16px and 32px. The viewBox is
- * 4 4 56 56, so a pixel at 16px is 3.5 units and every edge falls on a whole pixel. Grooves, shine,
- * spindle and the lower step are left out, since they would blur into grey at this size, and the
- * columns are one pixel wide. The record stays one pixel clear of the beam as in the full logo,
- * which makes it a little narrower than the beam. In dark mode a lighter rim keeps the record
- * visible on a dark tab bar.
+ * The Temple in a 32 x 32 viewBox: half a record with two grooves, a label and a spindle, over a
+ * beam, four columns with slim capitals and bases, and a floor. It spans x 2 to 30 and y 2 to 30.
+ * Straight edges fall on whole units, so the tab icon is sharp at 32px and close to it at 16px.
+ * `c` maps record, groove and blue to colors, either values or var(...) references.
  */
+function temple(c, { id = 'temple-roof', groupId } = {}) {
+  const roof = 'M5 13A11 11 0 0 1 27 13Z';
+  const fill = (v) => (v.startsWith('var(') ? `style="fill:${v}"` : `fill="${v}"`);
+  const stroke = (v) => (v.startsWith('var(') ? `style="stroke:${v}"` : `stroke="${v}"`);
+  const columns = [6, 11, 19, 24].map((x) =>
+    `<rect x="${x - 1}" y="16" width="4" height="1" rx=".3"/>` +
+    `<rect x="${x}" y="17" width="2" height="10"/>` +
+    `<rect x="${x - 1}" y="27" width="4" height="1" rx=".3"/>`).join('');
+  return `<clipPath id="${id}"><path d="${roof}"/></clipPath>` +
+    `<g${groupId ? ` id="${groupId}"` : ''}>` +
+    `<path d="${roof}" ${fill(c.record)}/>` +
+    `<g clip-path="url(#${id})" fill="none" ${stroke(c.groove)} stroke-width=".5"><circle cx="16" cy="13" r="6.6"/><circle cx="16" cy="13" r="8.8"/></g>` +
+    `<g ${fill(c.blue)}><path d="M12 13A4 4 0 0 1 20 13Z"/>` +
+    `<rect x="3" y="14" width="26" height="2" rx=".4"/>${columns}<rect x="2" y="28" width="28" height="2" rx=".4"/></g>` +
+    `<circle cx="16" cy="12.4" r=".6" ${fill(c.record)}/></g>`;
+}
+
+// A square icon: the Temple centred on the dark tile. `side` is the square's width in logo units;
+// the drawing is 28 wide and 28 tall, centred on (16, 16).
+function iconSvg(side) {
+  const o = 16 - side / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${o} ${o} ${side} ${side}">` +
+    `<rect x="${o}" y="${o}" width="${side}" height="${side}" fill="${TILE}"/>${temple(DARK)}</svg>`;
+}
+
 function faviconSvg() {
-  const columns = [11, 21.5, 39, 49.5].map((x) => `<rect x="${x}" y="39" width="3.5" height="14"/>`).join('');
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 56 56">' +
-    '<style>.e,.r{fill:#11141c}.b{fill:#1f4dff}@media (prefers-color-scheme:dark){.r{fill:#1a1f2c}.e{fill:#59617a}.b{fill:#5b82ff}}</style>' +
-    '<path class="e" d="M9.25 32a22.75 22.75 0 0 1 45.5 0z"/>' +
-    '<path class="r" d="M11 32a21 21 0 0 1 42 0z"/>' +
-    `<g class="b"><path d="M25 32a7 7 0 0 1 14 0z"/><rect x="7.5" y="35.5" width="49" height="3.5"/>${columns}` +
-    '<rect x="4" y="53" width="56" height="3.5"/></g></svg>\n';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+    '<style>.d{display:none}@media (prefers-color-scheme:dark){.l{display:none}.d{display:inline}}</style>' +
+    `<g class="l">${temple(LIGHT, { id: 'roof-l' })}</g><g class="d">${temple(FAVICON_DARK, { id: 'roof-d' })}</g></svg>\n`;
+}
+
+function headerSvg() {
+  return '<svg viewBox="0 0 32 32" class="logo" aria-hidden="true" focusable="false"><defs>' +
+    temple({ record: 'var(--logo-record)', groove: 'var(--logo-groove)', blue: 'var(--logo-blue)' }, { id: 'logo-roof', groupId: 'logo-record' })
+      .replace('</clipPath>', '</clipPath></defs>') +
+    '</svg>';
 }
 
 function ogHtml() {
-  const logo = `<svg viewBox="0 0 64 64" width="270" height="270">${temple({ ...LIGHT, record: '#11141c' }, { beam: '#ffffff', label: '#ffffff' })}</svg>`;
+  const logo = `<svg viewBox="0 0 32 32" width="280" height="280">${temple(DARK)}</svg>`;
   return `<!doctype html><html><head>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Inter:wght@400&display=block">
 <style>
-  body { margin: 0; width: 1200px; height: 630px; background: ${BLUE}; display: flex; align-items: center; justify-content: center; gap: 48px; color: #fff; }
-  .name { font: 600 76px/1 Unbounded, sans-serif; letter-spacing: 0.12em; }
-  .line { font: 400 32px/1.35 Inter, sans-serif; margin-top: 26px; opacity: .88; letter-spacing: 0; }
+  body { margin: 0; width: 1200px; height: 630px; background: ${BACKGROUND}; display: flex; align-items: center; justify-content: center; gap: 52px; }
+  .name { font: 600 76px/1 Unbounded, sans-serif; letter-spacing: 0.12em; color: #eef1f8; }
+  .line { font: 400 32px/1.35 Inter, sans-serif; margin-top: 26px; color: #9aa3b8; }
 </style></head><body>${logo}<div><div class="name">ALEXANDRIA</div><div class="line">Your vinyl collection, wishlist<br>and what's missing</div></div></body></html>`;
 }
 
@@ -98,25 +89,19 @@ async function renderSvg(browser, svg, size, file) {
 }
 
 async function main() {
+  const { chromium } = require('playwright');
   const browser = await chromium.launch();
   try {
-    const previewDir = process.argv[2] === '--preview' ? process.argv[3] : null;
-    if (previewDir) {
-      fs.mkdirSync(previewDir, { recursive: true });
-      await renderSvg(browser, iconSvg({ side: 76, ...BLUE_TILE }), 180, path.join(previewDir, 'tile-blue.png'));
-      await renderSvg(browser, iconSvg({ side: 76, ...LIGHT_TILE }), 180, path.join(previewDir, 'tile-light.png'));
-      return;
-    }
     fs.mkdirSync(path.join(ROOT, 'icons'), { recursive: true });
     fs.writeFileSync(path.join(ROOT, 'icons/favicon.svg'), faviconSvg());
     // Home-screen icons fill the square; iOS and Android round the corners themselves.
-    const tile = iconSvg({ side: 76, ...BLUE_TILE });
+    const tile = iconSvg(40);
     await renderSvg(browser, tile, 180, path.join(ROOT, 'apple-touch-icon.png'));
     await renderSvg(browser, tile, 192, path.join(ROOT, 'icons/icon-192.png'));
     await renderSvg(browser, tile, 512, path.join(ROOT, 'icons/icon-512.png'));
     // Android may crop a maskable icon to a circle of 80% of its width, so the whole drawing,
-    // corner to corner, fits inside that circle.
-    await renderSvg(browser, iconSvg({ side: 100, ...BLUE_TILE }), 512, path.join(ROOT, 'icons/icon-maskable-512.png'));
+    // corner to corner (a half diagonal of about 20 units), fits inside that circle.
+    await renderSvg(browser, iconSvg(52), 512, path.join(ROOT, 'icons/icon-maskable-512.png'));
 
     const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
     await page.setContent(ogHtml(), { waitUntil: 'networkidle' });
@@ -129,11 +114,15 @@ async function main() {
   }
 }
 
-module.exports = { temple, iconSvg, faviconSvg, BLUE_TILE, LIGHT_TILE };
+module.exports = { temple, iconSvg, faviconSvg, headerSvg, DARK, LIGHT, BACKGROUND, TILE };
 
 if (require.main === module) {
-  main().catch((err) => {
-    console.error(err);
-    process.exitCode = 1;
-  });
+  if (process.argv[2] === '--header') {
+    process.stdout.write(`${headerSvg()}\n`);
+  } else {
+    main().catch((err) => {
+      console.error(err);
+      process.exitCode = 1;
+    });
+  }
 }
