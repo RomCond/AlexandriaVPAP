@@ -1,6 +1,6 @@
 // Offline. Counts the requests each loading strategy needs for each measured artist, and checks
 // what each one gets right, using the releases the live runs recorded in data/.
-//   node scripts/discography-speed/simulate.mjs
+//   node docs/investigations/discography-speed/simulate.mjs
 // No network. The app's getDiscography from before the change (old-musicbrainz.js) runs against a
 // fake MusicBrainz built from the complete release lists, so its request count comes from real code.
 // Live runs of the new loader (data/<slug>-new.json.gz) are checked against the same lists.
@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 // The loader as it was before the change: the baseline every option is compared with.
 const mb = require('./old-musicbrainz.js');
-const S = require('../../js/store.js');
+const S = require('../../../js/store.js');
 
 const GAP_S = 1.1;
 const LAST_YEAR = 2027; // the app searches up to next year
@@ -125,8 +125,6 @@ async function appDiscography(artist, groups, releases) {
 
 // ---------- Splitting a search until every part fits on one page of 100 ----------
 
-const FORMAT_SPLIT = ['vinyl', '12vinyl', '7vinyl', '10vinyl'];
-
 // Requests to collect every release of a kind with no paging, halving year ranges from the full span
 // (the app's current shape), or starting from decades (what complete-search.mjs did live).
 function splitCost(releases, { kind = 'vinyl', terms, start = 'halving' } = {}) {
@@ -137,7 +135,7 @@ function splitCost(releases, { kind = 'vinyl', terms, start = 'halving' } = {}) 
   };
   const leaf = (part) => {
     // A year with more than 100: one query per format, then per country (estimated as 3 parts).
-    for (const format of kind === 'vinyl' ? (terms || FORMAT_SPLIT) : []) {
+    for (const format of kind === 'vinyl' ? (terms || VINYL_TERMS) : []) {
       if (count({ ...part, terms: [format] }) > 100) requests += 3;
     }
   };

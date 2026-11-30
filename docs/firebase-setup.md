@@ -207,7 +207,7 @@ A friend's sync costs more because the rules look up the friend's access documen
 
 As a rough guide, a person who opens or switches back to the app 20 times a day and makes 30 changes uses about 180 reads a day, or about 300 for a friend. Each change another device makes while the app is open adds about 3 reads for you, or about 9 for a friend. The free reads cover about 150 people at that pace. If they run out, the app says so and stops syncing on its own, and sync works again the next day. The Firebase console shows the day's reads under **Firestore Database**, on the **Usage** tab.
 
-`scripts/sync-reads/measure.js` measures these numbers in the emulator, for this version and the one before it, and the listener's in this version.
+`docs/investigations/sync-reads/measure.js` measures these numbers in the emulator, for this version and the one before it, and the listener's in this version.
 
 ## Update the rules after an app update
 

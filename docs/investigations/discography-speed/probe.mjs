@@ -1,5 +1,5 @@
 // Single live requests, one at a time, for questions one response answers.
-//   NODE_USE_ENV_PROXY=1 node scripts/discography-speed/probe.mjs <probes.json>
+//   NODE_USE_ENV_PROXY=1 node docs/investigations/discography-speed/probe.mjs <probes.json>
 // probes.json is [{ name, path, params }]. Every attempt goes to data/probes.jsonl, each response
 // body to data/raw/<name>.json (not committed), and a summary of each to data/probes.json.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

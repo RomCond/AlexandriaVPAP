@@ -419,7 +419,7 @@
     }
 
     let lastSynced = 0;
-    let failedLast = false; // the last step failed
+    let failedLast = false;
     async function syncStep() {
       if (state.paused) return;
       const seen = changes;

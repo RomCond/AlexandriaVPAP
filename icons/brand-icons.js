@@ -8,9 +8,9 @@
  *   icons/icon-maskable-512.png  512px with the logo inside the safe circle, for Android
  *   icons/og-image.png           1200 x 630 link preview
  *
- * Run it from the project folder with `node scripts/brand-icons.js`. It renders each image in
+ * Run it from the project folder with `node icons/brand-icons.js`. It renders each image in
  * Chromium with Playwright and needs a connection to load Unbounded from Google Fonts for the
- * link preview. `node scripts/brand-icons.js --header` prints the header logo markup for
+ * link preview. `node icons/brand-icons.js --header` prints the header logo markup for
  * index.html, which takes its colors from the --logo-* variables in css/styles.css.
  */
 const fs = require('node:fs');

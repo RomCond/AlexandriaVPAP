@@ -1,7 +1,7 @@
 // Collects every vinyl and deluxe release of an artist through search, splitting each query until
 // it has at most 100 results. A query that fits in one page is complete. Paging deeper is not:
 // MusicBrainz returns results that tie on score in a different order from one request to the next.
-//   NODE_USE_ENV_PROXY=1 node scripts/discography-speed/complete-search.mjs <artist-mbid> <slug>
+//   NODE_USE_ENV_PROXY=1 node docs/investigations/discography-speed/complete-search.mjs <artist-mbid> <slug>
 // Writes data/<slug>-complete.json.gz: every query with its count, and every release found.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';

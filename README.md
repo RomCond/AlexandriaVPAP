@@ -1,24 +1,88 @@
 # Alexandria
 
-Alexandria is a small web app that tracks the vinyl records you own and the ones you're looking for.
+Alexandria is a small web app for your vinyl records. It keeps a list of the records you own and the ones you're looking for, picks one to play at random, and shows which albums from an artist's discography you don't have yet. It runs in the browser with no build step and no server of its own. Record data comes from [MusicBrainz](https://musicbrainz.org) and covers from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no API key.
 
-- **Add records fast.** One search box takes part of an album or artist name, like "ok comp" or "radiohead kid". It also takes the barcode from the sleeve. Matches show as you type. Records that match every word come first, a small typo still matches, and a well-known album ranks above an obscure one with the same name. When what you type starts or ends with an artist's name, a line above the results, like "Radiohead · Artist · See all albums", opens that artist's discography. Search lists only vinyl. Each album or single that came out on vinyl gets one line, however many pressings it has. Studio albums show even when MusicBrainz lists no vinyl pressing for them, marked "Vinyl not confirmed". A barcode for a CD or cassette gets a message saying so instead of a result. MusicBrainz is missing many vinyl pressings, so for a barcode it has no release for, the app asks [Discogs](https://www.discogs.com) what the record is and searches for that artist and album instead. When MusicBrainz has nothing under that name either, the app fills in **Add it by hand** with what Discogs says. See [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know). Search includes LPs and 12" records, and leaves out 45s (7") and 10" records unless you tick **Include 45s and 10" records** on the Add page. The **45s and 10"** chip in the discography is the same setting. One tap adds a record, and the app fills in its year and cover art. You can add anything that isn't in the database by hand. You keep one copy per album, so an album you already have shows "In collection" instead of an Add button. A deluxe edition counts as its own album.
-- **Scan a barcode.** On a phone, tap **Scan barcode** on the Add page and point the camera at the barcode on the sleeve. The app searches for it as if you had typed the numbers. The button shows in any browser that lets the page use the camera. If you block the camera, the app says how to allow it. If it reads nothing for 8 seconds, it suggests how to hold the record.
-- **Import what you have.** If your records are already in a note or a spreadsheet, tap **Import** on the Collection page. Paste a list with one record per line, like `Steely Dan - Aja`, or choose a file: a text list, an Excel or CSV spreadsheet, or a backup from this app. The app adds the records all at once, then looks each one up on MusicBrainz in the background for its cover, year and spelling. See [Importing records](#importing-records).
-- **Browse your collection.** The buttons next to the search box switch between covers, three across on a phone, and a slim list. The app remembers your choice. The collection groups records under the first letter of the artist's name, ignoring a leading "The". On a list of more than 20 records sorted by artist or title, a strip of letters shows on the right side. Tap a letter, or slide a finger along the strip, to jump to it. **Filter** opens the format filter and the sort order: artist, recently added, year (grouped by decade), genre or title. Sorted by genre, records group under their genre and sort by artist within it. See [Genres](#genres). Tap a record to edit or delete it, or to open the artist's discography.
-- **Look at a record.** **Details** opens a record's own page: at the top of its edit screen, beside **Pick another** on the Random page, and beside **Remove** on wishlist rows. The page shows the sleeve with the record pulled out, in its vinyl's color and with its label. Tap the artwork to put the record back in the sleeve, again to show the record on its own, and again to show both. Below come the title, the artist (a link to the discography), year, format, sides, running time and genres, then your pressing's facts (release date and country, label, catalog number, barcode, format and vinyl color), the tracklist with two sides to a row, the credits, your notes, photos of the sleeve and labels, and links to Discogs, Wikipedia and MusicBrainz. **Move to wishlist** and **Delete** sit at the bottom; Delete takes you back with Undo. The page is its own address, `#record/<id>`, so Back, Android's back gesture and the browser's back button return to the same spot in the list, and Random keeps its pick. When you haven't said which pressing you have, the tracklist comes from the album's earliest vinyl pressing.
-- **Pick one at random.** You can limit the pick to a format or an artist. The app avoids repeating any of your last five picks. The background behind the pick is a gradient from the main color of its cover, and the top of a record's edit screen uses the same gradient.
-- **Show the vinyl's color.** The record beside the sleeve on the Random page is drawn in its vinyl's color, with its center label. In a record's edit screen, **Which pressing do I have?** lists the album's vinyl pressings from MusicBrainz with their date, country, label and catalog number, the color MusicBrainz notes for each, like "Blue marbled", and a photo of the disc where the Cover Art Archive has one. Photos load only as you scroll to them, and the list takes a filter. Picking your pressing colors the vinyl from that note and shows the pressing's own label: the photo cropped to the label where the app can find it in the photo, or else the label's color read from it. A record added by barcode already names its pressing, so the app looks up its colors after adding it. You can also pick the color yourself: black, a row of common colors or any other, as solid, splatter, marbled or clear. Your choice always wins over the pressing's, and **Auto** goes back to the pressing. Without a pressing or a color of your own, the vinyl is black and the label takes the cover's main color. MusicBrainz notes the color for about a third of vinyl pressings from 2010 on, and almost never before 2000, when nearly all records were black.
-- **See what you're missing.** Pick an artist, and the app compares their discography with your collection. It lists what you have and what you're missing, and **Copy list** puts the missing titles on your clipboard to take to the record store. Tap **Got it** when you find one, or **Wishlist** to save it for later.
+The app used to be called Record Catalog.
+
+## What it does
+
+- **Add records.** Type part of an album or artist name, or a barcode, and tap a result. The app fills in the year and cover. You can also scan the barcode with a phone's camera, or add a record by hand. For a barcode MusicBrainz doesn't know, the app asks Discogs what the record is. See [Adding records](#adding-records) and [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know).
+- **Import a list.** If your records are already in a note or a spreadsheet, tap **Import** on the Collection page and paste the list or choose the file. The app then looks each record up on MusicBrainz in the background. See [Importing records](#importing-records).
+- **Browse the collection.** The buttons next to the search box switch between covers, three across on a phone, and a slim list. The app remembers your choice. Records are grouped under the first letter of the artist's name, ignoring a leading "The". On a list of more than 20 records sorted by artist or title, a strip of letters shows on the right side. Tap a letter, or slide a finger along the strip, to jump to it. **Filter** opens the format filter and the sort order: artist, recently added, year (grouped by decade), genre or title. Sorted by genre, records group under their genre and sort by artist within it. See [Genres](#genres). Tap a record to edit or delete it, or to open the artist's discography.
+- **Look at a record.** **Details** opens a record's own page, with the sleeve and the record pulled out in its vinyl's color, the tracklist, credits, photos and links. See [Record pages](#record-pages).
+- **Pick one at random.** You can limit the pick to a format or an artist. The app avoids repeating any of your last five picks. The background behind the pick is a gradient from the main color of its cover, and the top of a record's edit screen uses the same gradient. The record beside the sleeve spins in its vinyl's color.
+- **Show the vinyl's color.** Pick your pressing from the album's vinyl pressings on MusicBrainz, or pick the color yourself. See [Vinyl colors and pressings](#vinyl-colors-and-pressings).
+- **See what you're missing.** Pick an artist, and the app compares their discography with your collection. It lists what you have and what you're missing, and **Copy list** puts the missing titles on your clipboard to take to the record store. Tap **Got it** when you find one, or **Wishlist** to save it for later. See [How the missing list works](#how-the-missing-list-works).
 - **Keep a wishlist.** The Collection tab switches between your records and your wishlist. Tap **Got it** on a wishlist record to move it into your collection. Adding a record any other way also takes it off the wishlist.
-
-Lookups use [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org). Both are free and need no API key. To read a cover's main color, the app needs the image server to allow cross-origin reads. If it doesn't, the app uses the record's placeholder color. The app reads each cover's color once and saves it with the record, and backups include it. It looks up a pressing's colors and label once too, keeps them with the record, and syncs them. A lookup doesn't count as a change you made, so a color you picked on another device always wins. Covers load at 500px in lists and the cover grid, and at 1200px for the random pick. Those sizes keep them sharp on phone screens. When the collection has already loaded a cover, or its color is already saved, the random pick shows the 500px cover first and fades the 1200px one in over it. A cover the collection has loaded shows straight away.
-
-Chrome on Android reads barcodes itself. Other browsers, such as Safari on iPhone and Firefox, can't, so the first scan in them loads the [barcode-detector](https://github.com/Sec-ant/barcode-detector) library from jsDelivr. That is a script and a WebAssembly file of about 15 KB and 410 KB compressed. The app asks for exact versions and gives the browser a SHA-384 hash for each file, so the browser refuses a file that has changed. The app fetches the WebAssembly file itself, rather than letting the library fetch it, so that the browser checks that hash too. If the library can't load, the app says so and tries again on the next scan.
+- **Sync between devices.** With a Firebase project set up, you sign in with Google and the same collection shows on your phone and your computer. The owner can pause sync for everyone. See [Sync between devices](#sync-between-devices).
 
 The colors are electric blue on cool white, or near-black in dark mode. The app follows the phone's light or dark setting. The name and headings use Unbounded and text uses Inter, both from Google Fonts. Without a connection, they fall back to the system font.
 
-The logo is the Temple: half a vinyl record as the roof of a library front with four columns. The header draws it with the page's colors, so it follows dark mode. The building is a soft blue and the record stays dark, with no white anywhere. The tab icon is the same drawing with its own light and dark colors, and the home-screen icon is the temple on the app's dark background. `node scripts/brand-icons.js` draws the tab icon, the home-screen and install icons and the link preview image again from the logo.
+The logo is the Temple: half a vinyl record as the roof of a library front with four columns. The header draws it with the page's colors, so it follows dark mode. The building is a soft blue and the record stays dark, with no white anywhere. The tab icon is the same drawing with its own light and dark colors, and the home-screen icon is the temple on the app's dark background. `node icons/brand-icons.js` draws the tab icon, the home-screen and install icons and the link preview image again from the logo.
+
+## Running it
+
+Open `index.html` in a browser, or serve the folder:
+
+```sh
+npm start   # python3 -m http.server 8080, then open http://localhost:8080
+```
+
+Any static host, such as GitHub Pages or Netlify, works too.
+
+To put the app on a phone's home screen, open it in Safari on iPhone and tap **Share**, then **Add to Home Screen**, or in Chrome on Android tap the menu, then **Add to home screen** or **Install app**. It opens as Alexandria with the Temple icon and no address bar. The app has no service worker, so it still needs a connection to open, as it does in the browser. Its records stay on the phone either way. On iPhone, the home-screen app keeps its own records, apart from Safari's, so use sync or a backup to bring them across.
+
+Browsers allow the camera only on HTTPS pages and on `localhost`. A phone that opens `npm start` at your computer's address on Wi-Fi gets plain HTTP, so **Scan barcode** doesn't show. To try scanning on a phone, use a host with HTTPS. On Android, you can instead forward the port from `chrome://inspect` on your computer so the phone opens the app at `localhost:8080`.
+
+## Tests
+
+```sh
+npm test             # unit tests, no install needed (Node 18+)
+npm run test:e2e     # browser tests with Playwright
+npm run test:rules   # the access rules, in Firebase's emulator
+```
+
+The browser tests need Playwright (`npm install`, then `npx playwright install chromium`). They answer MusicBrainz and Discogs calls with fixed sample data, so they run offline and give the same result every time. Chromium on Linux has no barcode reader of its own, so the scanning tests stand in for one, and a barcode drawn on a canvas stands in for the camera. The fallback reader tests answer jsDelivr from the `barcode-detector` package that `npm install` puts in `node_modules`, and are skipped without it. Set `SCREENSHOT_DIR=some/folder` to save screenshots of each view.
+
+The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with a test account standing in for your id, and run the app's own Firebase calls through a request, an approval, a removal, and pausing and resuming sync.
+
+The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffice. To make them again, run `python3 tests/fixtures/make-xlsx-fixtures.py`.
+
+## Where the data lives
+
+The app saves records in the browser's `localStorage`, so each browser and device has its own copy. **Export backup** at the bottom of the Collection page saves a JSON file of your records and wishlist. To load it somewhere else, tap **Import** and choose the file. Importing a backup merges it with what's there and skips albums you already have.
+
+## Sync between devices
+
+To keep the same collection on your phone and your computer, set up a Firebase project. [Set up sync with Firebase](docs/firebase-setup.md) walks through it in about 20 minutes. Then tap the cloud button at the top right and sign in with Google.
+
+After that, each device syncs on its own: when the app opens, a few seconds after you change something, and when it comes back online with changes waiting. While the app is open, a record added on another device shows up within a second or two, with no tap. **Sync now** syncs at once. The cloud button shows how sync is doing without opening it, including changes that are waiting and a device that is offline.
+
+A sync first reads one small document that counts the changes to each part of the collection, then reads only the parts that changed. A sync with nothing new costs one read on Firebase's free plan, and adding a record costs three. While the app is open, it listens to that small document, which costs one read when it starts and one each time the counts change. The app stops listening a minute after you switch away, and when you sign out. A friend's syncs and listener cost a few more. [What it costs](docs/firebase-setup.md#what-it-costs) and [Live updates](docs/firebase-setup.md#live-updates) have the details. Live updates need no new access rules.
+
+**If the rules you published in the Firebase console don't mention `versions`, publish the new ones from `firestore.rules` once this version of the app is live.** Until you do, syncs fail with "Firebase didn't allow that." [Update the rules after an app update](docs/firebase-setup.md#update-the-rules-after-an-app-update) has the steps.
+
+**If your published rules don't mention `settings`, publish the new ones too.** Sync keeps working until you do, but the pause switch can't save, and nobody's app can read it. [Publish the rules for the pause switch](docs/firebase-setup.md#publish-the-rules-for-the-pause-switch) has the steps.
+
+Friends and family can sync their own collections through your Firebase project too. They sign in and tap **Request access**, and you approve or deny each request from the same window. You can remove someone's access later. You can also pause sync for everyone, yourself included, with **Pause sync for everyone** in the same window. Records stay on each device and sync when you resume. Each person syncs a separate collection, and nobody can read anyone else's. The access rules you publish in the Firebase console enforce this, and they're the only place your account id goes.
+
+Until `js/sync-config.js` is filled in, the app hides sync and loads nothing from Firebase. Setting `enabled: false` in that file turns sync off, so the app runs only on each device.
+
+To measure what each kind of sync reads, run `docs/investigations/sync-reads/measure.js` in the emulator. Its first lines show the command.
+
+## Adding records
+
+The search box on the Add page takes part of an album or artist name, like "ok comp" or "radiohead kid", or the barcode from the sleeve. Matches show as you type. Records that match every word come first, a small typo still matches, and a well-known album ranks above an obscure one with the same name. When what you type starts or ends with an artist's name, a line above the results, like "Radiohead · Artist · See all albums", opens that artist's discography.
+
+Search lists only vinyl. Each album or single that came out on vinyl gets one line, however many pressings it has. Studio albums show even when MusicBrainz lists no vinyl pressing for them, marked "Vinyl not confirmed". A barcode for a CD or cassette gets a message saying so instead of a result. MusicBrainz is missing many vinyl pressings, so for a barcode it has no release for, the app asks [Discogs](https://www.discogs.com) what the record is and searches for that artist and album instead. When MusicBrainz has nothing under that name either, the app fills in **Add it by hand** with what Discogs says. See [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know). Search includes LPs and 12" records, and leaves out 45s (7") and 10" records unless you tick **Include 45s and 10" records** on the Add page. The **45s and 10"** chip in the discography is the same setting.
+
+One tap adds a record, and the app fills in its year and cover art. You can add anything that isn't in the database by hand. You keep one copy per album, so an album you already have shows "In collection" instead of an Add button. A deluxe edition counts as its own album.
+
+To scan a barcode on a phone, tap **Scan barcode** on the Add page and point the camera at the barcode on the sleeve. The app searches for it as if you had typed the numbers. The button shows in any browser that lets the page use the camera. If you block the camera, the app says how to allow it. If it reads nothing for 8 seconds, it suggests how to hold the record.
+
+Chrome on Android reads barcodes itself. Other browsers, such as Safari on iPhone and Firefox, can't, so the first scan in them loads the [barcode-detector](https://github.com/Sec-ant/barcode-detector) library from jsDelivr. That is a script and a WebAssembly file of about 15 KB and 410 KB compressed. The app asks for exact versions and gives the browser a SHA-384 hash for each file, so the browser refuses a file that has changed. The app fetches the WebAssembly file itself, rather than letting the library fetch it, so that the browser checks that hash too. If the library can't load, the app says so and tries again on the next scan.
+
+MusicBrainz allows about one request per second. The search box waits for a short pause in typing and cancels searches you've typed past.
 
 ## Barcodes MusicBrainz doesn't know
 
@@ -32,57 +96,13 @@ MusicBrainz has the barcode for only some vinyl pressings. In a sample of 100 vi
 
 Whenever the app shows something it got from Discogs, the message ends with "Data from Discogs".
 
-## Running it
-
-There is no build step. Open `index.html` in a browser, or serve the folder:
-
-```sh
-npm start   # python3 -m http.server 8080, then open http://localhost:8080
-```
-
-Any static host, such as GitHub Pages or Netlify, works too.
-
-To put the app on a phone's home screen, open it in Safari on iPhone and tap **Share**, then **Add to Home Screen**, or in Chrome on Android tap the menu, then **Add to home screen** or **Install app**. It opens as Alexandria with the Temple icon and no address bar. The app has no service worker, so it still needs a connection to open, as it does in the browser. Its records stay on the phone either way. On iPhone, the home-screen app keeps its own records, apart from Safari's, so use sync or a backup to bring them across.
-
-Browsers allow the camera only on HTTPS pages and on `localhost`. A phone that opens `npm start` at your computer's address on Wi-Fi gets plain HTTP, so **Scan barcode** doesn't show. To try scanning on a phone, use a host with HTTPS. On Android, you can instead forward the port from `chrome://inspect` on your computer so the phone opens the app at `localhost:8080`.
-
-## Where the data lives
-
-The app saves records in the browser's `localStorage`, so each browser and device has its own copy. **Export backup** at the bottom of the Collection page saves a JSON file of your records and wishlist. To load it somewhere else, tap **Import** and choose the file. Importing a backup merges it with what's there and skips albums you already have.
-
-To keep the same collection on your phone and your computer, set up sync with Firebase. [Set up sync with Firebase](docs/firebase-setup.md) walks through it. You then tap the cloud button at the top right and sign in with Google. After that, each device syncs on its own: when the app opens, a few seconds after you change something, and when it comes back online with changes waiting. While the app is open, a record added on another device shows up within a second or two, with no tap. **Sync now** syncs at once. The button shows how sync is doing without opening it, including changes that are waiting and a device that is offline.
-
-A sync first reads one small document that counts the changes to each part of the collection, then reads only the parts that changed. A sync with nothing new costs one read on Firebase's free plan, and adding a record costs three. While the app is open, it listens to that small document, which costs one read when it starts and one each time the counts change. The app stops listening a minute after you switch away, and when you sign out. A friend's syncs and listener cost a few more. [What it costs](docs/firebase-setup.md#what-it-costs) and [Live updates](docs/firebase-setup.md#live-updates) have the details.
-
-Live updates need no new access rules.
-
-**If the rules you published in the Firebase console don't mention `versions`, publish the new ones from `firestore.rules` once this version of the app is live.** Until you do, syncs fail with "Firebase didn't allow that." [Update the rules after an app update](docs/firebase-setup.md#update-the-rules-after-an-app-update) has the steps.
-
-**If your published rules don't mention `settings`, publish the new ones too.** Sync keeps working until you do, but the pause switch can't save, and nobody's app can read it. [Publish the rules for the pause switch](docs/firebase-setup.md#publish-the-rules-for-the-pause-switch) has the steps.
-
-Friends and family can sync their own collections through your Firebase project too. They sign in and tap **Request access**, and you approve or deny each request from the same window. You can remove someone's access later. You can also pause sync for everyone, yourself included, with **Pause sync for everyone** in the same window. Records stay on each device and sync when you resume. Each person syncs a separate collection, and nobody can read anyone else's. The access rules you publish in the Firebase console enforce this, and they're the only place your account id goes.
-
-Until `js/sync-config.js` is filled in, the app hides sync and loads nothing from Firebase. Setting `enabled: false` in that file turns sync off, so the app runs only on each device.
-
-A record's page asks MusicBrainz for one release lookup, plus one browse of the album's releases when no pressing is chosen, and the Cover Art Archive for its list of photos. It keeps a trimmed copy of about 2 KB on the device, under `alexandria.details.v1`, following the same rules as discographies below: shown at once, reloaded behind the page once it's a week old, and dropped after four weeks. That copy doesn't sync and isn't in backups. While the lookup runs, the page shows what's saved on the record, with grey placeholders for the rest. If it fails, the page says so with **Try again**.
-
-MusicBrainz allows about one request per second. The search box waits for a short pause in typing and cancels searches you've typed past. The app saves each discography you open and shows the saved copy at once next time. Once it's a week old, the app also loads a new copy behind it and swaps it in when it's complete. After four weeks it loads from scratch. **Refresh** on an artist loads a new copy the same way. When MusicBrainz is busy or the connection drops, the app tries the request again after 2, 4, 8 and 16 seconds, then shows an error. On a device that's offline, the app shows the error after the first wait of 2 seconds.
-
-## Genres
-
-Each record's genre comes from [MusicBrainz](https://musicbrainz.org/doc/Genre), where listeners vote on the genres of albums and artists. The app takes the album's genre with the most votes, when it has at least 3 votes. Fewer votes are often one listener's guess, and many albums have none, so then it takes the artist's top genre instead. A tie between the album's top genres goes to the one the artist has more votes for. Records with neither, and records you typed in by hand, show under "Genre unknown". The app keeps the top three genres and when it looked them up, so it asks only once. When MusicBrainz had no genres, it asks again after 90 days.
-
-The app looks up genres in the background, one record a second or so, a moment after you add a record. Records added before this version get theirs a few seconds after the app opens. Searches, discographies and import lookups go first. A record costs one request, or two when the album's genres don't settle it. Records by the same artist share the artist's request.
-
-To choose a record's genre yourself, tap the record and type it in **Genre**, or tap one of the genres MusicBrainz has for it. Your choice wins over MusicBrainz's. Leave the field empty to use MusicBrainz's top genre again. Your choice syncs like any other change. Genres looked up in the background sync too, but never count as a change, so they never undo an edit you made on another device. Backups include both.
-
 ## Importing records
 
 **Import** opens one screen for everything. Paste text into the box, or tap **Choose a file**. A chosen file shows by name in place of the box, and **Paste instead** brings the box back. The app works out what the text or file is, and before you add anything it says what it found:
 
 - A backup from **Export backup** shows how many records and wishlist records it holds. **Import backup** merges it, as described in [Where the data lives](#where-the-data-lives).
 - A spreadsheet, as an Excel .xlsx file or saved as CSV or TSV, needs column names in its first row, with one for the artist and one for the title. The app knows names such as Artist, Band or Album Artist for the artist, and Title, Album or Release for the title. It also reads a year, format or notes column, with names such as Year, Released, Format, Media, Notes or Comments. A label, catalog number or condition column goes into the notes, like "Label: Mercury". Commas, tabs and semicolons all work between columns. The import screen names the columns it read and the ones it left out.
-- Anything else is a typed list, one record per line.
+- Anything else is a typed list, one record per line, like `Steely Dan - Aja`.
 
 Excel on Windows saves CSV in its own text encoding, and the app reads that too, so names like "Motörhead" keep their accents. From an Excel file, the app reads the first sheet whose first row names the columns, so a summary sheet in front is passed over. A date in the year column gives its year. It reads .xlsx files without an add-on, in browsers from 2023 on: Safari 16.4, Chrome 103 and Firefox 113. An older browser says to save the sheet as CSV. The app can't read Numbers or old Excel .xls files, so save those as .xlsx or CSV first.
 
@@ -94,7 +114,7 @@ Text in brackets at the end of a title becomes a note, like `(Signed)` or `(Test
 
 You keep one copy per album, so the import skips albums already in your collection. Lines or rows that name the same album become one record with a note like "2 copies".
 
-After adding, the app looks up each record on MusicBrainz, about one a second, and shows its progress above the collection. You can keep using the app while it works. If you close the app or it loses its connection, the lookups continue the next time it's open, or when you tap **Try again**. The app only takes a match when it's clear:
+The app adds the records all at once, then looks up each one on MusicBrainz for its cover, year and spelling, about one a second, and shows its progress above the collection. You can keep using the app while it works. If you close the app or it loses its connection, the lookups continue the next time it's open, or when you tap **Try again**. The app only takes a match when it's clear:
 
 - Small typos in the artist or title still match, like "Metalica" or "Random Access Memory", and the record takes MusicBrainz's spelling. Numbers have to agree, so "Toto I" never matches "Toto IV".
 - An artist name that's part of a longer credit, like "Prince" for "Prince and The Revolution", keeps your spelling, so it stays grouped with your other records.
@@ -103,6 +123,26 @@ After adding, the app looks up each record on MusicBrainz, about one a second, a
 - When two different albums fit about equally well, like Weezer's several albums called "Weezer", the app leaves the record unmatched.
 
 The panel above the collection lists the records the app couldn't match. They have no cover or year. Tap one to fix its artist or title, and the app looks it up again. **Dismiss** hides the list.
+
+## Record pages
+
+**Details** opens a record's own page: at the top of its edit screen, beside **Pick another** on the Random page, and beside **Remove** on wishlist rows. The page shows the sleeve with the record pulled out, in its vinyl's color and with its label. Tap the artwork to put the record back in the sleeve, again to show the record on its own, and again to show both. Below come the title, the artist (a link to the discography), year, format, sides, running time and genres, then your pressing's facts (release date and country, label, catalog number, barcode, format and vinyl color), the tracklist with two sides to a row, the credits, your notes, photos of the sleeve and labels, and links to Discogs, Wikipedia and MusicBrainz. **Move to wishlist** and **Delete** sit at the bottom; Delete takes you back with Undo. The page is its own address, `#record/<id>`, so Back, Android's back gesture and the browser's back button return to the same spot in the list, and Random keeps its pick. When you haven't said which pressing you have, the tracklist comes from the album's earliest vinyl pressing.
+
+A record's page asks MusicBrainz for one release lookup, plus one browse of the album's releases when no pressing is chosen, and the Cover Art Archive for its list of photos. It keeps a trimmed copy of about 2 KB on the device, under `alexandria.details.v1`, following the same rules as discographies (see [How the missing list works](#how-the-missing-list-works)): shown at once, reloaded behind the page once it's a week old, and dropped after four weeks. That copy doesn't sync and isn't in backups. While the lookup runs, the page shows what's saved on the record, with grey placeholders for the rest. If it fails, the page says so with **Try again**.
+
+## Vinyl colors and pressings
+
+The record beside the sleeve on the Random page is drawn in its vinyl's color, with its center label. In a record's edit screen, **Which pressing do I have?** lists the album's vinyl pressings from MusicBrainz with their date, country, label and catalog number, the color MusicBrainz notes for each, like "Blue marbled", and a photo of the disc where the Cover Art Archive has one. Photos load only as you scroll to them, and the list takes a filter. Picking your pressing colors the vinyl from that note and shows the pressing's own label: the photo cropped to the label where the app can find it in the photo, or else the label's color read from it. A record added by barcode already names its pressing, so the app looks up its colors after adding it. You can also pick the color yourself: black, a row of common colors or any other, as solid, splatter, marbled or clear. Your choice always wins over the pressing's, and **Auto** goes back to the pressing. Without a pressing or a color of your own, the vinyl is black and the label takes the cover's main color. MusicBrainz notes the color for about a third of vinyl pressings from 2010 on, and almost never before 2000, when nearly all records were black.
+
+The app looks up a pressing's colors and label once, keeps them with the record, and syncs them. A lookup doesn't count as a change you made, so a color you picked on another device always wins.
+
+## Genres
+
+Each record's genre comes from [MusicBrainz](https://musicbrainz.org/doc/Genre), where listeners vote on the genres of albums and artists. The app takes the album's genre with the most votes, when it has at least 3 votes. Fewer votes are often one listener's guess, and many albums have none, so then it takes the artist's top genre instead. A tie between the album's top genres goes to the one the artist has more votes for. Records with neither, and records you typed in by hand, show under "Genre unknown". The app keeps the top three genres and when it looked them up, so it asks only once. When MusicBrainz had no genres, it asks again after 90 days.
+
+The app looks up genres in the background, one record a second or so, a moment after you add a record. Records added before this version get theirs a few seconds after the app opens. Searches, discographies and import lookups go first. A record costs one request, or two when the album's genres don't settle it. Records by the same artist share the artist's request.
+
+To choose a record's genre yourself, tap the record and type it in **Genre**, or tap one of the genres MusicBrainz has for it. Your choice wins over MusicBrainz's. Leave the field empty to use MusicBrainz's top genre again. Your choice syncs like any other change. Genres looked up in the background sync too, but never count as a change, so they never undo an edit you made on another device. Backups include both.
 
 ## How the missing list works
 
@@ -119,10 +159,18 @@ If you know a release came out on vinyl, tap **Confirm** under "Vinyl not confir
 
 The discography shows studio albums by default. The toggles at the top switch on EPs, singles, live albums, compilations and other types. The choice applies to every artist.
 
+The app saves each discography you open and shows the saved copy at once next time. Once it's a week old, the app also loads a new copy behind it and swaps it in when it's complete. After four weeks it loads from scratch. **Refresh** on an artist loads a new copy the same way. When MusicBrainz is busy or the connection drops, the app tries the request again after 2, 4, 8 and 16 seconds, then shows an error. On a device that's offline, the app shows the error after the first wait of 2 seconds.
+
+## Covers
+
+Covers load at 500px in lists and the cover grid, and at 1200px for the random pick. Those sizes keep them sharp on phone screens. When the collection has already loaded a cover, or its color is already saved, the random pick shows the 500px cover first and fades the 1200px one in over it. A cover the collection has loaded shows straight away.
+
+To read a cover's main color, the app needs the image server to allow cross-origin reads. If it doesn't, the app uses the record's placeholder color. The app reads each cover's color once and saves it with the record, and backups include it. Like a pressing or genre lookup, saving the color doesn't count as a change you made.
+
 ## Project layout
 
 ```
-index.html            page markup for all four views
+index.html            page markup for every view
 css/styles.css        styles, light and dark
 js/vinyl.js           a disc's look: vinyl color from pressing notes, the label from a disc photo
 js/store.js           records, backups, caching, and the matching logic
@@ -133,22 +181,10 @@ js/sync.js            sync between devices through Firebase
 js/sync-config.js     your Firebase project's web config
 js/app.js             the UI
 firestore.rules       the access rules to publish in the Firebase console
-docs/                 setup guide and design notes
+apple-touch-icon.png  the icon for a phone's home screen
+manifest.webmanifest  the name, icons and colors for installing the app
+icons/                the tab, install and link preview icons, and brand-icons.js, which draws them
+docs/                 the sync setup guide and the notes on choosing a sync service
+docs/investigations/  measurements behind the design, each report next to the scripts that took them
 tests/                unit tests, browser tests, and tests of the access rules
 ```
-
-## Tests
-
-```sh
-npm test             # unit tests, no install needed (Node 18+)
-npm run test:e2e     # browser tests with Playwright
-npm run test:rules   # the access rules, in Firebase's emulator
-```
-
-The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with a test account standing in for your id, and run the app's own Firebase calls through a request, an approval, a removal, and pausing and resuming sync.
-
-To measure what each kind of sync reads, run `scripts/sync-reads/measure.js` in the emulator. Its first lines show the command.
-
-The browser tests need Playwright (`npm install`, then `npx playwright install chromium`). They answer MusicBrainz and Discogs calls with fixed sample data, so they run offline and give the same result every time. Chromium on Linux has no barcode reader of its own, so the scanning tests stand in for one, and a barcode drawn on a canvas stands in for the camera. The fallback reader tests answer jsDelivr from the `barcode-detector` package that `npm install` puts in `node_modules`, and are skipped without it. Set `SCREENSHOT_DIR=some/folder` to save screenshots of each view.
-
-The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffice. To make them again, run `python3 tests/fixtures/make-xlsx-fixtures.py`.

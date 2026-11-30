@@ -1,8 +1,8 @@
 # Options for syncing the collection between devices
 
-Today each browser keeps its own copy of your records in `localStorage`. Your phone and your PC match only after you use **Export backup** on one and **Import backup** on the other. This doc lists what has to sync, compares four ways to sync, and recommends one. Nothing here is built yet. The next step is your choice.
+Today each browser keeps its own copy of your records in `localStorage`. Your phone and your PC match only after you use **Export backup** on one and **Import backup** on the other. This doc lists what has to sync, compares four ways to sync, and recommends one.
 
-Written 15 November 2026. Prices and limits come from web searches on that date. Check each vendor's pricing page before you sign up.
+Written 15 November 2026, before any sync code existed. Prices and limits come from web searches on that date. Check each vendor's pricing page before you sign up. The app now syncs through Firebase, as recommended here. [What the next iterations build](#what-the-next-iterations-build) says what was built. The rest records the comparison as it stood then, so "today" means before sync.
 
 ## What syncs and what stays on each device
 
@@ -123,7 +123,8 @@ Iteration 2 is the same under every option, and it is built. The later iteration
 
 1. **Iteration 2. Merge in `store.js`, with no network.** Built. See [what iteration 2 built](#what-iteration-2-built).
 2. **Iteration 3. Firebase sign-in and sync.** Built. `js/sync.js` syncs through Firebase, `js/sync-config.js` holds placeholders that you fill in, and `firestore.rules` allows only your account. **Sync between devices** on the Collection page signs in with Google, syncs at once, and offers **Sync now** and **Sign out**. [Set up sync with Firebase](firebase-setup.md) walks through the console. Later, access requests let other people sync their own collections once the owner approves them, and the sync controls moved to a cloud button at the top right.
-3. **Iteration 4. Sync without tapping.** Built, except removing deletion markers. A device syncs when the app opens, when it comes back into view or back online, and a few seconds after each change. A version document counts each bucket's writes, so a sync reads only the buckets that changed. [What it costs](firebase-setup.md#what-it-costs) has the reads. Still to do: remove deletion markers that every device has seen, and update a device while the app is open by watching the version document.
+3. **Iteration 4. Sync without tapping.** Built, except removing deletion markers. A device syncs when the app opens, when it comes back into view or back online, and a few seconds after each change. A version document counts each bucket's writes, so a sync reads only the buckets that changed. [What it costs](firebase-setup.md#what-it-costs) has the reads. Still to do: remove deletion markers that every device has seen.
+4. **Live updates.** Built. While the app is open, it listens to the version document and syncs when another device's counts change. [Live updates](firebase-setup.md#live-updates) has the details.
 
 ## Where the facts come from
 
