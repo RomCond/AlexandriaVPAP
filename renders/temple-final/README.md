@@ -14,3 +14,14 @@ Screenshots of the chosen logo (v3 variant 1 in `#6e92ff`) as applied on `claude
 | home-screen.png | The app icon on a light and a dark phone home screen, among placeholder icons |
 | launch-android.png | The launch screen: the manifest's dark background with the maskable icon in a circle, as Android 12 and later draw it |
 | link-preview.png | The 1200 x 630 link preview |
+
+## Empty states without the logo (empty-v2/)
+
+Taken from `claude/brand-font` at d07165e, after the logo was taken out of the empty states, with no records saved.
+
+| File | What it shows |
+| --- | --- |
+| empty-v2/empty-collection-phone-light.png, empty-v2/empty-collection-phone-dark.png | Empty Collection at 390px |
+| empty-v2/empty-collection-pc-light.png, empty-v2/empty-collection-pc-dark.png | Empty Collection at 1280px |
+| empty-v2/empty-wishlist-phone-light.png, empty-v2/empty-wishlist-phone-dark.png | Empty Wishlist at 390px |
+| empty-v2/empty-wishlist-pc-light.png, empty-v2/empty-wishlist-pc-dark.png | Empty Wishlist at 1280px |
