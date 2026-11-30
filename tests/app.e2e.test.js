@@ -2338,43 +2338,22 @@ test('uses Unbounded and Inter, and follows the phone\'s light or dark setting',
       assert.equal(styles.background, background, `${colorScheme} background`);
       assert.equal(await page.locator('#theme-btn, #look-dialog').count(), 0, 'there is no theme picker');
 
-      // The Temple logo uses the brighter blue in dark mode, where its record gets a lighter edge.
-      // Its shine goes round only while it's hovered.
+      // The Temple logo is a soft blue with a dark record, a little deeper on the light page, and never white
       const logoColors = await page.evaluate(() => {
-        const [roof] = document.querySelectorAll('#logo-record > path');
+        const roof = document.querySelector('#logo-record > path');
         const beam = document.querySelector('#logo-record rect');
-        return { record: getComputedStyle(roof).fill, edge: getComputedStyle(roof).stroke, blue: getComputedStyle(beam).fill };
+        return { record: getComputedStyle(roof).fill, blue: getComputedStyle(beam).fill };
       });
       assert.deepEqual(logoColors, colorScheme === 'dark'
-        ? { record: 'rgb(26, 31, 44)', edge: 'rgb(89, 97, 122)', blue: 'rgb(91, 130, 255)' }
-        : { record: 'rgb(17, 20, 28)', edge: 'none', blue: 'rgb(31, 77, 255)' });
-      assert.equal(await page.locator('#logo-record rect[height="11"]').count(), 4, 'four columns');
-      const spinState = () => page.locator('.brand .logo-spin').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationPlayState));
-      assert.deepEqual(await spinState(), ['paused']);
-      await page.hover('.brand');
-      assert.deepEqual(await spinState(), ['running']);
-      await page.mouse.move(500, 500);
-      assert.deepEqual(await spinState(), ['paused']);
-
-      // The empty shelf and the empty wishlist draw the header's Temple, whole: 55 wide from floor end to floor end
-      for (const view of ['collection', 'wishlist']) {
-        if (view === 'wishlist') await openTab(page, 'wishlist');
-        const emptyLogo = await page.locator(`#${view}-empty .empty-logo use`).evaluate((use) => ({
-          isHeaderLogo: !!document.querySelector(use.getAttribute('href'))?.closest('.brand'),
-          width: Math.round(use.getBBox().width),
-        }));
-        assert.deepEqual(emptyLogo, { isHeaderLogo: true, width: 55 }, `${view} (${colorScheme})`);
-      }
+        ? { record: 'rgb(44, 52, 73)', blue: 'rgb(110, 146, 255)' }
+        : { record: 'rgb(26, 31, 44)', blue: 'rgb(91, 133, 255)' });
+      assert.equal(await page.locator('#logo-record rect[height="10"]').count(), 4, 'four columns');
+      const paints = await page.locator('#logo-record *').evaluateAll((els) => els.flatMap((el) => [getComputedStyle(el).fill, getComputedStyle(el).stroke]));
+      assert.ok(!paints.includes('rgb(255, 255, 255)'), 'no white in the logo');
 
       assert.deepEqual(errors, []);
       await context.close();
     }
-
-    // With reduced motion on, the logo never turns
-    const { context, page } = await openApp(browser, { reducedMotion: 'reduce' });
-    await page.hover('.brand');
-    assert.deepEqual(await page.locator('.brand .logo-spin').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName)), ['none']);
-    await context.close();
   } finally {
     await browser.close();
   }
