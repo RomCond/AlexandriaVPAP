@@ -91,6 +91,7 @@
             <option value="artist">Artist</option>
             <option value="added">Recently added</option>
             <option value="year">Year</option>
+            <option value="genre">Genre</option>
             <option value="title">Title</option>
           </select>
         </label>
@@ -256,6 +257,13 @@
         <label class="field"><span>Year</span><input name="year" inputmode="numeric" maxlength="4" pattern="\d{4}"></label>
         <label class="field"><span>Format</span><select name="format"></select></label>
         <label class="field span-2"><span>Notes</span><textarea name="notes" rows="3"></textarea></label>
+        <div class="field span-2 genre-field">
+          <label for="edit-genre">Genre</label>
+          <input id="edit-genre" name="genre" list="edit-genre-list" maxlength="40" autocomplete="off" aria-describedby="edit-genre-help">
+          <datalist id="edit-genre-list"></datalist>
+          <div class="genre-picks" id="edit-genre-picks"></div>
+          <p class="muted small" id="edit-genre-help"></p>
+        </div>
       </div>
       <section class="vinyl-section" aria-labelledby="vinyl-heading">
         <div class="vinyl-head">

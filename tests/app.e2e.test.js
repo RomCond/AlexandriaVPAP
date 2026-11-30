@@ -127,7 +127,17 @@ const LABEL_PHOTO = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height=
   + [12, 30, 48, 66, 84, 102].map((y) => `<rect x="20" y="${y}" width="80" height="6" fill="#f0f0f0"/>`).join('')
   + '<circle cx="60" cy="60" r="2.5" fill="#0c0c0e"/></svg>';
 
+// Genre lookups, by release group or artist. Dummy has no genres of its own, so it takes Portishead's.
+// Anything not here answers with no genres.
+const GENRE_LOOKUPS = {
+  '/ws/2/release-group/rg-okc': { genres: [{ name: 'art rock', count: 15 }, { name: 'alternative rock', count: 28 }, { name: 'rock', count: 13 }], 'artist-credit': credit('Radiohead', 'a-radiohead') },
+  '/ws/2/release-group/rg-dummy': { genres: [], 'artist-credit': credit('Portishead', 'a-portishead') },
+  '/ws/2/artist/a-portishead': { genres: [{ name: 'trip hop', count: 23 }, { name: 'electronic', count: 18 }] },
+};
+const isGenreLookup = (url) => /^\/ws\/2\/(release-group|artist)\/[^/]+$/.test(url.pathname);
+
 function fakeMusicBrainz(url) {
+  if (isGenreLookup(url)) return GENRE_LOOKUPS[url.pathname] || { genres: [] };
   const params = url.searchParams;
   const query = params.get('query') || '';
   const lookup = /^\/ws\/2\/release\/(.+)$/.exec(url.pathname);
@@ -256,13 +266,16 @@ async function openApp(browser, { setup, ...options } = {}) {
     firebaseCalls.push(route.request().url());
     route.abort();
   });
+  // Genre lookups run in the background whenever records need them, so they're kept apart from the
+  // calls the tests count.
   const mbCalls = [];
   // hold.details holds back the record page's release lookups until it resolves, and
   // hold.failDetails answers them with an error instead.
+  const genreCalls = [];
   const hold = { browse: null, details: null, failDetails: false };
   await context.route('https://musicbrainz.org/**', async (route) => {
     const url = new URL(route.request().url());
-    mbCalls.push(url);
+    (isGenreLookup(url) ? genreCalls : mbCalls).push(url);
     if (hold.browse && url.pathname === '/ws/2/release' && url.searchParams.get('artist')) await hold.browse;
     if (url.pathname.startsWith('/ws/2/release/') && (url.searchParams.get('inc') || '').includes('recordings')) {
       if (hold.details) await hold.details;
@@ -317,7 +330,7 @@ async function openApp(browser, { setup, ...options } = {}) {
     if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) errors.push(msg.text());
   });
   await page.goto(PAGE_URL);
-  return { context, page, errors, mbCalls, coverCalls, hold, firebaseCalls, cdnCalls };
+  return { context, page, errors, mbCalls, genreCalls, coverCalls, hold, firebaseCalls, cdnCalls };
 }
 
 /*
@@ -1096,6 +1109,8 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
     assert.equal(browse.searchParams.get('inc'), 'media+annotation+labels');
     assert.deepEqual(await page.locator('.pressing-when').allTextContents(), ['1997-06-16 · GB', '2016-05-06 · XE'], 'the CD is left out');
     assert.match(await text(page, '.pressing-row:nth-child(2)'), /XL Recordings XLLP868 · 2 x 12" Vinyl\s+White/);
+    // Disc photos load only once their row scrolls into view, and the genre field pushes this one below the fold.
+    await page.locator('.pressing-row:nth-child(2)').scrollIntoViewIfNeeded();
     await page.locator('.pressing-row:nth-child(2) .pressing-photo img.shown').waitFor();
     assert.ok(!coverCalls.some((url) => url.endsWith('/release/rel-okc-97')), 'a pressing with only front and back covers is not asked for a disc photo');
     await page.fill('#pressing-filter', 'xl');
@@ -1274,6 +1289,99 @@ test('imports a typed list and looks the records up', { skip: !chromium && 'play
     await page.waitForFunction(() => document.querySelector('#lookup').hidden);
 
     await assertNoJunkText(page, 'collection after import');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('sorts the collection by genre, fills genres in, and lets you choose one', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const added = '2024-01-01T00:00:00.000Z';
+    const record = (id, artist, title, fields = {}) => ({ id, artist, title, year: null, format: 'LP', notes: '', addedAt: added, updatedAt: added, ...fields });
+    const seed = (context) => context.addInitScript((records) => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('alexandria.records.v1', JSON.stringify(records));
+    }, [
+      // Saved before genres were: these two get looked up in the background.
+      record('okc', 'Radiohead', 'OK Computer', { releaseGroupId: 'rg-okc', artistId: 'a-radiohead' }),
+      record('dummy', 'Portishead', 'Dummy', { releaseGroupId: 'rg-dummy', artistId: 'a-portishead' }),
+      // Looked up already.
+      record('kida', 'Radiohead', 'Kid A', { releaseGroupId: 'rg-kida', artistId: 'a-radiohead', genres: ['alternative rock', 'electronic', 'art rock'], genresCheckedAt: added }),
+      record('aja', 'Steely Dan', 'Aja', { releaseGroupId: 'rg-aja', artistId: 'a-sd', genres: ['yacht rock', 'jazz rock'], genresCheckedAt: added }),
+      // Typed in by hand: nothing to look up.
+      record('demo', 'The Locals', 'Basement Demo'),
+    ]);
+    const { context, page, errors, genreCalls } = await openApp(browser, { setup: seed, viewport: { width: 420, height: 900 } });
+    const headings = () => page.locator('#collection-list .section-title').allTextContents();
+    const shelf = () => page.evaluate(() => [...document.querySelectorAll('#collection-list .shelf-section')]
+      .map((section) => [section.querySelector('.section-title').textContent, ...[...section.querySelectorAll('.tile-title')].map((el) => el.textContent)]));
+
+    await page.click('#filter-btn');
+    await page.selectOption('#sort', 'genre');
+    // The two older records are looked up a few seconds after the app opens.
+    await page.waitForFunction(() => [...document.querySelectorAll('#collection-list .section-title')].map((el) => el.textContent).join() === 'Alternative rock,Trip hop,Yacht rock,Genre unknown', null, { timeout: 15000 });
+    assert.deepEqual(await shelf(), [
+      ['Alternative rock', 'Kid A', 'OK Computer'],
+      ['Trip hop', 'Dummy'],
+      ['Yacht rock', 'Aja'],
+      ['Genre unknown', 'Basement Demo'],
+    ]);
+    assert.deepEqual(genreCalls.map((url) => url.pathname), ['/ws/2/release-group/rg-okc', '/ws/2/release-group/rg-dummy', '/ws/2/artist/a-portishead'],
+      'one lookup per record, and the artist only when the album has no genres');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')));
+    const okc = saved.find((r) => r.id === 'okc');
+    assert.deepEqual(okc.genres, ['alternative rock', 'art rock', 'rock']);
+    assert.equal(okc.updatedAt, added, 'a lookup is not an edit');
+    assert.deepEqual(saved.find((r) => r.id === 'dummy').genres, ['trip hop', 'electronic']);
+    await shot(page, 'genre-sort');
+
+    // The edit dialog offers Kid A's MusicBrainz genres. Picking one moves the record.
+    await page.locator('#collection-list .tile', { hasText: 'Kid A' }).click();
+    assert.equal(await page.getAttribute('#edit-genre', 'placeholder'), 'Alternative rock');
+    assert.equal(await page.inputValue('#edit-genre'), '');
+    assert.deepEqual(await page.locator('#edit-genre-picks button').allTextContents(), ['Alternative rock', 'Electronic', 'Art rock']);
+    assert.equal(await page.getAttribute('#edit-genre-picks button >> nth=0', 'aria-pressed'), 'true');
+    await page.click('#edit-genre-picks button:has-text("Electronic")');
+    assert.equal(await page.inputValue('#edit-genre'), 'Electronic');
+    await shot(page, 'genre-override');
+    await page.click('#edit-dialog button[value=save]');
+    await page.waitForFunction(() => document.querySelector('#collection-list .section-title').textContent === 'Alternative rock'
+      && [...document.querySelectorAll('#collection-list .section-title')].some((el) => el.textContent === 'Electronic'));
+    assert.deepEqual(await shelf(), [
+      ['Alternative rock', 'OK Computer'],
+      ['Electronic', 'Kid A'],
+      ['Trip hop', 'Dummy'],
+      ['Yacht rock', 'Aja'],
+      ['Genre unknown', 'Basement Demo'],
+    ]);
+
+    // A genre typed by hand works for a record MusicBrainz knows nothing about, and the filter finds it.
+    await page.locator('#collection-list .tile', { hasText: 'Basement Demo' }).click();
+    assert.equal(await page.locator('#edit-genre-picks button').count(), 0);
+    await page.fill('#edit-genre', 'garage rock');
+    await page.click('#edit-dialog button[value=save]');
+    await page.locator('#collection-list .section-title', { hasText: 'Garage rock' }).waitFor();
+    assert.deepEqual(await headings(), ['Alternative rock', 'Electronic', 'Garage rock', 'Trip hop', 'Yacht rock']);
+    await page.fill('#filter-text', 'trip hop');
+    assert.deepEqual(await shelf(), [['Trip hop', 'Dummy']]);
+    await page.fill('#filter-text', '');
+
+    // Picking the top MusicBrainz genre again clears your choice.
+    await page.locator('#collection-list .tile', { hasText: 'Kid A' }).click();
+    assert.equal(await page.inputValue('#edit-genre'), 'Electronic');
+    await page.click('#edit-genre-picks button:has-text("Alternative rock")');
+    assert.equal(await page.inputValue('#edit-genre'), '');
+    await page.click('#edit-dialog button[value=save]');
+    await page.waitForFunction(() => ![...document.querySelectorAll('#collection-list .section-title')].some((el) => el.textContent === 'Electronic'));
+
+    await page.reload();
+    assert.equal(await page.inputValue('#sort'), 'genre', 'the sort is remembered');
+    assert.deepEqual(await headings(), ['Alternative rock', 'Garage rock', 'Trip hop', 'Yacht rock']);
+    assert.equal(genreCalls.length, 3, 'nothing is looked up twice');
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

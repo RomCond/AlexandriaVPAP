@@ -83,7 +83,19 @@
     return run;
   }
 
+  // Requests started and not finished, so background work can wait for a quiet moment.
+  let active = 0;
+
   async function get(path, params, signal) {
+    active += 1;
+    try {
+      return await request(path, params, signal);
+    } finally {
+      active -= 1;
+    }
+  }
+
+  async function request(path, params, signal) {
     const url = new URL(path, API);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
     url.searchParams.set('fmt', 'json');
@@ -100,7 +112,7 @@
       }
       if (reply && reply.status >= 200 && reply.status < 300) return reply.data;
       // 503 means MusicBrainz is busy or we hit the rate limit.
-      if (reply && reply.status !== 503) throw new Error(`MusicBrainz returned an error (${reply.status}). Try again in a moment.`);
+      if (reply && reply.status !== 503) throw Object.assign(new Error(`MusicBrainz returned an error (${reply.status}). Try again in a moment.`), { status: reply.status });
       const wait = RETRY_WAITS_MS[attempt];
       if (wait === undefined) throw new Error(reply ? BUSY : OFFLINE);
       await sleep(wait, signal);
@@ -633,6 +645,37 @@
     return image ? String(image.id) : null;
   }
 
+  // MusicBrainz's "Various Artists". Its genres say nothing about one compilation.
+  const VARIOUS_ARTISTS = '89ad4ac3-39f7-470e-963a-56509c546377';
+
+  /*
+   * The genres voters gave a release group, and its artist's when the release group's aren't `enough`
+   * on their own: one request, or two. By default the album's are enough when any has a vote; pass
+   * `enough` to decide otherwise. Pass the artist's id when you know it, and an `artists` Map to keep
+   * artists' genres in, so records by the same artist share one artist lookup.
+   * Resolves to { album: [{ name, count }], artist: [{ name, count }] }.
+   */
+  async function lookupGenres({ releaseGroupId, artistId }, { signal, artists, enough = (album) => album.some((genre) => genre.count > 0) } = {}) {
+    // Something merged away or deleted on MusicBrainz (404) has no genres to give.
+    const lookUp = (path, inc) => get(path, { inc }, signal).catch((e) => {
+      if (e.status === 404) return {};
+      throw e;
+    });
+    let album = [];
+    let artist = artistId || null;
+    if (releaseGroupId) {
+      const data = (await lookUp(`release-group/${encodeURIComponent(releaseGroupId)}`, 'genres+artist-credits')) || {};
+      album = Array.isArray(data.genres) ? data.genres : [];
+      artist = mainArtistId(data['artist-credit']) || artist;
+    }
+    if (enough(album) || !artist || artist === VARIOUS_ARTISTS) return { album, artist: [] };
+    if (artists && artists.has(artist)) return { album, artist: artists.get(artist) };
+    const data = (await lookUp(`artist/${encodeURIComponent(artist)}`, 'genres')) || {};
+    const genres = Array.isArray(data.genres) ? data.genres : [];
+    if (artists) artists.set(artist, genres);
+    return { album, artist: genres };
+  }
+
   function coverUrl(releaseGroupId, size) {
     return `${COVERS}${releaseGroupId}/front-${size}`;
   }
@@ -894,6 +937,8 @@
     looksLikeBarcode,
     getDiscography,
     addAllReleaseGroups,
+    lookupGenres,
+    busy: () => active > 0,
     coverUrl,
     getPressings,
     getPressing,

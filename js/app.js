@@ -384,7 +384,15 @@
     added: (a, b) => compare(b.addedAt, a.addedAt),
     year: (a, b) => byYear(a, b) || SORTS.artist(a, b),
     title: (a, b) => compare(S.normTitle(a.title), S.normTitle(b.title)),
+    genre: (a, b) => byGenre(a, b) || SORTS.artist(a, b),
   };
+
+  // Genres in alphabetical order, ignoring case and accents, with records of no known genre last.
+  function byGenre(a, b) {
+    const [x, y] = [S.primaryGenre(a), S.primaryGenre(b)];
+    if (!x || !y) return Number(!x) - Number(!y);
+    return compare(S.fold(x), S.fold(y));
+  }
 
   function recordRow(record, showArtist) {
     return h('li', {},
@@ -431,7 +439,7 @@
   }
 
   // Where a record goes under the current sort: the first letter of the artist ("The" doesn't count)
-  // or of the title, the decade for year order, and no headings for recently added.
+  // or of the title, the decade for year order, the genre for genre order, and no headings for recently added.
   const letterOf = (text) => {
     const first = S.fold(text).charAt(0).toUpperCase();
     return /^[A-Z]$/.test(first) ? first : '#';
@@ -441,6 +449,7 @@
     if (sort === 'artist') return letterOf(S.normArtist(record.artist));
     if (sort === 'title') return letterOf(S.normTitle(record.title));
     if (sort === 'year') return record.year ? `${Math.floor(record.year / 10) * 10}s` : 'Year unknown';
+    if (sort === 'genre') return S.primaryGenre(record) || 'Genre unknown';
     return '';
   }
 
@@ -481,7 +490,7 @@
 
     const list = all
       .filter((r) => !format || r.format === format)
-      .filter((r) => !query || S.fold(`${r.artist} ${r.title} ${r.notes} ${r.year || ''}`).includes(query))
+      .filter((r) => !query || S.fold(`${r.artist} ${r.title} ${r.notes} ${r.year || ''} ${S.primaryGenre(r) || ''}`).includes(query))
       .sort(SORTS[sort] || SORTS.artist);
 
     const artistCount = S.collectionArtists(all).length;
@@ -498,8 +507,12 @@
     }
 
     const sections = new Map();
+    // Genres you typed as "jazz" and "Jazz" share a heading, spelled as the first record has it.
+    const headings = new Map();
     for (const record of list) {
-      const key = sectionOf(record, sort);
+      const section = sectionOf(record, sort);
+      if (!headings.has(S.fold(section))) headings.set(S.fold(section), section);
+      const key = headings.get(S.fold(section));
       if (!sections.has(key)) sections.set(key, []);
       sections.get(key).push(record);
     }
@@ -571,6 +584,7 @@
     ensureOption(fields.format, record.format);
     fields.format.value = record.format;
     fields.notes.value = record.notes;
+    fillGenreField(record);
     $('#edit-cover').replaceChildren(cover(record, 'md'));
     const dialog = $('#edit-dialog');
     dialog.classList.remove('has-album');
@@ -595,6 +609,7 @@
         year: fields.year.value,
         format: fields.format.value,
         notes: fields.notes.value,
+        genre: fields.genre.value,
         vinyl: vinylDraft.vinyl,
       };
       if (before && vinylDraft.releaseId !== before.releaseId) Object.assign(patch, { releaseId: vinylDraft.releaseId, pressing: vinylDraft.pressing });
@@ -859,6 +874,35 @@
     const img = h('img', { src: V.labelPhotoUrl(releaseId, image), alt: '', decoding: 'async' });
     img.addEventListener('load', () => img.classList.add('shown'));
     el.replaceChildren(img);
+  }
+
+  // The genre field: empty means the genre looked up on MusicBrainz, which shows as its placeholder,
+  // and the record's MusicBrainz genres show below it to pick from. Its suggestions are those and
+  // every genre in the collection.
+  function fillGenreField(record) {
+    const input = $('#edit-genre');
+    const looked = (record.genres || []).map(S.displayGenre);
+    input.value = record.genre || '';
+    input.placeholder = looked[0] || '';
+    $('#edit-genre-help').textContent = looked.length
+      ? 'Leave it empty to use the top genre on MusicBrainz, or pick another.'
+      : record.genresCheckedAt ? 'MusicBrainz has no genres for this record. Type one to sort it by.' : 'Type a genre to sort this record by.';
+    const known = new Set(looked);
+    for (const other of store.all()) {
+      const genre = S.primaryGenre(other);
+      if (genre) known.add(genre);
+    }
+    $('#edit-genre-list').replaceChildren(...[...known].sort((a, b) => compare(S.fold(a), S.fold(b))).map((genre) => h('option', { value: genre })));
+    const picks = looked.map((genre, i) => h('button', {
+      type: 'button',
+      class: 'small',
+      'aria-pressed': String(S.fold(input.value.trim() || looked[0]) === S.fold(genre)),
+      onclick: () => {
+        input.value = i === 0 ? '' : genre;
+        for (const [j, pick] of picks.entries()) pick.setAttribute('aria-pressed', String(j === i));
+      },
+    }, genre));
+    $('#edit-genre-picks').replaceChildren(...picks);
   }
 
   function deleteEditing() {
@@ -2494,6 +2538,61 @@
   }
 
   // Turns 45s and 10" records on or off everywhere: format menus, search and the discography.
+  // ---------- Filling in genres ----------
+
+  /*
+   * Records linked to MusicBrainz get their genres looked up in the background, one record at a time:
+   * new ones a moment after they're added, and older ones from before genres were saved. It starts a
+   * few seconds after the app opens, and waits whenever anything else is asking MusicBrainz, so
+   * searches, discographies and import lookups go first. Records by an artist already looked up share
+   * that lookup. When MusicBrainz can't be reached it stops, and tries again a few minutes later.
+   */
+  const GENRES_START_MS = 4000;
+  const GENRES_AFTER_CHANGE_MS = 1500;
+  const GENRES_RETRY_MS = 5 * 60 * 1000;
+  const genreFill = { running: false, timer: null, artists: new Map(), shownAt: 0 };
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function scheduleGenres(delay) {
+    if (genreFill.running || genreFill.timer || !store.all().some((record) => S.needsGenres(record))) return;
+    genreFill.timer = setTimeout(() => {
+      genreFill.timer = null;
+      fillGenres();
+    }, delay);
+  }
+
+  async function fillGenres() {
+    if (genreFill.running) return;
+    genreFill.running = true;
+    let retry = 0;
+    try {
+      let next;
+      while ((next = store.all().find((record) => S.needsGenres(record)))) {
+        while (mb.busy() || lookup.running) await pause(1000);
+        const record = store.get(next.id);
+        if (!record || !S.needsGenres(record)) continue;
+        const found = await mb.lookupGenres(record, { artists: genreFill.artists, enough: S.albumGenresDecide });
+        const genres = S.pickGenres(found.album, found.artist);
+        if (store.setGenres(record.id, { releaseGroupId: record.releaseGroupId, artistId: record.artistId, genres })) showNewGenres();
+      }
+    } catch (e) {
+      retry = GENRES_RETRY_MS;
+    } finally {
+      genreFill.running = false;
+      showNewGenres(true);
+    }
+    if (retry) scheduleGenres(retry);
+  }
+
+  // Genres don't change the collection unless it's sorted or searched by them, and then it's redrawn
+  // at most every few seconds while they fill in.
+  function showNewGenres(now) {
+    if (currentRoute() !== 'collection' || ($('#sort').value !== 'genre' && !$('#filter-text').value.trim())) return;
+    if (!now && Date.now() - genreFill.shownAt < 3000) return;
+    genreFill.shownAt = Date.now();
+    renderCollection();
+  }
+
   function setSmallRecords(on) {
     store.setPref('smallRecords', on);
     $('#small-records').checked = on;
@@ -2610,6 +2709,7 @@
     // Records waiting for a lookup, from a backup or an edit, start one. Not after an error, though:
     // that waits for "Try again".
     if (!lookup.running && !lookup.error && store.all().some((record) => record.pendingLookup)) runLookups();
+    scheduleGenres(GENRES_AFTER_CHANGE_MS);
   });
 
   $('#sync-button').addEventListener('click', openSync);
@@ -2620,4 +2720,5 @@
   renderCollection();
   showView();
   if (store.all().some((record) => record.pendingLookup)) runLookups();
+  scheduleGenres(GENRES_START_MS);
 })();
