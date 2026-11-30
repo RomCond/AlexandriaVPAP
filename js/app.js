@@ -316,11 +316,13 @@
 
   // ---------- Navigation ----------
 
-  const VIEWS = ['collection', 'add', 'random', 'discography'];
+  const VIEWS = ['collection', 'add', 'random', 'discography', 'record'];
 
-  // #wishlist is the Collection tab showing the wishlist instead of your records.
+  // #wishlist is the Collection tab showing the wishlist instead of your records. #record/<id> is a
+  // record's own page.
   function currentRoute() {
     const route = location.hash.slice(1);
+    if (route.startsWith('record/')) return 'record';
     return route === 'wishlist' || VIEWS.includes(route) ? route : 'collection';
   }
 
@@ -328,18 +330,51 @@
     return currentRoute() === 'wishlist' ? 'collection' : currentRoute();
   }
 
+  /*
+   * Back returns to the same scroll spot. Each history entry gets an id in its state the first time
+   * it shows, and the scroll position is kept by that id as you scroll. A record page's entry also
+   * keeps where it was opened from, for its back button and the highlighted tab.
+   */
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const scrollSpots = new Map();
+  let entryCount = 0;
+  let currentEntry = null;
+  let openedFrom = null; // the route a Details button was tapped on, until the record page shows
+
+  function markEntry() {
+    const state = history.state || {};
+    if (!state.entry) {
+      const next = { ...state, entry: `${Date.now()}-${++entryCount}` };
+      if (openedFrom && currentRoute() === 'record') next.from = openedFrom;
+      try {
+        history.replaceState(next, '');
+      } catch (e) {
+        // too many calls in a row; this entry just won't keep its spot
+      }
+    }
+    openedFrom = null;
+    currentEntry = (history.state || {}).entry || null;
+  }
+
+  window.addEventListener('scroll', () => {
+    if (currentEntry) scrollSpots.set(currentEntry, window.scrollY);
+  }, { passive: true });
+
   function showView() {
+    markEntry();
     const view = currentView();
-    for (const name of VIEWS) {
-      $(`#view-${name}`).hidden = name !== view;
-      const link = $(`.tabs a[href="#${name}"]`);
-      if (name === view) link.setAttribute('aria-current', 'page');
+    const tab = view === 'record' ? recordTab() : view;
+    for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
+    for (const link of document.querySelectorAll('.tabs a')) {
+      if (link.getAttribute('href') === `#${tab}`) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
+    if (view !== 'record') leaveRecordPage();
     if (view === 'collection') renderCollection();
     if (view === 'random') renderRandomFilters();
     if (view === 'discography') renderDiscoArtists();
-    window.scrollTo(0, 0);
+    if (view === 'record') renderRecordPage(true);
+    window.scrollTo(0, scrollSpots.get(currentEntry) || 0);
   }
 
   // ---------- Collection and wishlist ----------
@@ -349,7 +384,15 @@
     added: (a, b) => compare(b.addedAt, a.addedAt),
     year: (a, b) => byYear(a, b) || SORTS.artist(a, b),
     title: (a, b) => compare(S.normTitle(a.title), S.normTitle(b.title)),
+    genre: (a, b) => byGenre(a, b) || SORTS.artist(a, b),
   };
+
+  // Genres in alphabetical order, ignoring case and accents, with records of no known genre last.
+  function byGenre(a, b) {
+    const [x, y] = [S.primaryGenre(a), S.primaryGenre(b)];
+    if (!x || !y) return Number(!x) - Number(!y);
+    return compare(S.fold(x), S.fold(y));
+  }
 
   function recordRow(record, showArtist) {
     return h('li', {},
@@ -375,7 +418,9 @@
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, wish.title),
         h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year)),
-        h('button', { type: 'button', class: 'link small inline-link', onclick: () => unwishWithUndo(wish) }, 'Remove')),
+        h('span', { class: 'row-links' },
+          h('button', { type: 'button', class: 'link small inline-link', onclick: () => openRecord(wish.id) }, 'Details'),
+          h('button', { type: 'button', class: 'link small inline-link', onclick: () => unwishWithUndo(wish) }, 'Remove'))),
       h('button', { type: 'button', onclick: () => gotWish(wish) }, 'Got it'));
   }
 
@@ -394,7 +439,7 @@
   }
 
   // Where a record goes under the current sort: the first letter of the artist ("The" doesn't count)
-  // or of the title, the decade for year order, and no headings for recently added.
+  // or of the title, the decade for year order, the genre for genre order, and no headings for recently added.
   const letterOf = (text) => {
     const first = S.fold(text).charAt(0).toUpperCase();
     return /^[A-Z]$/.test(first) ? first : '#';
@@ -404,6 +449,7 @@
     if (sort === 'artist') return letterOf(S.normArtist(record.artist));
     if (sort === 'title') return letterOf(S.normTitle(record.title));
     if (sort === 'year') return record.year ? `${Math.floor(record.year / 10) * 10}s` : 'Year unknown';
+    if (sort === 'genre') return S.primaryGenre(record) || 'Genre unknown';
     return '';
   }
 
@@ -444,7 +490,7 @@
 
     const list = all
       .filter((r) => !format || r.format === format)
-      .filter((r) => !query || S.fold(`${r.artist} ${r.title} ${r.notes} ${r.year || ''}`).includes(query))
+      .filter((r) => !query || S.fold(`${r.artist} ${r.title} ${r.notes} ${r.year || ''} ${S.primaryGenre(r) || ''}`).includes(query))
       .sort(SORTS[sort] || SORTS.artist);
 
     const artistCount = S.collectionArtists(all).length;
@@ -461,8 +507,12 @@
     }
 
     const sections = new Map();
+    // Genres you typed as "jazz" and "Jazz" share a heading, spelled as the first record has it.
+    const headings = new Map();
     for (const record of list) {
-      const key = sectionOf(record, sort);
+      const section = sectionOf(record, sort);
+      if (!headings.has(S.fold(section))) headings.set(S.fold(section), section);
+      const key = headings.get(S.fold(section));
       if (!sections.has(key)) sections.set(key, []);
       sections.get(key).push(record);
     }
@@ -534,12 +584,15 @@
     ensureOption(fields.format, record.format);
     fields.format.value = record.format;
     fields.notes.value = record.notes;
+    fillGenreField(record);
     $('#edit-cover').replaceChildren(cover(record, 'md'));
     const dialog = $('#edit-dialog');
     dialog.classList.remove('has-album');
     $('#edit-disc').style.setProperty('--label', labelColor(record));
     tintWithAlbum(dialog, record, (color) => $('#edit-disc').style.setProperty('--label', color));
     openVinylEditor(record);
+    // On the record's own page the dialog is already over the details.
+    $('#edit-details').hidden = currentRoute() === 'record';
     dialog.returnValue = '';
     dialog.showModal();
   }
@@ -556,6 +609,7 @@
         year: fields.year.value,
         format: fields.format.value,
         notes: fields.notes.value,
+        genre: fields.genre.value,
         vinyl: vinylDraft.vinyl,
       };
       if (before && vinylDraft.releaseId !== before.releaseId) Object.assign(patch, { releaseId: vinylDraft.releaseId, pressing: vinylDraft.pressing });
@@ -822,11 +876,42 @@
     el.replaceChildren(img);
   }
 
+  // The genre field: empty means the genre looked up on MusicBrainz, which shows as its placeholder,
+  // and the record's MusicBrainz genres show below it to pick from. Its suggestions are those and
+  // every genre in the collection.
+  function fillGenreField(record) {
+    const input = $('#edit-genre');
+    const looked = (record.genres || []).map(S.displayGenre);
+    input.value = record.genre || '';
+    input.placeholder = looked[0] || '';
+    $('#edit-genre-help').textContent = looked.length
+      ? 'Leave it empty to use the top genre on MusicBrainz, or pick another.'
+      : record.genresCheckedAt ? 'MusicBrainz has no genres for this record. Type one to sort it by.' : 'Type a genre to sort this record by.';
+    const known = new Set(looked);
+    for (const other of store.all()) {
+      const genre = S.primaryGenre(other);
+      if (genre) known.add(genre);
+    }
+    $('#edit-genre-list').replaceChildren(...[...known].sort((a, b) => compare(S.fold(a), S.fold(b))).map((genre) => h('option', { value: genre })));
+    const picks = looked.map((genre, i) => h('button', {
+      type: 'button',
+      class: 'small',
+      'aria-pressed': String(S.fold(input.value.trim() || looked[0]) === S.fold(genre)),
+      onclick: () => {
+        input.value = i === 0 ? '' : genre;
+        for (const [j, pick] of picks.entries()) pick.setAttribute('aria-pressed', String(j === i));
+      },
+    }, genre));
+    $('#edit-genre-picks').replaceChildren(...picks);
+  }
+
   function deleteEditing() {
     const record = store.get(editingId);
     if (!record) return;
-    store.remove(record.id);
+    const onItsPage = currentRoute() === 'record' && recordIdFromRoute() === record.id;
     $('#edit-dialog').close('deleted');
+    if (onItsPage) leaveRecord();
+    store.remove(record.id);
     toast(`Deleted ${record.title}`, { label: 'Undo', run: () => store.add(record) });
   }
 
@@ -879,14 +964,22 @@
     // The previous results stay up until the new ones arrive, so the list doesn't flicker while typing.
     setStatus('#search-status', mb.looksLikeBarcode(text) ? 'Looking up that barcode…' : 'Searching…', 'busy');
     try {
-      const { results: found, artist, hiddenNonVinyl, hiddenSmall } = await mb.search(text, controller.signal, { small: smallRecords() });
+      const { results: found, artist, hiddenNonVinyl, hiddenSmall, discogs, discogsAnswered } = await mb.search(text, controller.signal, { small: smallRecords() });
       if (controller !== searchController) return;
       results = found;
       resultArtist = artist;
+      const barcode = mb.looksLikeBarcode(text);
+      const named = discogs && `${discogs.title} by ${discogs.artist}`;
       let note = '';
       if (!found.length && hiddenSmall) note = 'That barcode is for a 45 or a 10" record. Turn on "Include 45s and 10" records" to add it.';
       else if (!found.length && hiddenNonVinyl) note = 'That barcode is for a CD or cassette, not a vinyl record.';
+      else if (discogs && !discogs.vinyl) note = `Discogs lists that barcode as ${named}, but not on vinyl. Check the numbers, or search by name. Data from Discogs.`;
+      else if (discogs && found.length) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}, so here are matches for that. Data from Discogs.`;
+      else if (discogs) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}, so it's filled in below to add by hand. Data from Discogs.`;
+      else if (barcode && discogsAnswered) note = 'Neither MusicBrainz nor Discogs knows this barcode. Check the numbers under the bars, or type the artist and album instead.';
+      else if (barcode && !found.length) note = "MusicBrainz doesn't know this barcode. Check the numbers under the bars, or type the artist and album instead.";
       else if (!found.length) note = 'No vinyl records found. Try fewer words, check the spelling, or add it by hand below.';
+      if (discogs && discogs.vinyl && !found.length) prefillManual(discogs);
       setStatus('#search-status', note);
       renderResults();
     } catch (e) {
@@ -987,6 +1080,15 @@
     $('#scan-dialog').close();
   }
 
+  // Fills in and opens "Add it by hand" with what Discogs knows about a barcode MusicBrainz doesn't have.
+  function prefillManual({ artist, title, year }) {
+    const fields = $('#manual-form').elements;
+    fields.artist.value = artist;
+    fields.title.value = title;
+    fields.year.value = year || '';
+    $('#manual-add').open = true;
+  }
+
   function onManualSubmit(event) {
     event.preventDefault();
     const form = event.target;
@@ -1056,6 +1158,7 @@
       h('p', { class: 'pick-meta' }, meta(record.year, record.format)),
       ...(record.notes ? [h('p', { class: 'pick-notes' }, record.notes)] : []));
     $('#spin-btn').textContent = 'Pick another';
+    $('#random-details').hidden = false;
   }
 
   // The disc beside the sleeve, in the pick's vinyl color with its label. With no label photo or
@@ -1063,6 +1166,471 @@
   function paintPickDisc() {
     const record = pickId && store.get(pickId);
     if (record) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
+  }
+
+  // ---------- Record page ----------
+
+  // #record/<id> shows one record from the collection or the wishlist, with what MusicBrainz and the
+  // Cover Art Archive know about it. Details buttons open it: in the edit dialog, beside Pick another
+  // on Random, and beside Remove on wishlist rows.
+  const recordIdFromRoute = () => decodeURIComponent(location.hash.slice('#record/'.length));
+  const findWishById = (id) => store.wishlist().find((wish) => wish.id === id) || null;
+  const ROUTE_NAMES = { collection: 'Collection', wishlist: 'Wishlist', random: 'Random', discography: 'Discography', add: 'Add' };
+
+  function openRecord(id) {
+    openedFrom = currentRoute();
+    location.hash = `record/${encodeURIComponent(id)}`;
+  }
+
+  // Where the page was opened from. A page opened from a saved link counts as opened from the list
+  // the record is on.
+  function recordFrom() {
+    const from = (history.state || {}).from;
+    if (ROUTE_NAMES[from]) return from;
+    return findWishById(recordIdFromRoute()) && !store.get(recordIdFromRoute()) ? 'wishlist' : 'collection';
+  }
+
+  const recordTab = () => (recordFrom() === 'wishlist' ? 'collection' : recordFrom());
+
+  // Back to where the page was opened from. Opened from a saved link, there's nothing in the app to go
+  // back to, so it goes to the list instead, in place of the page.
+  function leaveRecord() {
+    if ((history.state || {}).from) history.back();
+    else location.replace(`#${recordFrom()}`);
+  }
+
+  // What the page knows about the record on screen. art is the artwork's state: 'out' (the sleeve
+  // with the disc out), 'cover' (the disc back in the sleeve) or 'disc' (the sleeve gone).
+  const detail = { id: null, key: undefined, art: 'out', creditsOpen: false, state: null, controller: null };
+  const ART_NEXT = { out: 'cover', cover: 'disc', disc: 'out' };
+  const ART_LABELS = {
+    out: 'Artwork: the sleeve with the record out. Press to put the record back in the sleeve.',
+    cover: 'Artwork: the sleeve. Press to show the record on its own.',
+    disc: 'Artwork: the record. Press to show the sleeve and the record together.',
+  };
+
+  function leaveRecordPage() {
+    stopDetails();
+    detail.id = null;
+    detail.key = undefined;
+    $('#record-glow').hidden = true;
+  }
+
+  function stopDetails() {
+    if (detail.controller) detail.controller.abort();
+    detail.controller = null;
+  }
+
+  // The cache key: the record's pressing, or its album when no pressing is chosen.
+  function detailsKey(record) {
+    if (record.releaseId) return `release:${record.releaseId}`;
+    if (record.releaseGroupId) return `group:${record.releaseGroupId}`;
+    return null;
+  }
+
+  // A saved copy shows at once. Once it's a week old, a new copy loads behind it and takes its place.
+  function startDetails(record, refresh) {
+    stopDetails();
+    const key = detailsKey(record);
+    detail.key = key;
+    if (!key) {
+      detail.state = { status: 'none' };
+      return;
+    }
+    const saved = store.getDetails(key);
+    detail.state = saved ? { status: 'ready', data: saved } : { status: 'loading' };
+    if (saved && !refresh && !saved.partial && !store.detailsStale(saved)) return;
+    fetchDetails(record, key, Boolean(saved));
+  }
+
+  // The release lookup and the Cover Art Archive's list of photos, with a browse of the album's
+  // releases first when no pressing is chosen. All of it goes through the MusicBrainz client's queue.
+  async function fetchDetails(record, key, quiet) {
+    const controller = new AbortController();
+    detail.controller = controller;
+    const { signal } = controller;
+    try {
+      let releaseId = record.releaseId;
+      let pressings = null;
+      if (!releaseId) {
+        const picked = await mb.pickAlbumRelease(record.releaseGroupId, { signal });
+        releaseId = picked.releaseId;
+        pressings = picked.vinylCount;
+      }
+      const release = releaseId ? await mb.getReleaseDetails(releaseId, { signal }) : null;
+      let photos = [];
+      let partial = false;
+      if (releaseId) {
+        try {
+          photos = await mb.getCoverArtList(releaseId, { signal });
+        } catch (e) {
+          if (e.name === 'AbortError') throw e;
+          partial = true; // the photos are tried again the next time the page opens
+        }
+      }
+      const data = store.saveDetails(key, { release, photos, pressings, partial });
+      if (detail.controller !== controller) return;
+      detail.controller = null;
+      detail.state = { status: 'ready', data };
+    } catch (e) {
+      if (e.name === 'AbortError' || detail.controller !== controller) return;
+      detail.controller = null;
+      if (quiet) return; // the saved copy stays on screen
+      detail.state = { status: 'error', error: e.message };
+    }
+    if (currentView() === 'record' && detail.key === key) renderRecordPage();
+  }
+
+  function retryDetails() {
+    const record = store.get(detail.id) || findWishById(detail.id);
+    if (!record) return;
+    startDetails(record, true);
+    renderRecordPage();
+  }
+
+  // ----- Pieces of the page -----
+
+  const icon = (path) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.innerHTML = path;
+    return svg;
+  };
+  const ICONS = {
+    back: '<path d="M12.5 4.5 7 10l5.5 5.5"/>',
+    edit: '<path d="M4 16h3l8.5-8.5-3-3L4 13v3Z"/><path d="m11 6 3 3"/>',
+    disc: '<circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="2"/>',
+  };
+
+  let regionNames = null;
+  const COUNTRIES = { XE: 'Europe', XW: 'Worldwide', XU: 'Unknown country', XG: 'East Germany', SU: 'Soviet Union', YU: 'Yugoslavia', CS: 'Czechoslovakia' };
+  function countryName(code) {
+    if (!code) return '';
+    if (COUNTRIES[code]) return COUNTRIES[code];
+    try {
+      regionNames = regionNames || new Intl.DisplayNames(['en'], { type: 'region' });
+      return regionNames.of(code) || code;
+    } catch (e) {
+      return code;
+    }
+  }
+
+  // "1977-02-04" as "February 4, 1977" in the reader's own style, "1977-02" as "February 1977".
+  function releaseDate(date) {
+    const [year, month, day] = String(date || '').split('-').map(Number);
+    if (!year) return '';
+    if (!month) return String(year);
+    const when = new Date(Date.UTC(year, month - 1, day || 1));
+    return when.toLocaleDateString(undefined, { timeZone: 'UTC', year: 'numeric', month: 'long', ...(day ? { day: 'numeric' } : {}) });
+  }
+
+  function addedOn(time) {
+    const date = new Date(time);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function card(className, title, action, ...body) {
+    return h('section', { class: `card record-card ${className}`, 'aria-label': title },
+      h('div', { class: 'record-card-head' }, h('h2', {}, title), action || null),
+      ...body);
+  }
+
+  // Grey bars in place of rows that are on their way.
+  const placeholderRows = (n, className = '') => h('div', { class: `placeholder-rows ${className}`, 'aria-hidden': 'true' },
+    Array.from({ length: n }, (_, i) => h('span', { class: 'placeholder', style: `width: ${[72, 54, 64, 46, 60, 50][i % 6]}%` })));
+
+  // The artwork: the sleeve with the disc out beside it. A tap puts the disc back in the sleeve, the
+  // next one slides the sleeve away and leaves the disc, and the next brings both back.
+  function recordArt(record) {
+    const disc = h('div', { class: 'art-disc vinyl-disc' }, h('div', { class: 'disc-spin' }, h('div', { class: 'disc-label' })));
+    V.renderDisc(disc, V.discLook(record), record.id);
+    const art = h('button', {
+      type: 'button',
+      class: 'record-art',
+      id: 'record-art',
+      'data-art': detail.art,
+      'aria-label': ART_LABELS[detail.art],
+      onclick: (e) => {
+        detail.art = ART_NEXT[detail.art];
+        e.currentTarget.dataset.art = detail.art;
+        e.currentTarget.setAttribute('aria-label', ART_LABELS[detail.art]);
+      },
+    }, disc, h('div', { class: 'art-sleeve' }, cover(record, 'lg')));
+    return art;
+  }
+
+  // The vinyl as you'd describe it: the pressing's note, like "Blue marbled", or the color you picked.
+  function vinylText(record) {
+    const look = V.discLook(record);
+    const pressing = V.pressingOf(record);
+    if (look.vinyl.source === 'manual') {
+      const swatch = SWATCHES.find(([, hex]) => hex === look.vinyl.color);
+      const pattern = look.vinyl.pattern === 'solid' ? '' : ` ${(PATTERN_NAMES[look.vinyl.pattern] || '').toLowerCase()}`;
+      return `${swatch ? swatch[0] : look.vinyl.color}${pattern}, your choice`;
+    }
+    if (look.vinyl.source === 'pressing' && pressing && pressing.note) return pressing.note;
+    return 'Black';
+  }
+
+  function factRow(name, value) {
+    return value ? h('div', { class: 'fact' }, h('dt', {}, name), h('dd', {}, value)) : null;
+  }
+
+  // Your pressing, as a list of facts to check against the sleeve.
+  function pressingCard(record, state) {
+    const canChoose = Boolean(record.releaseGroupId);
+    const change = canChoose
+      ? h('button', { type: 'button', class: 'link small', id: 'record-change-pressing', onclick: () => choosePressingFor(record) }, record.releaseId ? 'Change' : 'Choose')
+      : null;
+    const vinyl = factRow('Vinyl', vinylText(record));
+    if (!record.releaseId) {
+      const data = state.status === 'ready' ? state.data : null;
+      const count = data && data.pressings;
+      const why = !canChoose
+        ? 'Added by hand, so there is no pressing to show. Add the album from search to link it to MusicBrainz.'
+        : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, 'vinyl pressing')} of this album.` : ''}`;
+      return card('record-pressing', 'Your pressing', change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, vinyl));
+    }
+    if (state.status === 'loading') return card('record-pressing', 'Your pressing', change, placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, vinyl));
+    const release = state.status === 'ready' && state.data.release;
+    if (!release) return card('record-pressing', 'Your pressing', change, h('dl', { class: 'facts' }, factRow('Pressing', (V.pressingOf(record) || {}).about), vinyl));
+    return card('record-pressing', 'Your pressing', change, h('dl', { class: 'facts' },
+      factRow('Released', meta(releaseDate(release.date), countryName(release.country))),
+      factRow('Label', release.label),
+      factRow('Catalog no.', release.catalog),
+      factRow('Barcode', release.barcode),
+      factRow('Format', release.format),
+      vinyl,
+      factRow('Note', release.note)));
+  }
+
+  // Opens the edit dialog with the list of pressings open.
+  function choosePressingFor(record) {
+    openEditor(record.id);
+    if ($('#pressing-picker').hidden) togglePressingPicker();
+    $('#edit-pressing-btn').scrollIntoView({ block: 'center' });
+  }
+
+  function trackRows(group) {
+    return h('ol', { class: 'tracks' }, group.tracks.map((track) => h('li', { class: 'track' },
+      h('span', { class: 'track-no' }, track.number),
+      h('span', { class: 'track-title' }, track.title),
+      h('span', { class: 'track-len' }, mb.duration(track.length)))));
+  }
+
+  function tracklistCard(record, state, groups) {
+    if (state.status === 'loading') {
+      return card('record-tracks', 'Tracklist', null,
+        h('p', { class: 'muted small loading-note', role: 'status' }, 'Loading tracks and credits from MusicBrainz…'),
+        h('div', { class: 'sides' }, h('div', { class: 'side' }, placeholderRows(6)), h('div', { class: 'side' }, placeholderRows(5))));
+    }
+    if (state.status === 'error') {
+      return card('record-tracks', 'Tracklist', null,
+        h('p', { class: 'small danger', role: 'alert' }, `Couldn't load the tracklist and credits. ${state.error}`),
+        h('button', { type: 'button', id: 'record-retry', onclick: retryDetails }, 'Try again'));
+    }
+    const release = state.data.release;
+    if (!release || !groups.length) return card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, 'MusicBrainz lists no tracks for this album yet.'));
+    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} pressing.`.replace(' · ', ' ')) : null;
+    return card('record-tracks', 'Tracklist', null, from,
+      h('div', { class: `sides${groups.length > 1 ? '' : ' one'}` }, groups.map((group) => h('section', { class: 'side', 'aria-label': group.label || 'Tracks' },
+        group.label ? h('h3', { class: 'side-head' }, h('span', {}, group.label), h('span', { class: 'side-len' }, mb.duration(group.length))) : null,
+        trackRows(group)))));
+  }
+
+  const SHORT_CREDITS = 3;
+
+  function creditsCard(release) {
+    const credits = (release && release.credits) || [];
+    if (!credits.length) return null;
+    const shown = detail.creditsOpen ? credits : credits.slice(0, SHORT_CREDITS);
+    const more = credits.length > SHORT_CREDITS
+      ? h('button', {
+        type: 'button',
+        class: 'link small show-all',
+        'aria-expanded': String(detail.creditsOpen),
+        onclick: () => {
+          detail.creditsOpen = !detail.creditsOpen;
+          renderRecordPage();
+        },
+      }, detail.creditsOpen ? 'Show fewer' : `Show all ${credits.length} credits`)
+      : null;
+    return card('record-credits', 'Credits', null,
+      h('dl', { class: 'facts credits' }, shown.map((credit) => factRow(credit.role, credit.names.join(', ')))),
+      more);
+  }
+
+  function notesCard(record, isWish) {
+    const edit = isWish ? null : h('button', { type: 'button', class: 'link small', onclick: () => openEditor(record.id) }, 'Edit');
+    return card('record-notes', 'Notes', edit,
+      record.notes ? h('p', { class: 'notes-text' }, record.notes) : h('p', { class: 'muted' }, 'No notes yet.'),
+      h('p', { class: 'muted small' }, `${isWish ? 'Added to your wishlist' : 'Added'} ${addedOn(record.addedAt)}`));
+  }
+
+  const PHOTO_NAMES = { Front: 'Front', Back: 'Back', Medium: 'Label', Booklet: 'Booklet', Liner: 'Inner sleeve', Tray: 'Tray', Obi: 'Obi', Spine: 'Spine', Sticker: 'Sticker', Poster: 'Poster', 'Matrix/Runout': 'Run-out' };
+
+  function photoCaption(photo) {
+    const name = PHOTO_NAMES[photo.types[0]] || photo.types[0] || 'Photo';
+    const comment = photo.comment.trim();
+    return comment && comment.length <= 24 ? `${name}, ${comment.charAt(0).toLowerCase()}${comment.slice(1)}` : name;
+  }
+
+  // A low, compact row, easy to scroll past. Each photo opens large in a new tab.
+  function photosCard(record, data) {
+    const photos = (data && data.photos) || [];
+    const release = data && data.release;
+    if (!photos.length || !release) return null;
+    return card('record-photos', 'Sleeve and labels', h('span', { class: 'muted small' }, plural(photos.length, 'photo')),
+      h('ul', { class: 'photo-row' }, photos.map((photo) => h('li', {},
+        h('a', { href: mb.releaseImageUrl(release.id, photo.id, 1200), target: '_blank', rel: 'noopener', 'aria-label': `${photoCaption(photo)}, opens large` },
+          h('img', { src: mb.releaseImageUrl(release.id, photo.id, 250), alt: '', loading: 'lazy', decoding: 'async' })),
+        h('span', { class: 'photo-caption' }, photoCaption(photo))))),
+      record.releaseId ? null : h('p', { class: 'muted small' }, 'Photos of the pressing the tracklist is from.'));
+  }
+
+  // One line of links out: "More on Discogs, Wikipedia and MusicBrainz."
+  function linksLine(release) {
+    if (!release) return null;
+    const links = [['Discogs', release.links.discogs], ['Wikipedia', release.links.wikipedia], ['MusicBrainz', release.links.musicbrainz]].filter(([, url]) => url);
+    const parts = ['More on '];
+    links.forEach(([name, url], i) => {
+      if (i) parts.push(i === links.length - 1 ? ' and ' : ', ');
+      parts.push(h('a', { href: url, target: '_blank', rel: 'noopener' }, name));
+    });
+    parts.push('.');
+    return h('p', { class: 'record-links' }, ...parts);
+  }
+
+  function recordActions(record, isWish) {
+    if (isWish) {
+      return h('div', { class: 'record-end' },
+        h('button', { type: 'button', class: 'link', id: 'record-to-collection', onclick: () => wishToCollection(record) }, 'Move to collection'),
+        h('button', { type: 'button', class: 'link danger', id: 'record-remove', onclick: () => removeWishFromPage(record) }, 'Remove'));
+    }
+    return h('div', { class: 'record-end' },
+      h('button', { type: 'button', class: 'link', id: 'record-to-wishlist', onclick: () => recordToWishlist(record) }, 'Move to wishlist'),
+      h('button', { type: 'button', class: 'link danger', id: 'record-delete', onclick: () => deleteFromPage(record) }, 'Delete'));
+  }
+
+  // ----- Actions -----
+
+  // Delete returns you to where you came from, with Undo, as Delete in the edit dialog does.
+  function deleteFromPage(record) {
+    leaveRecord();
+    store.remove(record.id);
+    toast(`Deleted ${record.title}`, { label: 'Undo', run: () => store.add(record) });
+  }
+
+  function removeWishFromPage(wish) {
+    leaveRecord();
+    unwishWithUndo(wish);
+  }
+
+  // The page stays open: the record keeps its id on the wishlist, so it shows from there.
+  function recordToWishlist(record) {
+    store.remove(record.id);
+    let wish;
+    try {
+      wish = store.addToWishlist(record);
+    } catch (e) {
+      store.add(record);
+      toast(e.message);
+      return;
+    }
+    toast(`Moved ${record.title} to your wishlist`, {
+      label: 'Undo',
+      run: () => {
+        store.removeFromWishlist(wish.id);
+        store.add(record);
+      },
+    });
+  }
+
+  function wishToCollection(wish) {
+    addWithUndo({ ...wish, addedAt: null, format: $('#add-format').value });
+  }
+
+  function openArtist(record) {
+    const inCollection = S.collectionArtists(store.all()).some((a) => a.key === S.normArtist(record.artist));
+    if (inCollection || !record.artistId) {
+      goToDiscography(record.artist);
+      return;
+    }
+    location.hash = 'discography';
+    loadDiscography({ id: record.artistId, name: record.artist });
+  }
+
+  // ----- The page -----
+
+  function renderRecordPage(entering) {
+    const id = recordIdFromRoute();
+    const record = store.get(id) || findWishById(id);
+    const page = $('#record-page');
+    if (!record) {
+      // Deleted while the page was open: it is on its way back already.
+      if (detail.id === id) return;
+      leaveRecordPage();
+      page.replaceChildren(h('div', { class: 'card record-missing' },
+        h('h1', { id: 'record-title' }, 'Record not found'),
+        h('p', { class: 'muted' }, "This record isn't in your collection or on your wishlist anymore."),
+        h('a', { class: 'button', href: '#collection' }, 'Go to your collection')));
+      return;
+    }
+    const isWish = !store.get(id);
+    if (entering || detail.id !== id) {
+      detail.id = id;
+      detail.art = 'out';
+      detail.creditsOpen = false;
+      detail.key = undefined;
+      if (!isWish) fillPressing(record);
+    }
+    if (detail.key !== detailsKey(record)) startDetails(record);
+    const state = detail.state;
+    const data = state.status === 'ready' ? state.data : null;
+    const release = data && data.release;
+    const groups = release ? mb.groupSides(release.media) : [];
+
+    const glow = $('#record-glow');
+    glow.hidden = false;
+    $('#view-record').style.setProperty('--label', labelColor(record));
+    tintWithAlbum(glow, record, (color) => $('#view-record').style.setProperty('--label', color));
+
+    const sides = groups.filter((group) => group.side).length;
+    const total = groups.length && groups.every((group) => group.length) ? groups.reduce((sum, group) => sum + group.length, 0) : null;
+    const from = recordFrom();
+    const focused = document.activeElement && page.contains(document.activeElement) ? document.activeElement.id : null;
+
+    const hero = h('div', { class: 'record-hero' },
+      recordArt(record),
+      h('h1', { id: 'record-title', class: 'record-title' }, record.title),
+      h('button', { type: 'button', class: 'record-artist', onclick: () => openArtist(record) }, record.artist, icon('<path d="M7.5 4.5 13 10l-5.5 5.5"/>')),
+      h('p', { class: 'record-facts' }, meta(record.year, record.format, sides > 1 && `${sides} sides`, total && mb.duration(total), isWish && 'On your wishlist')),
+      release && release.genres.length
+        ? h('ul', { class: 'genres', 'aria-label': 'Genres' }, release.genres.slice(0, 4).map((genre) => h('li', {}, genre.charAt(0).toUpperCase() + genre.slice(1))))
+        : null,
+      h('div', { class: 'record-buttons' },
+        isWish ? null : h('button', { type: 'button', id: 'record-edit', onclick: () => openEditor(record.id) }, icon(ICONS.edit), 'Edit'),
+        h('button', { type: 'button', id: 'record-discography', onclick: () => openArtist(record) }, icon(ICONS.disc), 'Discography')));
+
+    const main = h('div', { class: 'record-main' },
+      isWish ? null : pressingCard(record, state),
+      state.status === 'none'
+        ? card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, "This record was added by hand, so it isn't linked to MusicBrainz and has no tracklist. Add the album from search to link it."))
+        : tracklistCard(record, state, groups),
+      creditsCard(release),
+      notesCard(record, isWish),
+      photosCard(record, data),
+      linksLine(release),
+      recordActions(record, isWish));
+
+    page.replaceChildren(
+      h('div', { class: 'record-top' },
+        h('button', { type: 'button', class: 'back-button', id: 'record-back', 'aria-label': `Back to ${ROUTE_NAMES[from]}`, onclick: leaveRecord }, icon(ICONS.back), ROUTE_NAMES[from])),
+      h('div', { class: 'record-layout' }, hero, main));
+    page.setAttribute('aria-busy', String(state.status === 'loading'));
+    if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
   }
 
   // ---------- Pressings ----------
@@ -1297,8 +1865,9 @@
       showDiscography({ name: artist.name, ...progress.discography, fetchedAt: Date.now() }, artist, true);
       discoStatus(progress.step === 'groups' ? 'Loading the rest of the discography' : 'Checking which releases came out on vinyl', progress);
     };
-    if (saved) setStatus('#artist-status', 'Checking MusicBrainz for changes…', 'busy');
-    else {
+    if (saved) {
+      setStatus('#artist-status', 'Checking MusicBrainz for changes…', 'busy');
+    } else {
       $('#disco-panel').hidden = true;
       setStatus('#artist-status', `Loading the discography for ${artist.name}…`, 'busy');
     }
@@ -1507,6 +2076,7 @@
     requesting: 'asking for access',
     withdrawing: 'taking back the request',
     deciding: 'saving',
+    switching: 'saving',
   };
 
   function syncedWhen(time) {
@@ -1523,9 +2093,14 @@
 
   // What the header button shows without opening: the tone of its dot, the words of its name, and for
   // the owner the number of requests waiting.
-  function syncGlance({ phase, access, people, problem, syncedAt, offline, waiting }) {
+  function syncGlance({ phase, access, people, problem, syncedAt, offline, waiting, paused }) {
     if (phase === 'unavailable') return { tone: 'problem', words: "couldn't start" };
     if (SYNC_BUSY[phase]) return { tone: 'busy', words: SYNC_BUSY[phase] };
+    if (paused && (access === 'owner' || access === 'approved')) {
+      const count = waitingPeople(people).length;
+      const words = `${access === 'owner' ? 'paused for everyone' : 'paused by the owner'}${waiting ? ', changes will sync when it resumes' : ''}`;
+      return { tone: 'paused', words: count ? `${words}, ${plural(count, 'request')} waiting` : words, count };
+    }
     if (offline && phase !== 'signedOut' && access !== 'none' && access !== 'denied') {
       return { tone: 'off', words: waiting ? 'offline, changes will sync when back online' : 'offline' };
     }
@@ -1544,7 +2119,8 @@
   let confirmingSync = null;
 
   function personRow(person) {
-    const who = h('div', { class: 'sync-person-who' }, h('strong', {}, person.name || person.email), person.name ? h('span', { class: 'muted small' }, person.email) : null);
+    const name = person.name || person.email;
+    const who = h('div', { class: 'sync-person-who' }, h('strong', {}, name), person.name ? h('span', { class: 'muted small' }, person.email) : null);
     const busy = sync.state.phase !== 'idle';
     const decide = (status) => {
       confirmingSync = null;
@@ -1554,7 +2130,6 @@
       confirmingSync = id;
       renderSync();
     };
-    const name = person.name || person.email;
     const removing = person.status === 'approved';
     let actions;
     if (confirmingSync === person.id) {
@@ -1610,11 +2185,37 @@
     ],
     denied: () => [h('p', { id: 'sync-status' }, "You don't have access to sync on this site. The records on this device stay here.")],
     approved: (state, busy) => syncControls(state, busy),
-    owner: (state, busy) => [...syncControls(state, busy), peopleSections(state.people)],
+    owner: (state, busy) => [...syncControls(state, busy), pauseSwitch(state, busy), peopleSections(state.people)],
   };
 
+  // While the owner has paused sync, the dialog says so in place of when it last synced.
+  function pausedNotice({ access, pausedAt, pauseMessage }) {
+    const since = pausedAt ? ` Paused on ${new Date(pausedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : '';
+    return [
+      h('p', { id: 'sync-status', class: 'sync-paused' }, access === 'owner'
+        ? 'Sync is paused for everyone, you included. Your records are saved on this device and will sync when you resume it.'
+        : 'Sync is paused by the owner. Your records are saved on this device and will sync when it resumes.'),
+      pauseMessage ? h('p', { id: 'sync-pause-message' }, pauseMessage) : null,
+      h('p', { class: 'muted small', id: 'sync-auto' }, `Nothing syncs until then, and the app picks it up on its own.${since}`),
+    ];
+  }
+
+  // Only the owner sees this. The app knows the owner as the one account the rules let list every
+  // access record, so no account id is needed here.
+  function pauseSwitch({ paused }, busy) {
+    return h('div', { class: 'sync-pause' },
+      h('label', { class: 'sync-switch' },
+        h('input', { type: 'checkbox', role: 'switch', id: 'sync-pause', checked: paused, disabled: busy, onchange: (event) => sync.setPaused(event.target.checked) }),
+        h('span', {}, 'Pause sync for everyone')),
+      h('p', { class: 'muted small' }, 'While paused, nobody syncs, you included. Records stay on each device and sync when you turn this off.'));
+  }
+
   // `live` is on while the page listens for changes from other devices, so the line says only that.
-  function syncControls({ phase, syncedAt, live }, busy) {
+  function syncControls(state, busy) {
+    const { phase, syncedAt, live, paused } = state;
+    if (paused) {
+      return [...pausedNotice(state), h('div', { class: 'sync-actions' }, h('button', { type: 'button', id: 'sync-now', disabled: busy, onclick: () => sync.syncNow() }, 'Check again'))];
+    }
     return [
       h('p', { id: 'sync-status' }, phase === 'syncing' ? 'Syncing…' : sentence(syncedWhen(syncedAt))),
       h('p', { class: 'muted small', id: 'sync-auto' }, live
@@ -1955,6 +2556,61 @@
   }
 
   // Turns 45s and 10" records on or off everywhere: format menus, search and the discography.
+  // ---------- Filling in genres ----------
+
+  /*
+   * Records linked to MusicBrainz get their genres looked up in the background, one record at a time:
+   * new ones a moment after they're added, and older ones from before genres were saved. It starts a
+   * few seconds after the app opens, and waits whenever anything else is asking MusicBrainz, so
+   * searches, discographies and import lookups go first. Records by an artist already looked up share
+   * that lookup. When MusicBrainz can't be reached it stops, and tries again a few minutes later.
+   */
+  const GENRES_START_MS = 4000;
+  const GENRES_AFTER_CHANGE_MS = 1500;
+  const GENRES_RETRY_MS = 5 * 60 * 1000;
+  const genreFill = { running: false, timer: null, artists: new Map(), shownAt: 0 };
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function scheduleGenres(delay) {
+    if (genreFill.running || genreFill.timer || !store.all().some((record) => S.needsGenres(record))) return;
+    genreFill.timer = setTimeout(() => {
+      genreFill.timer = null;
+      fillGenres();
+    }, delay);
+  }
+
+  async function fillGenres() {
+    if (genreFill.running) return;
+    genreFill.running = true;
+    let retry = 0;
+    try {
+      let next;
+      while ((next = store.all().find((record) => S.needsGenres(record)))) {
+        while (mb.busy() || lookup.running) await pause(1000);
+        const record = store.get(next.id);
+        if (!record || !S.needsGenres(record)) continue;
+        const found = await mb.lookupGenres(record, { artists: genreFill.artists, enough: S.albumGenresDecide });
+        const genres = S.pickGenres(found.album, found.artist);
+        if (store.setGenres(record.id, { releaseGroupId: record.releaseGroupId, artistId: record.artistId, genres })) showNewGenres();
+      }
+    } catch (e) {
+      retry = GENRES_RETRY_MS;
+    } finally {
+      genreFill.running = false;
+      showNewGenres(true);
+    }
+    if (retry) scheduleGenres(retry);
+  }
+
+  // Genres don't change the collection unless it's sorted or searched by them, and then it's redrawn
+  // at most every few seconds while they fill in.
+  function showNewGenres(now) {
+    if (currentRoute() !== 'collection' || ($('#sort').value !== 'genre' && !$('#filter-text').value.trim())) return;
+    if (!now && Date.now() - genreFill.shownAt < 3000) return;
+    genreFill.shownAt = Date.now();
+    renderCollection();
+  }
+
   function setSmallRecords(on) {
     store.setPref('smallRecords', on);
     $('#small-records').checked = on;
@@ -2019,6 +2675,11 @@
     field.addEventListener('input', typeHex);
     field.addEventListener('change', typeHex);
   }
+  $('#edit-details').addEventListener('click', () => {
+    const id = editingId;
+    $('#edit-dialog').close('details');
+    if (id && store.get(id)) openRecord(id);
+  });
   $('#edit-discography').addEventListener('click', () => {
     const record = store.get(editingId);
     $('#edit-dialog').close('discography');
@@ -2039,6 +2700,11 @@
   $('#add-format').addEventListener('change', (e) => store.setPref('addFormat', e.target.value));
 
   $('#spin-btn').addEventListener('click', spin);
+  $('#random-details').addEventListener('click', () => pickId && store.get(pickId) && openRecord(pickId));
+  // The record slides out once per pick, not again each time you come back to Random.
+  $('#spin-stage').addEventListener('animationend', (e) => {
+    if (e.animationName === 'disc-out') e.currentTarget.classList.remove('spinning');
+  });
 
   $('#disco-artist').addEventListener('change', (e) => {
     const artist = S.collectionArtists(store.all()).find((a) => a.key === e.target.value);
@@ -2056,9 +2722,12 @@
     if (currentView() === 'random') renderRandomFilters();
     paintPickDisc();
     if (currentView() === 'discography') renderDiscoArtists();
+    if (currentView() === 'record') renderRecordPage();
+    $('#random-details').hidden = !(pickId && store.get(pickId));
     // Records waiting for a lookup, from a backup or an edit, start one. Not after an error, though:
     // that waits for "Try again".
     if (!lookup.running && !lookup.error && store.all().some((record) => record.pendingLookup)) runLookups();
+    scheduleGenres(GENRES_AFTER_CHANGE_MS);
   });
 
   $('#sync-button').addEventListener('click', openSync);
@@ -2069,4 +2738,5 @@
   renderCollection();
   showView();
   if (store.all().some((record) => record.pendingLookup)) runLookups();
+  scheduleGenres(GENRES_START_MS);
 })();

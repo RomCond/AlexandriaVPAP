@@ -162,6 +162,23 @@ test('the owner approves and removes a guest, through the app\'s own Firebase ca
     await until(() => syncs === 2 && live.state.phase === 'idle' && !live.state.waiting, 'the open device has synced its own change');
     await new Promise((resolve) => setTimeout(resolve, 2000));
     assert.equal(syncs, 2, 'its own write came back and synced nothing');
+
+    // The owner pauses sync through settings/sync. The open device stops listening and syncing, and
+    // picks up the other device's record once the owner resumes.
+    await live.setPaused(true);
+    await until(() => live.state.paused && !live.state.live && live.state.phase === 'idle', 'the open device is paused');
+    assert.equal(live.state.problem, null);
+    assert.ok(Date.parse(live.state.pausedAt) > Date.now() - 60000, 'pausedAt is the server time');
+    const later = S.createStore(S.memoryStorage());
+    later.add({ artist: 'Cluster', title: 'Zuckerzeit' });
+    await Sync.syncOnce(later, service, ownerId);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    assert.equal(open.all().some((record) => record.title === 'Zuckerzeit'), false, 'nothing syncs while paused');
+    assert.equal(syncs, 2);
+    await live.setPaused(false);
+    await until(() => open.all().some((record) => record.title === 'Zuckerzeit'), 'the open device syncs on resume');
+    assert.equal(live.state.paused, false);
+    await until(() => live.state.live, 'the open device listens again');
     await live.signOut();
     assert.equal(live.state.live, false, 'signing out stops the listener');
   } finally {

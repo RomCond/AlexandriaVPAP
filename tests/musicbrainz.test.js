@@ -592,3 +592,334 @@ test('findDiscPhoto finds a release\'s disc photo in the Cover Art Archive', asy
   assert.equal(await mb.findDiscPhoto('none'), null);
   await assert.rejects(mb.findDiscPhoto('broken'));
 });
+
+// ---------- The record page ----------
+
+const lookups = require('./fixtures/release-lookups.js');
+
+test('trimRelease keeps what the record page shows, and leaves the rest', () => {
+  const raw = lookups.rumours();
+  const trimmed = mb.trimRelease(raw);
+  assert.deepEqual(
+    { ...trimmed, media: undefined, credits: undefined },
+    {
+      id: 'rel-rumours', title: 'Rumours', date: '1977-02-04', country: 'US', barcode: '', label: 'Warner Bros. Records', catalog: 'BSK 3010',
+      format: '12" Vinyl', note: '', groupDate: '1977-02-04', media: undefined, credits: undefined,
+      genres: ['rock', 'soft rock', 'pop rock'],
+      links: {
+        musicbrainz: 'https://musicbrainz.org/release/rel-rumours',
+        discogs: 'https://www.discogs.com/release/1873013',
+        wikipedia: 'https://www.wikidata.org/wiki/Special:GoToLinkedPage/enwiki/Q207000',
+      },
+    },
+  );
+  assert.deepEqual(trimmed.media[0].tracks[0], { number: 'ONE 1', title: 'Second Hand News', length: 163000 });
+  assert.equal(trimmed.media[0].tracks.length, 11);
+  assert.deepEqual(trimmed.credits, [
+    { role: 'Producer', names: ['Ken Caillat', 'Richard Dashut', 'Fleetwood Mac'] },
+    { role: 'Recorded at', names: ['Zellerbach Auditorium'] },
+    { role: 'Engineer', names: ['Ken Caillat'] },
+    { role: 'Mastered by', names: ['Ken Perry'] },
+    { role: 'Photography', names: ['Herbert Worthington'] },
+    { role: 'Lead vocals', names: ['Stevie Nicks'] },
+    { role: 'Guitar', names: ['Lindsey Buckingham'] },
+    { role: 'Bass guitar', names: ['John McVie'] },
+  ], 'studio credits first, then the rest as they come, the recordings\' last');
+  assert.ok(JSON.stringify(trimmed).length < JSON.stringify(raw).length / 2, 'much smaller than the lookup');
+});
+
+test('trimRelease names roles with their attributes, and prefers a release\'s own links', () => {
+  const trimmed = mb.trimRelease(lookups.randomAccessMemories());
+  assert.deepEqual(trimmed.credits.map((c) => c.role), ['Producer', 'Mixed by', 'Executive producer']);
+  assert.deepEqual(trimmed.links, { musicbrainz: 'https://musicbrainz.org/release/rel-ram' });
+  assert.equal(trimmed.format, '2 x 12" Vinyl');
+  assert.equal(trimmed.barcode, '888837168618');
+  const withWikipedia = mb.trimRelease({
+    id: 'r', 'release-group': { relations: [{ type: 'wikipedia', url: { resource: 'https://en.wikipedia.org/wiki/Rumours_(album)' } }, { type: 'wikidata', url: { resource: 'https://www.wikidata.org/wiki/Q1' } }] },
+  });
+  assert.equal(withWikipedia.links.wikipedia, 'https://en.wikipedia.org/wiki/Rumours_(album)');
+  const bare = mb.trimRelease({ id: 'r', 'label-info': [{ 'catalog-number': '[none]', label: { name: '[no label]' } }] });
+  assert.deepEqual([bare.label, bare.catalog, bare.media, bare.genres, bare.credits], ['', '', [], [], []]);
+});
+
+test('trimRelease shows a catalog number once however it is spelled', () => {
+  const trimmed = mb.trimRelease({
+    id: 'r',
+    'label-info': [
+      { 'catalog-number': 'KLP-893', label: { name: 'Columbia' } },
+      { 'catalog-number': 'KLP 893', label: { name: 'Legacy' } },
+      { 'catalog-number': 'XYZ 1', label: { name: 'Columbia' } },
+    ],
+  });
+  assert.equal(trimmed.label, 'Columbia / Legacy');
+  assert.equal(trimmed.catalog, 'KLP-893, XYZ 1');
+});
+
+test('groupSides groups tracks by side letter, with each side\'s length', () => {
+  const groups = mb.groupSides(mb.trimRelease(lookups.randomAccessMemories()).media);
+  assert.deepEqual(groups.map((g) => [g.label, g.tracks.length, mb.duration(g.length)]), [
+    ['Side A', 3, '18:59'], ['Side B', 3, '15:18'], ['Side C', 3, '19:15'], ['Side D', 4, '20:52'],
+  ]);
+  assert.deepEqual(groups[0].tracks[0], { number: 'A1', title: 'Give Life Back to Music', length: 274000 });
+});
+
+test('groupSides reads sides spelled out as on the sleeve, like ONE 1 and TWO 1', () => {
+  const groups = mb.groupSides(mb.trimRelease(lookups.rumours()).media);
+  assert.deepEqual(groups.map((g) => [g.side, g.label, g.tracks.map((t) => t.number).join(' ')]), [
+    ['ONE', 'Side One', '1 2 3 4 5 6'], ['TWO', 'Side Two', '1 2 3 4 5'],
+  ]);
+  assert.equal(mb.duration(groups[0].length + groups[1].length), '39:03');
+});
+
+test('groupSides falls back to discs, and leaves out a side\'s length when a track has none', () => {
+  const t = (number, length = 60000) => ({ number, title: `Track ${number}`, length });
+  assert.deepEqual(mb.groupSides([{ tracks: [t('1'), t('2')] }]).map((g) => [g.side, g.label, g.tracks.length, g.length]), [[null, '', 2, 120000]]);
+  assert.deepEqual(mb.groupSides([{ tracks: [t('1')] }, { tracks: [t('1'), t('2', null)] }]).map((g) => [g.label, g.length]), [['Disc 1', 60000], ['Disc 2', null]]);
+  assert.deepEqual(mb.groupSides([{ tracks: [t('A'), t('AA')] }]).map((g) => g.label), ['Side A', 'Side AA'], 'a single\'s A and AA sides');
+  assert.deepEqual(mb.groupSides([{ tracks: [t('A1'), t('2')] }]).map((g) => g.label), [''], 'mixed numbering is one list');
+  assert.deepEqual(mb.groupSides([{ tracks: [t('A1'), t('B1')] }, { tracks: [t('1'), t('2')] }]).map((g) => [g.label, g.tracks.length]), [['Side A', 1], ['Side B', 1], ['Disc 2', 2]], 'an LP and a CD in one set');
+  assert.deepEqual(mb.groupSides([]), []);
+  assert.deepEqual(mb.groupSides(undefined), []);
+});
+
+test('duration writes minutes and seconds, and hours past an hour', () => {
+  assert.equal(mb.duration(263000), '4:23');
+  assert.equal(mb.duration(3725000), '1:02:05');
+  assert.equal(mb.duration(null), '');
+});
+
+test('getReleaseDetails asks for the tracklist, credits, links and genres in one lookup', async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(new URL(url));
+    return jsonResponse(lookups.rumours('rel-x'));
+  });
+  const details = await mb.getReleaseDetails('rel-x');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].pathname, '/ws/2/release/rel-x');
+  assert.equal(calls[0].searchParams.get('inc'), 'recordings+artist-credits+labels+artist-rels+place-rels+url-rels+release-groups+genres+release-group-level-rels+recording-level-rels');
+  assert.equal(details.id, 'rel-x');
+  assert.equal(details.catalog, 'BSK 3010');
+});
+
+test('pickAlbumRelease takes the earliest vinyl release, and counts the vinyl pressings', async (t) => {
+  const release = (id, date, format, status = 'Official') => ({ id, date, status, media: [{ format }] });
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({
+    'release-count': 5,
+    releases: [release('cd', '1977-01-01', 'CD'), release('lp-2', '1980', '12" Vinyl'), release('boot', '1976', '12" Vinyl', 'Bootleg'), release('lp-1', '1977-02-04', '12" Vinyl'), release('nodate', '', 'Vinyl')],
+  }));
+  assert.deepEqual(await mb.pickAlbumRelease('rg'), { releaseId: 'lp-1', vinylCount: 3, total: 5 });
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [release('cd2', '2001', 'CD'), release('cd1', '1999', 'CD')] }));
+  assert.equal((await mb.pickAlbumRelease('rg')).releaseId, 'cd1', 'the earliest release when none is on vinyl');
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [{ id: 'box', date: '2007-12-03', status: 'Official', media: [{ format: '12" Vinyl' }, { format: 'CD' }] }, release('lp', '2008-01-01', '12" Vinyl')] }));
+  assert.equal((await mb.pickAlbumRelease('rg')).releaseId, 'lp', 'a plain LP over an earlier box set with a CD');
+});
+
+test('getCoverArtList trims the archive\'s list of photos', async (t) => {
+  const answers = {
+    'https://coverartarchive.org/release/with': jsonResponse({
+      images: [
+        { id: 1, types: ['Front'], front: true, comment: '', thumbnails: { 250: 'x' }, image: 'big' },
+        { id: 44145879720, types: ['Medium'], comment: 'Side A' },
+      ],
+    }),
+    'https://coverartarchive.org/release/none': jsonResponse(null, 404),
+    'https://coverartarchive.org/release/broken': jsonResponse(null, 502),
+  };
+  t.mock.method(globalThis, 'fetch', async (url) => answers[url]);
+  assert.deepEqual(await mb.getCoverArtList('with'), [{ id: '1', types: ['Front'], comment: '' }, { id: '44145879720', types: ['Medium'], comment: 'Side A' }]);
+  assert.deepEqual(await mb.getCoverArtList('none'), []);
+  await assert.rejects(mb.getCoverArtList('broken'), /Cover Art Archive returned an error \(502\)/);
+  assert.equal(mb.trimCoverArt({ images: Array.from({ length: 30 }, (_, i) => ({ id: i })) }).length, 12, 'twelve at most');
+  assert.equal(mb.releaseImageUrl('r', '5', 1200), 'https://coverartarchive.org/release/r/5-1200.jpg');
+});
+
+
+test('genres come from the release group, and from its artist only when it has none', async (t) => {
+  const calls = [];
+  const answers = {
+    '/ws/2/release-group/rg-okc': { genres: [{ name: 'alternative rock', count: 28 }], 'artist-credit': [{ name: 'Radiohead', artist: { id: 'a-radiohead', name: 'Radiohead' } }] },
+    '/ws/2/release-group/rg-aja': { genres: [], 'artist-credit': [{ name: 'Steely Dan', artist: { id: 'a-sd', name: 'Steely Dan' } }] },
+    '/ws/2/release-group/rg-gaucho': { genres: [{ name: 'rock', count: 0 }], 'artist-credit': [{ name: 'Steely Dan', artist: { id: 'a-sd', name: 'Steely Dan' } }] },
+    '/ws/2/artist/a-sd': { genres: [{ name: 'yacht rock', count: 6 }] },
+  };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const parsed = new URL(url);
+    calls.push(parsed);
+    if (parsed.pathname === '/ws/2/release-group/rg-gone') return jsonResponse(null, 404);
+    return jsonResponse(answers[parsed.pathname]);
+  });
+
+  const okc = await mb.lookupGenres({ releaseGroupId: 'rg-okc', artistId: 'a-radiohead' });
+  assert.deepEqual(okc, { album: [{ name: 'alternative rock', count: 28 }], artist: [] });
+  assert.equal(calls.length, 1, 'one request when the album has genres');
+  assert.equal(calls[0].searchParams.get('inc'), 'genres+artist-credits');
+
+  const artists = new Map();
+  const aja = await mb.lookupGenres({ releaseGroupId: 'rg-aja' }, { artists });
+  assert.deepEqual(aja.artist, [{ name: 'yacht rock', count: 6 }], 'the artist from the album\'s credit');
+  assert.deepEqual(calls.slice(1).map((url) => url.pathname), ['/ws/2/release-group/rg-aja', '/ws/2/artist/a-sd']);
+  const gaucho = await mb.lookupGenres({ releaseGroupId: 'rg-gaucho' }, { artists });
+  assert.deepEqual(gaucho.artist, [{ name: 'yacht rock', count: 6 }], 'a genre with no votes left counts as none');
+  assert.equal(calls.length, 4, 'the artist is looked up once for both albums');
+
+  const weak = await mb.lookupGenres({ releaseGroupId: 'rg-okc' }, { artists, enough: () => false });
+  assert.deepEqual(calls.at(-1).pathname, '/ws/2/artist/a-radiohead', 'the artist too, when the album\'s genres are not enough');
+  assert.deepEqual(weak, { album: [{ name: 'alternative rock', count: 28 }], artist: [] });
+
+  const gone = await mb.lookupGenres({ releaseGroupId: 'rg-gone' });
+  assert.deepEqual(gone, { album: [], artist: [] }, 'an album gone from MusicBrainz has none');
+  assert.equal(mb.busy(), false);
+});
+
+
+// ---------- Discogs, when MusicBrainz has no release with a barcode ----------
+
+// Answers MusicBrainz and Discogs requests from small tables. discogs is a reply body, a status
+// number, 'throw' for a network error, or 'hang' for a reply that never comes (until aborted).
+function fakeServices(t, { discogs, byName = [] }) {
+  const calls = { mb: [], discogs: [] };
+  const realSetTimeout = setTimeout;
+  // MusicBrainz's one-a-second pauses end at once; Discogs' 5 second timeout runs for real.
+  t.mock.method(globalThis, 'setTimeout', (callback, ms) => (ms === 5000 ? realSetTimeout(callback, 0) : (callback(), 0)));
+  t.mock.method(globalThis, 'fetch', async (url, options = {}) => {
+    const u = new URL(url);
+    if (u.host === 'api.discogs.com') {
+      calls.discogs.push({ url: u, options });
+      if (discogs === 'throw') throw new TypeError('Failed to fetch');
+      if (discogs === 'hang') {
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        });
+      }
+      if (typeof discogs === 'number') return jsonResponse({ message: 'nope' }, discogs);
+      return jsonResponse(discogs);
+    }
+    calls.mb.push(u);
+    const query = u.searchParams.get('query') || '';
+    return jsonResponse({ releases: query.startsWith('barcode:') ? [] : byName });
+  });
+  return calls;
+}
+
+const discogsResult = (title, format, extra = {}) => ({ title, format, year: '2023', id: 28053432, ...extra });
+const unrealUnearth = (id, format) => ({
+  id, status: 'Official', score: 100, title: 'Unreal Unearth', date: '2023-08-18',
+  'release-group': { id: 'rg-uu', title: 'Unreal Unearth', 'primary-type': 'Album', 'secondary-types': [] },
+  'artist-credit': [{ name: 'Hozier', artist: { id: 'a-hozier', name: 'Hozier' } }], media: [{ format }],
+});
+
+test('a barcode MusicBrainz lacks is looked up on Discogs, then searched by its name', async (t) => {
+  const calls = fakeServices(t, {
+    discogs: { results: [
+      discogsResult('Hozier - Unreal Unearth / Greatest Hits', ['Vinyl', 'LP', 'Mispress']),
+      discogsResult('Hozier - Unreal Unearth', ['Vinyl', 'LP', 'Album']),
+    ] },
+    byName: [unrealUnearth('rel-uu-cd', 'CD')],
+  });
+  const out = await mb.search('0 602455 238054');
+  assert.equal(calls.mb[0].searchParams.get('query'), 'barcode:0602455238054');
+  assert.equal(calls.discogs.length, 1, 'one Discogs request per failed lookup');
+  const asked = calls.discogs[0];
+  assert.equal(`${asked.url.origin}${asked.url.pathname}`, 'https://api.discogs.com/database/search');
+  assert.deepEqual([...asked.url.searchParams], [['barcode', '0602455238054']], 'only the digits go to Discogs');
+  assert.equal(asked.options.credentials, 'omit');
+  assert.equal(asked.options.referrerPolicy, 'no-referrer');
+  assert.equal(asked.options.headers, undefined);
+  assert.deepEqual(out.discogs, { artist: 'Hozier', title: 'Unreal Unearth', year: 2023, vinyl: true, discogsId: 28053432 }, 'a regular pressing wins over a mispress');
+  assert.equal(out.discogsAnswered, true);
+  assert.match(calls.mb[1].searchParams.get('query'), /hozier unreal unearth/);
+  assert.deepEqual(out.results.map((r) => [r.title, r.artist, r.vinyl]), [['Unreal Unearth', 'Hozier', false]], 'the studio album shows as Vinyl not confirmed');
+});
+
+test('a Discogs record MusicBrainz has nothing for comes back with no results', async (t) => {
+  const calls = fakeServices(t, { discogs: { results: [discogsResult('Obscure Band (2) - Basement Tapes', ['Vinyl', 'LP'], { year: '2019' })] } });
+  const out = await mb.search('5012345678900');
+  assert.deepEqual(out.results, []);
+  assert.deepEqual(out.discogs, { artist: 'Obscure Band', title: 'Basement Tapes', year: 2019, vinyl: true, discogsId: 28053432 }, 'Discogs\' "(2)" goes');
+  assert.equal(calls.mb.length, 2);
+});
+
+test('albums MusicBrainz finds for Discogs\' name show only when the title matches', async (t) => {
+  const other = { ...unrealUnearth('rel-other', '12" Vinyl'), title: 'Wasteland, Baby!', 'release-group': { id: 'rg-wb', title: 'Wasteland, Baby!', 'primary-type': 'Album', 'secondary-types': [] } };
+  fakeServices(t, { discogs: { results: [discogsResult('Hozier - Unreal Unearth', ['Vinyl', 'LP'])] }, byName: [other] });
+  const out = await mb.search('602455238054');
+  assert.deepEqual(out.results, [], 'another album by the same artist is not a match');
+  assert.equal(out.discogs.title, 'Unreal Unearth');
+});
+
+test('an album counts as the one Discogs named only when artist and title both match', () => {
+  const { sameRecord } = mb.internals;
+  const named = (artist, title) => ({ artist, title });
+  assert.equal(sameRecord(named('Hozier', 'Unreal Unearth'), named('Hozier', 'Unreal Unearth Unending')), true, 'an edition word after the title');
+  assert.equal(sameRecord(named('Radiohead', 'Kid A (Deluxe)'), named('Radiohead', 'Kid A')), true, 'brackets don\'t count');
+  assert.equal(sameRecord(named('Hozier', 'Unreal Unearth'), named('Hozier', 'Unreal Unearth Unending Companion Edition')), true, 'edition words don\'t count');
+  assert.equal(sameRecord(named('Mavis Staples', 'Sad and Beautiful World'), named('Mavis Staples', 'Sad And Beautiful World')), true);
+  assert.equal(sameRecord(named('Bob Marley & The Wailers', 'Exodus'), named('Bob Marley & The Wailers', 'Exodus')), true);
+  assert.equal(sameRecord(named('Juice Newton', 'Juice Newton’s Greatest Hits (and More)'), named('Juice Newton', 'Juice')), false);
+  assert.equal(sameRecord(named('Sun', 'Sun'), named('Art Department', 'Sun Comes Up')), false);
+  assert.equal(sameRecord(named('Roll', 'Roll'), named('Various', '2009-2019 // Ten Years Of Rock & Roll')), false);
+  assert.equal(sameRecord(named('Hozier', 'Wasteland, Baby!'), named('Hozier', 'Unreal Unearth')), false);
+  assert.equal(sameRecord(named('Various Artists', 'Now 100'), named('Various', 'Now 100')), true, 'Discogs\' "Various" matches any compilation credit');
+});
+
+test('a barcode Discogs lists only on CD is not searched by name', async (t) => {
+  const calls = fakeServices(t, { discogs: { results: [discogsResult('Hozier - Unreal Unearth', ['CD', 'Album'])] } });
+  const out = await mb.search('602455237989');
+  assert.equal(out.discogs.vinyl, false);
+  assert.equal(out.discogsAnswered, true);
+  assert.deepEqual(out.results, []);
+  assert.equal(calls.mb.length, 1, 'no text search for a CD');
+});
+
+test('a barcode Discogs doesn\'t know either says so', async (t) => {
+  fakeServices(t, { discogs: { pagination: { items: 0 }, results: [] } });
+  const out = await mb.search('5000000000999');
+  assert.equal(out.discogs, null);
+  assert.equal(out.discogsAnswered, true);
+  assert.deepEqual(out.results, []);
+});
+
+for (const [name, discogs] of [['refuses with 429', 429], ['fails with 500', 500], ['can\'t be reached', 'throw'], ['takes too long', 'hang'], ['sends something odd', { message: 'Unauthorized' }]]) {
+  test(`when Discogs ${name}, the lookup ends quietly as not found`, async (t) => {
+    const calls = fakeServices(t, { discogs });
+    const out = await mb.search('5000000000999');
+    assert.equal(calls.discogs.length, 1);
+    assert.equal(out.discogs, null);
+    assert.equal(out.discogsAnswered, false);
+    assert.deepEqual(out.results, []);
+  });
+}
+
+test('a search cancelled while Discogs answers is cancelled', async (t) => {
+  fakeServices(t, { discogs: 'hang' });
+  const controller = new AbortController();
+  const pending = mb.search('5000000000999', controller.signal);
+  await new Promise((resolve) => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+});
+
+test('Discogs is asked at most 25 times a minute', async (t) => {
+  let now = Date.now() + 3600000; // past anything earlier tests asked
+  t.mock.method(Date, 'now', () => now);
+  const calls = fakeServices(t, { discogs: { results: [] } });
+  for (let i = 0; i < 25; i++) assert.deepEqual(await mb.discogsBarcode('5000000000999'), { record: null });
+  assert.equal(await mb.discogsBarcode('5000000000999'), null, 'the 26th in a minute isn\'t sent');
+  assert.equal(calls.discogs.length, 25);
+  now += 60001;
+  assert.deepEqual(await mb.discogsBarcode('5000000000999'), { record: null });
+  assert.equal(calls.discogs.length, 26);
+});
+
+test('a barcode MusicBrainz has never goes to Discogs', async (t) => {
+  const calls = { discogs: 0 };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (new URL(url).host === 'api.discogs.com') calls.discogs += 1;
+    return jsonResponse({ releases: [{ id: 'r1', title: 'Pinkerton', 'release-group': { id: 'g1' }, media: [{ format: 'CD' }] }] });
+  });
+  const out = await mb.search('0724352775324');
+  assert.equal(calls.discogs, 0);
+  assert.equal(out.hiddenNonVinyl, 1);
+  assert.equal(out.discogsAnswered, false);
+});

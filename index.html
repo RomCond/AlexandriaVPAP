@@ -7,7 +7,7 @@
   <title>Alexandria</title>
   <meta name="description" content="Keep track of the vinyl records you own and the ones you're looking for.">
   <!-- Tab icon: the Temple logo redrawn on a pixel grid, with its own dark-mode colors. Home-screen
-       and install icons come from scripts/brand-icons.js. -->
+       and install icons come from icons/brand-icons.js. -->
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- Add to home screen opens the app on its own, without the address bar, as "Alexandria". -->
@@ -61,6 +61,9 @@
     <p class="banner">Your browser is blocking storage, so these records will be gone when you close this tab. Use Export backup before you leave.</p>
   </div>
 
+  <!-- Behind the top of a record's page, a fade from its cover's main color. -->
+  <div class="record-glow" id="record-glow" aria-hidden="true" hidden></div>
+
   <main class="wrap">
     <!-- Collection -->
     <section id="view-collection" class="view" aria-labelledby="collection-heading">
@@ -88,6 +91,7 @@
             <option value="artist">Artist</option>
             <option value="added">Recently added</option>
             <option value="year">Year</option>
+            <option value="genre">Genre</option>
             <option value="title">Title</option>
           </select>
         </label>
@@ -170,7 +174,13 @@
           <p class="muted">Can't decide? Let your shelf choose.</p>
         </div>
         <p class="status" id="random-status" role="status" hidden></p>
-        <button type="button" class="primary big" id="spin-btn">Pick a record</button>
+        <div class="pick-actions">
+          <button type="button" class="big" id="random-details" hidden>
+            <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg>
+            Details
+          </button>
+          <button type="button" class="primary big" id="spin-btn">Pick a record</button>
+        </div>
       </div>
     </section>
 
@@ -222,6 +232,11 @@
         </div>
       </div>
     </section>
+
+    <!-- One record: #record/<id>, opened with a Details button -->
+    <section id="view-record" class="view" aria-labelledby="record-title" hidden>
+      <div id="record-page"></div>
+    </section>
   </main>
 
   <dialog id="edit-dialog" aria-labelledby="edit-heading">
@@ -230,12 +245,23 @@
         <div id="edit-cover"></div>
         <h2 id="edit-heading" tabindex="-1" autofocus>Edit record</h2>
       </div>
+      <button type="button" class="details-link" id="edit-details">
+        <span class="details-link-text"><span class="details-link-title">Details</span><span class="details-link-sub">Tracklist, pressing, credits, photos</span></span>
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+      </button>
       <div class="form-grid">
         <label class="field span-2"><span>Artist</span><input name="artist" required autocomplete="off"></label>
         <label class="field span-2"><span>Title</span><input name="title" required autocomplete="off"></label>
         <label class="field"><span>Year</span><input name="year" inputmode="numeric" maxlength="4" pattern="\d{4}"></label>
         <label class="field"><span>Format</span><select name="format"></select></label>
         <label class="field span-2"><span>Notes</span><textarea name="notes" rows="3"></textarea></label>
+        <div class="field span-2 genre-field">
+          <label for="edit-genre">Genre</label>
+          <input id="edit-genre" name="genre" list="edit-genre-list" maxlength="40" autocomplete="off" aria-describedby="edit-genre-help">
+          <datalist id="edit-genre-list"></datalist>
+          <div class="genre-picks" id="edit-genre-picks"></div>
+          <p class="muted small" id="edit-genre-help"></p>
+        </div>
       </div>
       <section class="vinyl-section" aria-labelledby="vinyl-heading">
         <div class="vinyl-head">

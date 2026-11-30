@@ -3,7 +3,7 @@
  * with the app's own Firebase calls. Run it with:
  *
  *   npx firebase emulators:exec --config tests/firebase.json --only firestore,auth \
- *     --project demo-alexandria "node scripts/sync-reads/measure.js new"
+ *     --project demo-alexandria "node docs/investigations/sync-reads/measure.js new"
  *
  * Pass `old` instead of `new` to measure the app and rules as they were before counters, taken from
  * git at OLD_REVISION. It prints one JSON line per account and scenario.
@@ -33,12 +33,12 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
-const S = require('../../js/store.js');
+const S = require('../../../js/store.js');
 
 const OLD_REVISION = '4c99473';
 const PROJECT = 'demo-alexandria';
 const mode = process.argv[2] === 'old' ? 'old' : 'new';
-const root = path.join(__dirname, '..', '..');
+const root = path.join(__dirname, '..', '..', '..');
 const fromGit = (file) => execFileSync('git', ['show', `${OLD_REVISION}:${file}`], { cwd: root, encoding: 'utf8' });
 
 // The old js/sync.js, loaded from git with the current store, which syncs the same state.
@@ -48,7 +48,7 @@ function oldSync() {
   return module.exports;
 }
 
-const Sync = mode === 'old' ? oldSync() : require('../../js/sync.js');
+const Sync = mode === 'old' ? oldSync() : require('../../../js/sync.js');
 const RULES = mode === 'old' ? fromGit('firestore.rules') : fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
 
 const accounts = {
@@ -112,7 +112,7 @@ async function main() {
     const all = evaluations.seen.slice();
     const sync = all.filter((e) => e.id.includes('/sync/'));
     const bucket = (e) => /\/sync\/[0-9a-f]$/.test(e.id);
-    const counts = {
+    return {
       denied: all.filter((e) => e.outcome !== 'allow').length,
       // Each read in the transaction.
       reads: sync.filter((e) => !e.inTransaction && e.method === 'get').length,
@@ -121,7 +121,6 @@ async function main() {
       verifies: sync.filter((e) => e.inTransaction && e.method === 'get').length,
       access: all.filter((e) => !e.id.includes('/sync/')).map((e) => `${e.method} ${e.id.split('/').slice(-2)[0]}`),
     };
-    return counts;
   }
 
   // What Firestore bills for one sync's transaction, as [fewest, most].
@@ -162,6 +161,21 @@ async function main() {
         await service.readAccess();
       }
     }));
+    // The pause setting, read by its listener's first snapshot once per page open. Its rule looks
+    // nothing up, so it is one read for the owner and for a friend.
+    if (mode === 'new') {
+      report('pause setting when the page opens', await measure(() => new Promise((resolve, reject) => {
+        let stop = null;
+        let done = false;
+        const finish = () => {
+          done = true;
+          if (stop) stop();
+          resolve();
+        };
+        stop = service.watchSettings((settings) => finish(settings), reject);
+        if (done) stop();
+      })));
+    }
     if (mode === 'new') await measureListener(who, a, b, syncOf);
   }
 

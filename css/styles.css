@@ -34,6 +34,8 @@
   --logo-record: #1a1f2c;
   --logo-groove: #2c3244;
   --logo-blue: #5b85ff;
+  /* Links and small actions on the record page: the accent, and the pastel blue in dark mode. */
+  --accent-text: #1f4dff;
   color-scheme: light;
 }
 
@@ -61,6 +63,7 @@
     --logo-record: #2c3449;
     --logo-groove: #414b66;
     --logo-blue: #6e92ff;
+    --accent-text: #9cb5ff;
     color-scheme: dark;
   }
 }
@@ -241,6 +244,7 @@ a { color: var(--accent); }
 .sync-button[data-tone="ok"] .sync-dot { background: var(--ok); }
 .sync-button[data-tone="busy"] .sync-dot { background: var(--accent); animation: sync-pulse 0.9s ease-in-out infinite alternate; }
 .sync-button[data-tone="waiting"] .sync-dot { background: var(--bg); box-shadow: inset 0 0 0 2px var(--accent); }
+.sync-button[data-tone="paused"] .sync-dot { background: var(--muted); }
 .sync-button[data-tone="problem"] { color: var(--danger); }
 .sync-button[data-tone="problem"] .sync-dot { background: var(--danger); }
 
@@ -396,19 +400,9 @@ button.small {
 
 .toolbar {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-bottom: 8px;
-}
-
-.toolbar select { width: auto; }
-.toolbar.two { grid-template-columns: 1fr 1fr; }
-.toolbar.two select { width: 100%; }
-
-@media (max-width: 560px) {
-  .toolbar { grid-template-columns: 1fr 1fr; }
-  .toolbar input { grid-column: 1 / -1; }
-  .toolbar select { width: 100%; }
 }
 
 .inline-form {
@@ -475,6 +469,21 @@ button.small {
 }
 
 .span-2 { grid-column: 1 / -1; }
+
+/* The genre field in the edit dialog, with the genres MusicBrainz has for the record to pick from. */
+.genre-field > label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.genre-field p { margin: 0; }
+.genre-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.genre-picks:empty { display: none; }
+.genre-picks button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 
 @media (max-width: 480px) {
   .form-grid { grid-template-columns: 1fr; }
@@ -800,7 +809,6 @@ details.card[open] > summary::before { content: "\2212"; }
   color: var(--accent-ink, #fff);
 }
 
-
 /* Collection / Wishlist switch at the top of the Collection tab */
 .segmented {
   display: flex;
@@ -864,7 +872,6 @@ button.wished {
   padding: 2px 8px;
 }
 
-
 .data-tools {
   display: flex;
   flex-wrap: wrap;
@@ -884,6 +891,47 @@ button.wished {
   margin-top: 12px;
 }
 
+.sync-pause {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.sync-pause p { margin: 4px 0 0; }
+.sync-switch { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.sync-switch input {
+  appearance: none;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.sync-switch input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 0.15s;
+}
+.sync-switch input:checked { background: var(--accent); box-shadow: none; }
+.sync-switch input:checked::after { transform: translateX(16px); background: var(--bg); }
+.sync-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sync-switch input:disabled { opacity: 0.6; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .sync-switch input, .sync-switch input::after { transition: none; }
+}
 .sync-account { margin-top: 16px; }
 .sync-account summary { color: var(--muted); cursor: pointer; }
 .sync-account code { overflow-wrap: anywhere; }
@@ -1682,6 +1730,423 @@ button.swatch.auto:hover { background: var(--surface-2); }
 }
 
 .toast-action:hover { background: rgb(255 255 255 / 0.12); }
+
+/* ---------- Record page ---------- */
+
+/* Behind the top of the page, a fade from the cover's main color across the whole width. It sits
+   under the content, below the sticky header. */
+.record-glow {
+  position: absolute;
+  top: var(--header-h, 0);
+  left: 0;
+  right: 0;
+  z-index: -1;
+  height: 520px;
+  pointer-events: none;
+}
+
+.record-glow.has-album {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--album) var(--album-strong), var(--bg)) 0,
+    color-mix(in srgb, var(--album) var(--album-soft), var(--bg)) 220px,
+    var(--bg) 520px);
+}
+
+.record-top { margin: 16px 0 12px; }
+
+.back-button {
+  gap: 4px;
+  padding-left: 10px;
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+.back-button svg,
+.record-buttons svg,
+.record-artist svg,
+.details-link svg,
+#random-details svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.record-hero { text-align: center; }
+
+/* The artwork. Three states, changed with transform and opacity only: the sleeve with the record out
+   beside it ("out"), the record back in the sleeve ("cover"), and the sleeve slid down out of view
+   ("disc"). The sleeve is 64% of the width and the record 60%; centered, each moves by half of
+   what's left over. The bottom edge clips the sleeve as it slides away; the other edges leave room
+   for its shadow, and the bottom a little room for it too. */
+.record-art {
+  position: relative;
+  display: block;
+  width: min(100%, 400px);
+  aspect-ratio: 1.5;
+  margin: 6px auto 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  clip-path: inset(-40px -40px -30px -40px);
+  cursor: pointer;
+}
+
+.record-art:hover { background: none; }
+
+.record-art:focus-visible { outline-offset: 6px; }
+
+.art-sleeve,
+.art-disc {
+  position: absolute;
+  transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.45s ease;
+  will-change: transform;
+}
+
+.art-sleeve {
+  top: 2%;
+  left: 0;
+  z-index: 1;
+  width: 64%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.28);
+}
+
+.art-sleeve .cover-lg { position: absolute; inset: 0; }
+
+.art-disc {
+  --disc-hole: var(--bg);
+  top: 5%;
+  right: 0;
+  width: 60%;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+
+.record-art[data-art="cover"] .art-sleeve,
+.record-art[data-art="disc"] .art-sleeve { transform: translateX(28.125%); }
+.record-art[data-art="cover"] .art-disc { transform: translateX(-33.333%); }
+.record-art[data-art="disc"] .art-sleeve { transform: translate(28.125%, 115%); opacity: 0; }
+.record-art[data-art="disc"] .art-disc { transform: translateX(-33.333%) scale(1.08); }
+
+.record-title {
+  font-size: 2rem;
+  overflow-wrap: anywhere;
+}
+
+.record-artist {
+  min-height: 36px;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 1.15rem;
+  white-space: normal;
+}
+
+.record-artist:hover { background: var(--accent-soft); }
+
+.record-facts {
+  margin: 2px 0 10px;
+  color: var(--muted);
+}
+
+.genres {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.genres li {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-2) 85%, transparent);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.record-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.record-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.record-card-head h2 { font-size: 1.15rem; }
+
+.record-card-head .link {
+  min-height: 32px;
+  margin-right: -8px;
+  color: var(--accent-text);
+}
+
+.record-card .link { color: var(--accent-text); }
+
+/* Facts: a name and a value on each line, easy to check against the sleeve. */
+.facts { margin: 0; }
+
+.fact {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.fact dt { color: var(--muted); }
+.fact dd { margin: 0; overflow-wrap: anywhere; }
+
+.pressing-why { margin: 0 0 6px; }
+
+.credits .fact { grid-template-columns: 9em minmax(0, 1fr); }
+
+.show-all { margin: 6px 0 0 -8px; }
+
+/* The tracklist, two sides to a row, with no lines between tracks. */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.sides.one { grid-template-columns: minmax(0, 1fr); }
+
+.side-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tracks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.track {
+  display: grid;
+  grid-template-columns: 2.1em minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 4px 0;
+  line-height: 1.35;
+}
+
+.track-no,
+.track-len,
+.side-len {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.track-no { font-size: 0.85em; padding-top: 0.1em; }
+.track-title { overflow-wrap: break-word; hyphens: auto; }
+
+.tracks-from { margin: -4px 0 8px; }
+
+.loading-note { margin: 0 0 10px; }
+
+.placeholder-rows {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.placeholder {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 0, color-mix(in srgb, var(--surface-2) 50%, var(--surface)) 50%, var(--surface-2) 100%) 0 0 / 200% 100%;
+  animation: placeholder-shine 1.4s linear infinite;
+}
+
+@keyframes placeholder-shine { to { background-position: -200% 0; } }
+
+.facts-placeholder { margin-bottom: 6px; }
+
+.notes-text {
+  margin: 0 0 6px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.record-notes p:last-child { margin: 0; }
+
+/* Photos: a short row that scrolls sideways, kept small. */
+.record-photos { padding-bottom: 12px; }
+
+.photo-row {
+  display: flex;
+  gap: 10px;
+  margin: 0 -4px;
+  padding: 0 4px 4px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.photo-row li {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  width: 76px;
+}
+
+.photo-row a {
+  display: block;
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.photo-row img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-caption {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-links {
+  margin: 4px 0 8px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.record-links a {
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.record-links a:hover { text-decoration: underline; }
+
+.record-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+
+.record-end .link:not(.danger) { color: var(--accent-text); }
+
+.record-missing { text-align: center; }
+.record-missing p { margin: 8px 0 16px; }
+
+/* On a wide screen the artwork, title and buttons stay in a column on the left while the rest scrolls. */
+@media (min-width: 820px) {
+  .record-layout {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
+  .record-hero {
+    position: sticky;
+    top: calc(var(--header-h, 70px) + 16px);
+    text-align: left;
+  }
+  .record-art { margin: 0 0 16px; }
+  .record-artist { margin-left: -8px; text-align: left; }
+  .record-title { font-size: 1.85rem; }
+  .genres { justify-content: flex-start; }
+}
+
+/* On a phone each side is about 150px wide, so a track's length goes under its title, which keeps
+   the whole width for the title. */
+@media (max-width: 480px) {
+  .record-title { font-size: 1.7rem; }
+  .sides { gap: 14px 14px; }
+  .track {
+    grid-template-columns: 1.7em minmax(0, 1fr);
+    grid-template-areas: "no title" "no len";
+    column-gap: 4px;
+    row-gap: 0;
+    font-size: 0.92rem;
+  }
+  .track-no { grid-area: no; }
+  .track-title { grid-area: title; }
+  .track-len { grid-area: len; font-size: 0.8rem; }
+  .fact { grid-template-columns: 6.5em minmax(0, 1fr); }
+  .credits .fact { grid-template-columns: 7.5em minmax(0, 1fr); }
+}
+
+/* Below 360px two sides side by side leave too little room for a title, so they stack. */
+@media (max-width: 359px) {
+  .sides { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Ways into a record's page ---------- */
+
+.details-link {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-color: transparent;
+  background: var(--accent-soft);
+  text-align: left;
+  white-space: normal;
+}
+
+.details-link:hover { background: color-mix(in srgb, var(--accent-soft) 70%, var(--accent)); }
+
+.details-link-text { display: grid; }
+.details-link-title { color: var(--accent-text); font-weight: 700; }
+.details-link-sub { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+.details-link svg { color: var(--accent-text); }
+
+.pick-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.pick-actions .big { flex: 1 1 0; width: auto; }
+#random-details { flex: 0 1 40%; }
+
+.row-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.row-links .inline-link { margin-left: -8px; }
+.row-links .inline-link + .inline-link { margin-left: 0; }
 
 /* ---------- Motion ---------- */
 

@@ -1,5 +1,5 @@
 // Runs the app's own getDiscography against live MusicBrainz and records every request.
-//   NODE_USE_ENV_PROXY=1 node scripts/discography-speed/measure-current.mjs <artist-mbid> <slug>
+//   NODE_USE_ENV_PROXY=1 node docs/investigations/discography-speed/measure-current.mjs <artist-mbid> <slug>
 // Writes data/<slug>.json.gz: every request (503s included), the release groups and every release
 // MusicBrainz returned, and what getDiscography made of them. The simulation reads that file.
 // MB_MODULE=<absolute path> runs another copy of musicbrainz.js, such as the loader before the change.
@@ -12,7 +12,7 @@ import { instrumentedFetch } from './mbclient.mjs';
 
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
-const mb = require(process.env.MB_MODULE || '../../js/musicbrainz.js');
+const mb = require(process.env.MB_MODULE || '../../../js/musicbrainz.js');
 mkdirSync(join(here, 'data'), { recursive: true });
 
 const [artistId, slug] = process.argv.slice(2);

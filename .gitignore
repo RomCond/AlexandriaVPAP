@@ -1,7 +1,7 @@
 node_modules/
 .DS_Store
-scripts/discography-speed/data/cache/
-scripts/discography-speed/data/raw/
+docs/investigations/discography-speed/data/cache/
+docs/investigations/discography-speed/data/raw/
 firestore-debug.log
 firebase-debug.log
 package-lock.json

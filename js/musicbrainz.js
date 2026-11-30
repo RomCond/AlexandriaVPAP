@@ -1,6 +1,7 @@
 /*
  * Small client for the MusicBrainz API and the Cover Art Archive. Both are free and need no key.
  * MusicBrainz asks for no more than one request per second, so every call goes through one queue.
+ * For a barcode MusicBrainz has no release for, discogsBarcode asks Discogs what the record is.
  * API docs: https://musicbrainz.org/doc/MusicBrainz_API
  */
 (function (root, factory) {
@@ -13,6 +14,12 @@
   const API = 'https://musicbrainz.org/ws/2/';
   const COVERS = 'https://coverartarchive.org/release-group/';
   const CAA_RELEASES = 'https://coverartarchive.org/release/';
+  // Discogs' database search finds many barcodes MusicBrainz doesn't have. It answers browsers (CORS)
+  // and needs no token, at 25 requests a minute per address. Its terms ask for a credit, which the
+  // app gives in the message that shows its data. It gets the barcode's digits and nothing else.
+  const DISCOGS_SEARCH = 'https://api.discogs.com/database/search';
+  const DISCOGS_PER_MINUTE = 25;
+  const DISCOGS_TIMEOUT_MS = 5000;
   const MIN_GAP_MS = 1100;
   const MAX_DISCOGRAPHY_PAGES = 15;
   // 5,000 releases. The Beatles have 2,308 official and promotional albums, EPs and singles.
@@ -83,7 +90,19 @@
     return run;
   }
 
+  // Requests started and not finished, so background work can wait for a quiet moment.
+  let active = 0;
+
   async function get(path, params, signal) {
+    active += 1;
+    try {
+      return await request(path, params, signal);
+    } finally {
+      active -= 1;
+    }
+  }
+
+  async function request(path, params, signal) {
     const url = new URL(path, API);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
     url.searchParams.set('fmt', 'json');
@@ -100,7 +119,7 @@
       }
       if (reply && reply.status >= 200 && reply.status < 300) return reply.data;
       // 503 means MusicBrainz is busy or we hit the rate limit.
-      if (reply && reply.status !== 503) throw new Error(`MusicBrainz returned an error (${reply.status}). Try again in a moment.`);
+      if (reply && reply.status !== 503) throw Object.assign(new Error(`MusicBrainz returned an error (${reply.status}). Try again in a moment.`), { status: reply.status });
       const wait = RETRY_WAITS_MS[attempt];
       if (wait === undefined) throw new Error(reply ? BUSY : OFFLINE);
       await sleep(wait, signal);
@@ -396,11 +415,111 @@
     };
   }
 
+  /*
+   * What Discogs lists under a barcode, for when MusicBrainz has none. Resolves to { record }, where
+   * record is { artist, title, year, vinyl, discogsId }, or null when Discogs has nothing under it.
+   * Resolves to null when Discogs wasn't asked or didn't answer: it refused, failed or took over 5
+   * seconds, or this page already asked it 25 times in the last minute. The caller then shows a plain
+   * not-found message. A vinyl pressing wins over a CD, and a regular one over a mispress, whose
+   * title is often odd. Discogs adds a number to tell artists with the same name apart, "Nirvana (2)",
+   * and a star to a name as credited; both go. Only the digits leave the page: no cookies, no
+   * referrer, no extra headers.
+   */
+  const discogsCalls = [];
+  async function discogsBarcode(barcode, signal) {
+    const digits = String(barcode).replace(/\D/g, '');
+    if (!/^\d{8,14}$/.test(digits)) return null;
+    const now = Date.now();
+    while (discogsCalls.length && now - discogsCalls[0] > 60000) discogsCalls.shift();
+    if (discogsCalls.length >= DISCOGS_PER_MINUTE) return null;
+    discogsCalls.push(now);
+
+    const url = new URL(DISCOGS_SEARCH);
+    url.searchParams.set('barcode', digits);
+    const controller = new AbortController();
+    const onAbort = () => controller.abort();
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    const timer = setTimeout(() => controller.abort(), DISCOGS_TIMEOUT_MS);
+    let data = null;
+    try {
+      const res = await fetch(url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (res.ok) data = await res.json();
+    } catch {
+      data = null;
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onAbort);
+    }
+    if (signal && signal.aborted) throw abortError();
+    if (!data || !Array.isArray(data.results)) return null;
+    const results = data.results.filter((r) => typeof r.title === 'string' && r.title.includes(' - '));
+    const formats = (r) => (Array.isArray(r.format) ? r.format : []);
+    const best = results.find((r) => formats(r).includes('Vinyl') && !formats(r).includes('Mispress'))
+      || results.find((r) => formats(r).includes('Vinyl')) || results[0];
+    if (!best) return { record: null };
+    const [artist, ...title] = best.title.split(' - ');
+    return {
+      record: {
+        artist: artist.replace(/\s*\(\d+\)$/, '').replace(/\*$/, '').trim(),
+        title: title.join(' - ').trim(),
+        year: Number(best.year) || null,
+        vinyl: formats(best).includes('Vinyl'),
+        discogsId: best.id || null,
+      },
+    };
+  }
+
+  /*
+   * Whether an album the text search found is the record Discogs named. The artist has to match, one
+   * name within the other, unless Discogs says "Various". The title has to match too, or one title
+   * has to start with the other followed by a note like "Unending" or "Deluxe Edition", as long as the
+   * shorter one is at least half the longer one's words. So "Juice" isn't "Juice Newton's Greatest
+   * Hits", and "Sun" isn't "Sun Comes Up". Brackets and words like "Edition" don't count, so "Kid A
+   * (Deluxe)" is "Kid A", and "Unreal Unearth Unending Companion Edition" is "Unreal Unearth".
+   */
+  const EDITION_WORDS = new Set(['edition', 'version', 'deluxe', 'expanded', 'companion', 'special', 'limited', 'anniversary', 'remastered', 'remaster', 'reissue']);
+  function sameRecord(result, discogs) {
+    const words = (text) => plain(String(text || '').replace(/[([][^)\]]*[)\]]/g, ' '))
+      .split(' ').filter((word) => !EDITION_WORDS.has(word)).join(' ');
+    const a = words(result.title);
+    const b = words(discogs.title);
+    if (!a || !b) return false;
+    const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+    const titleOk = short === long
+      || (long.startsWith(`${short} `) && short.split(' ').length * 2 >= long.split(' ').length);
+    const artist = plain(discogs.artist);
+    const theirs = plain(result.artist);
+    const artistOk = artist === 'various' || (artist && theirs && (theirs.includes(artist) || artist.includes(theirs)));
+    return Boolean(titleOk && artistOk);
+  }
+
   // What the single search box on the Add page calls. Pass { small: true } to include 45s and 10"
-  // records. Resolves to { results, artist, hiddenNonVinyl, hiddenSmall }; artist is null for a barcode.
+  // records. Resolves to { results, artist, hiddenNonVinyl, hiddenSmall, discogs, discogsAnswered };
+  // artist is null for a barcode. When MusicBrainz has no release at all with a barcode, the app asks
+  // Discogs: discogsAnswered says whether it answered, and discogs is the record it named, or null.
+  // For a vinyl record, the results are then the app's text search for its artist and title.
   async function search(text, signal, { small = false } = {}) {
-    if (looksLikeBarcode(text)) return { ...(await searchBarcode(text.replace(/\D/g, ''), signal, small)), artist: null };
-    return { ...(await searchReleaseGroups(text, signal, small)), hiddenNonVinyl: 0, hiddenSmall: 0 };
+    if (looksLikeBarcode(text)) {
+      const barcode = text.replace(/\D/g, '');
+      const found = await searchBarcode(barcode, signal, small);
+      const none = { artist: null, discogs: null, discogsAnswered: false };
+      if (found.results.length || found.hiddenNonVinyl || found.hiddenSmall) return { ...found, ...none };
+      const answer = await discogsBarcode(barcode, signal);
+      if (!answer) return { ...found, ...none };
+      const discogs = answer.record;
+      if (!discogs || !discogs.vinyl) return { ...found, ...none, discogs, discogsAnswered: true };
+      // The text search matches loosely, so it keeps only albums that are what Discogs named. With
+      // none, or if MusicBrainz can't be searched just now, Discogs' name fills in Add it by hand.
+      let named = [];
+      try {
+        named = (await searchReleaseGroups(`${discogs.artist} ${discogs.title}`, signal, small)).results
+          .filter((result) => sameRecord(result, discogs));
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+      }
+      return { ...found, results: named, artist: null, discogs, discogsAnswered: true };
+    }
+    return { ...(await searchReleaseGroups(text, signal, small)), hiddenNonVinyl: 0, hiddenSmall: 0, discogs: null, discogsAnswered: false };
   }
 
   /*
@@ -633,24 +752,314 @@
     return image ? String(image.id) : null;
   }
 
+  // MusicBrainz's "Various Artists". Its genres say nothing about one compilation.
+  const VARIOUS_ARTISTS = '89ad4ac3-39f7-470e-963a-56509c546377';
+
+  /*
+   * The genres voters gave a release group, and its artist's when the release group's aren't `enough`
+   * on their own: one request, or two. By default the album's are enough when any has a vote; pass
+   * `enough` to decide otherwise. Pass the artist's id when you know it, and an `artists` Map to keep
+   * artists' genres in, so records by the same artist share one artist lookup.
+   * Resolves to { album: [{ name, count }], artist: [{ name, count }] }.
+   */
+  async function lookupGenres({ releaseGroupId, artistId }, { signal, artists, enough = (album) => album.some((genre) => genre.count > 0) } = {}) {
+    // Something merged away or deleted on MusicBrainz (404) has no genres to give.
+    const lookUp = (path, inc) => get(path, { inc }, signal).catch((e) => {
+      if (e.status === 404) return {};
+      throw e;
+    });
+    let album = [];
+    let artist = artistId || null;
+    if (releaseGroupId) {
+      const data = (await lookUp(`release-group/${encodeURIComponent(releaseGroupId)}`, 'genres+artist-credits')) || {};
+      album = Array.isArray(data.genres) ? data.genres : [];
+      artist = mainArtistId(data['artist-credit']) || artist;
+    }
+    if (enough(album) || !artist || artist === VARIOUS_ARTISTS) return { album, artist: [] };
+    if (artists && artists.has(artist)) return { album, artist: artists.get(artist) };
+    const data = (await lookUp(`artist/${encodeURIComponent(artist)}`, 'genres')) || {};
+    const genres = Array.isArray(data.genres) ? data.genres : [];
+    if (artists) artists.set(artist, genres);
+    return { album, artist: genres };
+  }
+
   function coverUrl(releaseGroupId, size) {
     return `${COVERS}${releaseGroupId}/front-${size}`;
+  }
+
+  // ---------- A record's details ----------
+
+  // One lookup returns the tracklist with lengths and side numbers, the labels, the people and places
+  // credited on the release and its recordings, the links to Discogs and Wikidata, and the genres.
+  const DETAILS_INC = 'recordings+artist-credits+labels+artist-rels+place-rels+url-rels+release-groups+genres+release-group-level-rels+recording-level-rels';
+  const MAX_CREDIT_ROLES = 60;
+  const MAX_CREDIT_NAMES = 20;
+  const MAX_PHOTOS = 12;
+
+  // Credit roles by relationship type, and the order the first ones show in. Anything else shows by
+  // its own name, in the order it first appears.
+  const CREDIT_ROLES = {
+    producer: 'Producer',
+    'recorded at': 'Recorded at',
+    engineer: 'Engineer',
+    recording: 'Recorded by',
+    mix: 'Mixed by',
+    'mixed at': 'Mixed at',
+    mastering: 'Mastered by',
+    'mastered at': 'Mastered at',
+    'engineered at': 'Engineered at',
+    'produced at': 'Produced at',
+    audio: 'Audio engineer',
+    sound: 'Sound engineer',
+    'design/illustration': 'Design and illustration',
+    'graphic design': 'Graphic design',
+    'art direction': 'Art direction',
+    'liner notes': 'Liner notes',
+    'performing orchestra': 'Orchestra',
+    vocal: 'Vocals',
+  };
+  const ROLE_ORDER = ['Producer', 'Recorded at', 'Engineer', 'Recorded by', 'Mixed by', 'Mixed at', 'Mastered by', 'Mastered at'];
+  // Words MusicBrainz adds to a role that change what it is called, like "executive" producer.
+  const ROLE_PREFIXES = ['executive', 'co', 'associate', 'assistant', 'additional'];
+  const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+  function creditRole(relation) {
+    const type = relation.type || '';
+    const attributes = (relation.attributes || []).map((attribute) => String(attribute).toLowerCase());
+    if (type === 'instrument') {
+      const instruments = attributes.filter((attribute) => !['additional', 'guest', 'solo'].includes(attribute));
+      return instruments.length ? capitalize(instruments.join(' and ')) : 'Instruments';
+    }
+    if (type === 'vocal') {
+      const voices = attributes.filter((attribute) => !['additional', 'guest', 'solo'].includes(attribute));
+      return voices.length ? capitalize(voices.join(' and ')) : 'Vocals';
+    }
+    const base = CREDIT_ROLES[type] || capitalize(type);
+    const prefix = ROLE_PREFIXES.find((word) => attributes.includes(word));
+    if (!prefix) return base;
+    return prefix === 'co' ? `Co-${base.toLowerCase()}` : `${capitalize(prefix)} ${base.toLowerCase()}`;
+  }
+
+  // People and places credited on the release, then on its recordings: [{ role, names }], with the
+  // usual studio credits first.
+  function creditsOf(release) {
+    const roles = new Map();
+    const add = (relation) => {
+      const target = relation['target-type'] === 'artist' ? relation.artist : relation['target-type'] === 'place' ? relation.place : null;
+      if (!target || !target.name || !relation.type) return;
+      const role = creditRole(relation);
+      if (!roles.has(role)) {
+        if (roles.size >= MAX_CREDIT_ROLES) return;
+        roles.set(role, []);
+      }
+      const names = roles.get(role);
+      const name = relation['target-credit'] || target.name;
+      if (!names.includes(name) && names.length < MAX_CREDIT_NAMES) names.push(name);
+    };
+    (release.relations || []).forEach(add);
+    for (const medium of release.media || []) {
+      for (const track of medium.tracks || []) (((track.recording || {}).relations) || []).forEach(add);
+    }
+    const rank = (role) => (ROLE_ORDER.includes(role) ? ROLE_ORDER.indexOf(role) : ROLE_ORDER.length);
+    return [...roles].map(([role, names], i) => ({ role, names, i }))
+      .sort((a, b) => rank(a.role) - rank(b.role) || a.i - b.i)
+      .map(({ role, names }) => ({ role, names }));
+  }
+
+  // Discogs, Wikipedia and MusicBrainz. Wikipedia comes from its own link or, more often, from the
+  // album's Wikidata entry, which sends you on to the English article.
+  function linksOf(release) {
+    const urls = (relations) => (relations || []).filter((relation) => relation.url && relation.url.resource);
+    const find = (relations, type, test = () => true) => {
+      const found = urls(relations).find((relation) => relation.type === type && test(relation.url.resource));
+      return found ? found.url.resource : null;
+    };
+    const group = release['release-group'] || {};
+    const links = { musicbrainz: `https://musicbrainz.org/release/${release.id}` };
+    const discogs = find(release.relations, 'discogs') || find(group.relations, 'discogs');
+    if (discogs) links.discogs = discogs;
+    const wikipedia = find(release.relations, 'wikipedia', (url) => /\/\/en\./.test(url)) || find(group.relations, 'wikipedia', (url) => /\/\/en\./.test(url));
+    const wikidata = find(release.relations, 'wikidata') || find(group.relations, 'wikidata');
+    const entity = wikidata && /\/(Q\d+)$/.exec(wikidata);
+    if (wikipedia) links.wikipedia = wikipedia;
+    else if (entity) links.wikipedia = `https://www.wikidata.org/wiki/Special:GoToLinkedPage/enwiki/${entity[1]}`;
+    return links;
+  }
+
+  // The album's genres, most voted first. The album's own count for more than the one release's.
+  function genresOf(release) {
+    const group = release['release-group'] || {};
+    const pick = (list) => (list || []).filter((genre) => genre && genre.name).sort((a, b) => (b.count || 0) - (a.count || 0)).map((genre) => genre.name);
+    const names = [...pick(group.genres), ...pick(release.genres)];
+    return [...new Set(names)].slice(0, 5);
+  }
+
+  /*
+   * The parts of a release lookup the record page shows, about 2 KB instead of the 80 to 200 KB
+   * MusicBrainz sends: the pressing's facts, the tracks on each medium, the genres, the credits and
+   * the links. Track lengths are in milliseconds, or null when MusicBrainz has none.
+   */
+  function trimRelease(release) {
+    const pressing = pressingFromRelease(release);
+    const names = [];
+    const numbers = [];
+    const seen = new Set();
+    for (const info of release['label-info'] || []) {
+      const name = info.label && info.label.name !== '[no label]' ? info.label.name : '';
+      if (name && !names.includes(name)) names.push(name);
+      const number = info['catalog-number'] && info['catalog-number'] !== '[none]' ? info['catalog-number'] : '';
+      const key = number.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (number && !seen.has(key)) {
+        seen.add(key);
+        numbers.push(number);
+      }
+    }
+    const group = release['release-group'] || {};
+    return {
+      id: release.id,
+      title: release.title || '',
+      date: release.date || '',
+      country: release.country || '',
+      barcode: release.barcode || '',
+      label: names.join(' / '),
+      catalog: numbers.join(', '),
+      format: pressing.media,
+      note: release.disambiguation || '',
+      groupDate: group['first-release-date'] || '',
+      media: (release.media || []).map((medium) => ({
+        format: medium.format || '',
+        title: medium.title || '',
+        tracks: (medium.tracks || []).map((track) => ({
+          number: String(track.number || track.position || ''),
+          title: track.title || (track.recording && track.recording.title) || '',
+          length: Number(track.length || (track.recording && track.recording.length)) || null,
+        })),
+      })),
+      genres: genresOf(release),
+      credits: creditsOf(release),
+      links: linksOf(release),
+    };
+  }
+
+  /*
+   * Tracks grouped the way they sit on the record: [{ side, label, tracks, length }]. Vinyl numbers
+   * its tracks by side, like "A1" or "B3", and some pressings spell the side out as on the sleeve,
+   * like "ONE 1" and "TWO 1". A medium numbered that way groups by side, and a spelled out side's
+   * tracks show just their number. A medium numbered 1, 2, 3, like the CD in a box set, is one
+   * group: "Disc 2" and so on, or no label when it's the only medium. length is the group's
+   * running time in milliseconds, or null when a track has no length.
+   */
+  const SIDE_NUMBER = /^([A-Z]+)(?:[\s.\-]*(\d.*))?$/i;
+
+  function groupSides(media) {
+    const discs = (media || []).length;
+    const groups = [];
+    const byKey = new Map();
+    (media || []).forEach((medium, m) => {
+      const tracks = medium.tracks || [];
+      const bySide = tracks.length > 0 && tracks.every((track) => SIDE_NUMBER.test(String(track.number || '').trim()));
+      for (const track of tracks) {
+        let key = `disc-${m}`;
+        let number = track.number;
+        let label = discs > 1 ? `Disc ${m + 1}` : '';
+        let side = null;
+        if (bySide) {
+          const [, letters, rest] = SIDE_NUMBER.exec(String(track.number).trim());
+          side = letters.toUpperCase();
+          key = `side-${side}`;
+          const word = side.length > 2;
+          label = `Side ${word ? side.charAt(0) + side.slice(1).toLowerCase() : side}`;
+          if (word) number = rest || side;
+        }
+        if (!byKey.has(key)) {
+          const group = { side, label, tracks: [] };
+          byKey.set(key, group);
+          groups.push(group);
+        }
+        byKey.get(key).tracks.push({ number, title: track.title, length: track.length });
+      }
+    });
+    for (const group of groups) {
+      group.length = group.tracks.every((track) => track.length) ? group.tracks.reduce((sum, track) => sum + track.length, 0) : null;
+    }
+    return groups;
+  }
+
+  // 263000 → "4:23"; an hour or more → "1:02:05".
+  function duration(ms) {
+    if (!ms) return '';
+    const total = Math.round(ms / 1000);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = String(total % 60).padStart(2, '0');
+    return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+  }
+
+  async function getReleaseDetails(releaseId, { signal } = {}) {
+    return trimRelease(await get(`release/${releaseId}`, { inc: DETAILS_INC }, signal));
+  }
+
+  // The release whose tracklist stands for an album when you haven't said which pressing you have:
+  // the earliest release on vinyl alone, then the earliest with any vinyl, then the earliest of all. Also says how
+  // many vinyl pressings MusicBrainz lists. One request, of up to 100 releases.
+  async function pickAlbumRelease(releaseGroupId, { signal } = {}) {
+    const data = await get('release', { 'release-group': releaseGroupId, inc: PRESSING_INC, limit: 100 }, signal);
+    const releases = (data.releases || []).filter((release) => !SKIPPED_STATUSES.includes(release.status));
+    const vinyl = releases.filter(isVinylRelease);
+    // A plain vinyl pressing stands for the album better than a box set that adds CDs.
+    const vinylOnly = vinyl.filter((release) => formatsOf(release).every((format) => ANY_VINYL.test(format)));
+    const byDate = (a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.status === 'Official' ? -1 : 0) - (b.status === 'Official' ? -1 : 0);
+    const pick = (vinylOnly.length ? vinylOnly : vinyl.length ? vinyl : releases).slice().sort(byDate)[0];
+    return { releaseId: pick ? pick.id : null, vinylCount: vinyl.length, total: data['release-count'] || releases.length };
+  }
+
+  // The Cover Art Archive's images of a release, trimmed to { id, types, comment }: the front and back
+  // covers, and often photos of the disc, the inner sleeve or the booklet. An empty list when there
+  // are none. The archive has no rate limit like MusicBrainz's, so this doesn't wait in its queue.
+  function trimCoverArt(data) {
+    return ((data && data.images) || []).slice(0, MAX_PHOTOS).map((image) => ({
+      id: String(image.id),
+      types: (image.types || []).filter((type) => typeof type === 'string'),
+      comment: typeof image.comment === 'string' ? image.comment.slice(0, 60) : '',
+    }));
+  }
+
+  async function getCoverArtList(releaseId, { signal } = {}) {
+    const res = await fetch(`${CAA_RELEASES}${releaseId}`, { signal });
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error(`The Cover Art Archive returned an error (${res.status}).`);
+    return trimCoverArt(await res.json());
+  }
+
+  function releaseImageUrl(releaseId, imageId, size = 250) {
+    return `${CAA_RELEASES}${releaseId}/${imageId}-${size}.jpg`;
   }
 
   return {
     search,
     searchReleaseGroups,
     searchBarcode,
+    discogsBarcode,
     searchArtists,
     searchAlbumCandidates,
     looksLikeBarcode,
     getDiscography,
     addAllReleaseGroups,
+    lookupGenres,
+    busy: () => active > 0,
     coverUrl,
     getPressings,
     getPressing,
     findDiscPhoto,
+    getReleaseDetails,
+    pickAlbumRelease,
+    getCoverArtList,
+    releaseImageUrl,
+    trimRelease,
+    trimCoverArt,
+    groupSides,
+    duration,
     yearOf,
-    internals: { field, formatFromMedia, mediaLabel, creditName },
+    internals: { field, formatFromMedia, mediaLabel, creditName, sameRecord },
   };
 });

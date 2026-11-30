@@ -173,6 +173,7 @@
    *   users/{account id}/sync/{bucket}   one bucket's text, as `state`, and its counter, as `version`
    *   users/{account id}/sync/versions   every bucket's counter, under the bucket's id
    *   access/{account id}                an access record: status, name, email, requestedAt, decidedAt
+   *   settings/sync                      the owner's switch: paused, pausedAt, and an optional message
    *
    * Only the owner can list access/, so listAccess failing with permission-denied means "not the owner".
    *
@@ -180,6 +181,11 @@
    * when there is no version document, and with whether the snapshot came from the local cache or holds
    * writes Firebase hasn't confirmed. It calls `onError` once if Firebase ends the listener. It returns
    * a function that stops listening.
+   *
+   * watchSettings listens to settings/sync the same way. It calls `onSettings` with { paused, pausedAt,
+   * message }, or null when there is no such document, and `onError` once if Firebase ends the
+   * listener, such as when rules from before the setting refuse the read. writeSettings is for the
+   * owner, and the rules refuse it from anyone else.
    */
   async function firebaseService(config, load = (name) => import(`${FIREBASE_URL}/firebase-${name}.js`)) {
     const [app, auth, firestore] = await Promise.all(['app', 'auth', 'firestore'].map(load));
@@ -197,6 +203,7 @@
       decidedAt: time(snapshot.get('decidedAt')),
     });
     const accessDoc = (id) => firestore.doc(db, 'access', id);
+    const settingsDoc = () => firestore.doc(db, 'settings', 'sync');
     const me = () => session.currentUser;
     return {
       watchUser: (callback) => auth.onAuthStateChanged(session, (user) => callback(asUser(user))),
@@ -231,6 +238,12 @@
       withdrawAccess: () => firestore.deleteDoc(accessDoc(me().uid)),
       listAccess: async () => (await firestore.getDocs(firestore.collection(db, 'access'))).docs.map(asAccess),
       decideAccess: (id, status) => firestore.updateDoc(accessDoc(id), { status, decidedAt: firestore.serverTimestamp() }),
+      watchSettings: (onSettings, onError) => firestore.onSnapshot(settingsDoc(), (snapshot) => onSettings(snapshot.exists() ? {
+        paused: snapshot.get('paused') === true,
+        pausedAt: time(snapshot.get('pausedAt', { serverTimestamps: 'estimate' })),
+        message: typeof snapshot.get('message') === 'string' ? snapshot.get('message') : '',
+      } : null), onError),
+      writeSettings: ({ paused }) => firestore.setDoc(settingsDoc(), { paused, pausedAt: firestore.serverTimestamp() }),
     };
   }
 
@@ -323,11 +336,16 @@
    *   signedOut, signingIn
    *   checking     finding out the signed-in account's access
    *   idle         signed in, with nothing running
-   *   syncing, requesting, withdrawing, deciding
+   *   syncing, requesting, withdrawing, deciding, switching
    * state.access is the account's access once checked, or null (see accessOf). state.people lists every
    * access record, for the owner only. state.problem is what went wrong last, as { kind, message }, or
    * null. state.syncedAt is when this device last synced. Pass `service` to use one other than
    * Firebase, as the browser tests do.
+   *
+   * The owner can pause sync for everyone with setPaused. While state.paused is set, nothing syncs:
+   * no automatic syncs, no listener on the version document, and Sync now only checks access. Changes
+   * wait on the device and sync through the usual merge once the owner resumes. state.pausedAt is when
+   * the owner paused, and state.pauseMessage what they wrote, if anything. See watchSettings.
    *
    * Pass `auto`, from browserEnvironment, to sync without a tap: when the page opens with an account
    * that syncs, when it comes back into view, and CHANGE_DELAY after this device's records change.
@@ -346,7 +364,7 @@
   function startSync(store, { config, service, loadService = firebaseService, auto = null } = {}) {
     const listeners = new Set();
     let active = null;
-    const signedOut = { user: null, access: null, people: [] };
+    const signedOut = { user: null, access: null, people: [], paused: false, pausedAt: null, pauseMessage: '' };
     let state = {
       phase: 'off',
       ...signedOut,
@@ -401,8 +419,9 @@
     }
 
     let lastSynced = 0;
-    let failedLast = false; // the last step failed
+    let failedLast = false;
     async function syncStep() {
+      if (state.paused) return;
       const seen = changes;
       set({ phase: 'syncing' });
       await syncOnce(syncStore, active, state.user.id);
@@ -413,12 +432,17 @@
       set({ syncedAt, waiting: state.waiting && changes !== seen });
     }
 
-    // Checks the account's access, then syncs if it may and `andSync` is set.
+    // Checks the account's access, then whether sync is paused, then syncs if it may and `andSync` is set.
     const refresh = (andSync) => run('checking', async () => {
       const found = await accessOf(active);
-      const syncs = andSync && SYNCS.has(found.access);
+      if (!SYNCS.has(found.access)) {
+        stopSettings();
+        set({ ...found, paused: false, pausedAt: null, pauseMessage: '' });
+        return;
+      }
       set({ ...found });
-      if (syncs) await syncStep();
+      await watchSettings();
+      if (andSync) await syncStep();
     });
 
     // ---- Automatic syncing ----
@@ -428,7 +452,7 @@
     let failures = 0;
     let stopped = false; // a used-up quota or a collection too big, until Sync now
 
-    const mayAuto = () => Boolean(auto) && Boolean(active) && Boolean(state.user) && SYNCS.has(state.access) && !stopped;
+    const mayAuto = () => Boolean(auto) && Boolean(active) && Boolean(state.user) && SYNCS.has(state.access) && !stopped && !state.paused;
 
     function cancel() {
       if (timer !== null) auto.clearTimeout(timer);
@@ -506,6 +530,72 @@
       check();
     }
 
+    // ---- Paused by the owner ----
+    // settings/sync is read once for each signed-in account that syncs, by a listener that stays on
+    // until the account signs out or loses access. Its first snapshot is the one read, and later ones
+    // come only when the owner turns the switch, so pausing and resuming reach open pages at once.
+    // The listener stays on while the page is hidden, since an unchanged document costs nothing.
+    // A refused or failed read counts as not paused, so the app keeps syncing under rules from before
+    // the setting, and the next access check tries again.
+    let unwatchSettings = null;
+    let settingsReady = null; // settles with the first snapshot or the error
+    let settingsRun = 0; // tells a stopped listener's late calls apart
+    let settingsKnown = false; // the first snapshot or error came, so the version listener may start
+
+    function watchSettings() {
+      if (settingsReady) return settingsReady;
+      if (typeof active.watchSettings !== 'function') {
+        settingsKnown = true;
+        return Promise.resolve();
+      }
+      const runId = ++settingsRun;
+      const mine = () => runId === settingsRun;
+      let ready;
+      settingsReady = new Promise((resolve) => {
+        ready = resolve;
+      });
+      const waitFor = settingsReady;
+      let ended = false;
+      const listener = active.watchSettings((settings) => {
+        if (!mine()) return;
+        applySettings(settings);
+        ready();
+      }, () => {
+        if (!mine()) return;
+        ended = true;
+        unwatchSettings = null;
+        settingsReady = null;
+        applySettings(null);
+        ready();
+      });
+      if (mine() && !ended) unwatchSettings = listener;
+      return waitFor;
+    }
+
+    function stopSettings() {
+      settingsRun += 1;
+      settingsKnown = false;
+      settingsReady = null;
+      const stopListening = unwatchSettings;
+      unwatchSettings = null;
+      if (stopListening) stopListening();
+    }
+
+    // Takes in the setting. Pausing cancels a sync that is due, and resuming syncs right away, which
+    // brings the changes made while paused.
+    function applySettings(settings) {
+      const paused = Boolean(settings && settings.paused === true);
+      const was = state.paused;
+      settingsKnown = true;
+      set({
+        paused,
+        pausedAt: paused ? settings.pausedAt || null : null,
+        pauseMessage: paused && typeof settings.message === 'string' ? settings.message : '',
+      });
+      if (paused && auto) cancel();
+      else if (!paused && was) schedule(0);
+    }
+
     // ---- Live updates ----
     let unwatch = null; // stops the listener
     let watching = null; // the account it listens for
@@ -526,7 +616,7 @@
      * It keeps running while offline, since Firebase picks it up again by itself on reconnecting.
      */
     function updateLive() {
-      const want = canLive() && mayAuto() && !hidden && !liveBroken && !signingOut ? state.user.id : null;
+      const want = canLive() && mayAuto() && settingsKnown && !hidden && !liveBroken && !signingOut ? state.user.id : null;
       if (watching === want) return;
       if (unwatch) {
         const stopListening = unwatch;
@@ -638,8 +728,10 @@
         if (busy()) set({ user });
         else if (!user) {
           cancel();
+          stopSettings();
           set({ ...signedOut, phase: 'signedOut', waiting: false });
         } else if (!same || !state.access) {
+          stopSettings();
           set({ ...signedOut, user, phase: 'idle' });
           refresh(Boolean(auto) && auto.online());
         }
@@ -665,6 +757,7 @@
         set({ phase: 'signedOut', problem: problemOf(error) });
         return;
       }
+      stopSettings();
       set({ ...signedOut, user, phase: 'idle' });
       await refresh(true);
     }
@@ -684,6 +777,7 @@
       }
       signingOut = false;
       cancel();
+      stopSettings();
       stopped = false;
       store.setPref('syncedAt', null);
       store.setPref(MEMORY, null);
@@ -727,6 +821,15 @@
       });
     }
 
+    // The owner pauses or resumes sync for everyone. The rules refuse anyone else.
+    async function setPaused(paused) {
+      if (state.access !== 'owner' || typeof active.writeSettings !== 'function' || Boolean(paused) === state.paused) return;
+      await run('switching', async () => {
+        await active.writeSettings({ paused: Boolean(paused) });
+        if (Boolean(paused) !== state.paused) applySettings({ paused: Boolean(paused), pausedAt: new Date().toISOString() });
+      });
+    }
+
     return {
       get state() {
         return state;
@@ -741,6 +844,7 @@
       requestAccess,
       withdrawAccess,
       decide,
+      setPaused,
     };
   }
 
