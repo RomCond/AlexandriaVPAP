@@ -2,13 +2,15 @@
  * Drives the real page in Chromium with Playwright.
  * MusicBrainz and the Cover Art Archive are answered with fixed sample data so the test
  * is repeatable and runs offline. Set SCREENSHOT_DIR to save screenshots along the way.
+ * The page is served from a small local web server, not opened as a file: Chromium sometimes
+ * hands a reloaded file:// page empty storage, which made tests that reload fail now and then.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { pathToFileURL } = require('node:url');
+const http = require('node:http');
 
 let chromium;
 try {
@@ -17,7 +19,34 @@ try {
   chromium = null;
 }
 
-const PAGE_URL = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+// The project folder, served read-only on a free local port for the length of the run.
+const ROOT = path.join(__dirname, '..');
+const TYPES = {
+  '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.txt': 'text/plain',
+};
+const server = http.createServer((req, res) => {
+  const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
+  if (file !== ROOT && !file.startsWith(ROOT + path.sep)) {
+    res.writeHead(403).end();
+    return;
+  }
+  fs.readFile(file, (err, body) => {
+    if (err) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(body);
+  });
+});
+let PAGE_URL;
+test.before(() => new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
+  PAGE_URL = `http://127.0.0.1:${server.address().port}/index.html`;
+  resolve();
+})));
+test.after(() => new Promise((resolve) => server.close(resolve)));
 const SHOTS = process.env.SCREENSHOT_DIR;
 
 const credit = (name, id) => [{ name, artist: { id, name } }];
@@ -2394,12 +2423,14 @@ test('installs as Alexandria from the web app manifest, with the Temple icons', 
     assert.equal(head.ogImage, 'https://romcond.github.io/AlexandriaVPAP/icons/og-image.png');
     assert.equal(head.twitterCard, 'summary_large_image');
 
-    // The page is opened from a file here, where the browser won't fetch the manifest, so read it from disk
+    // Fetched over the local server, the way a phone fetches it when you add the app to the home screen
     const root = path.join(__dirname, '..');
-    const fileOf = (url) => require('node:url').fileURLToPath(url);
-    const manifestPath = fileOf(head.manifest);
-    assert.equal(manifestPath, path.join(root, 'manifest.webmanifest'));
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const fileOf = (url) => path.join(root, decodeURIComponent(new URL(url).pathname));
+    assert.equal(fileOf(head.manifest), path.join(root, 'manifest.webmanifest'));
+    const served = await page.request.get(head.manifest);
+    assert.equal(served.status(), 200);
+    assert.equal(served.headers()['content-type'], 'application/manifest+json');
+    const manifest = await served.json();
     assert.equal(manifest.name, 'Alexandria');
     assert.equal(manifest.short_name, 'Alexandria');
     assert.equal(manifest.display, 'standalone');
