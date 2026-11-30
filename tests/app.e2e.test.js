@@ -88,9 +88,40 @@ const ALBUM_LOOKUPS = {
   'Weezer (Blue Album)': [found('rg-blue', 'Weezer (Blue Album)', '1994-05-10', 'Weezer', 'a-weezer')],
 };
 
+// An album's pressings, as browsing releases with inc=media+annotation+labels returns them, and the
+// Cover Art Archive's disc photos of some of them.
+const labelled = (id, date, country, label, number, formats, extra = {}) => ({
+  id, title: 'OK Computer', status: 'Official', date, country, disambiguation: '', annotation: '',
+  media: formats.map((format) => ({ format })), 'label-info': [{ 'catalog-number': number, label: { name: label } }],
+  'cover-art-archive': { count: 2, front: true, back: true }, ...extra,
+});
+const PRESSINGS = {
+  'rg-okc': [
+    labelled('rel-okc-97', '1997-06-16', 'GB', 'Parlophone', 'NODATA 02', ['12" Vinyl', '12" Vinyl']),
+    labelled('rel-okc-16', '2016-05-06', 'XE', 'XL Recordings', 'XLLP868', ['12" Vinyl', '12" Vinyl'], {
+      disambiguation: 'white vinyl', 'cover-art-archive': { count: 4, front: true, back: true },
+    }),
+    labelled('rel-okc-cd', '1997-05-21', 'GB', 'Parlophone', 'CDNODATA 02', ['CD']),
+  ],
+};
+const LOOKUPS = { 'rel-kida': labelled('rel-kida', '2000-10-02', 'GB', 'Parlophone', 'KIDA 1', ['12" Vinyl', '12" Vinyl'], { title: 'Kid A' }) };
+for (const list of Object.values(PRESSINGS)) for (const release of list) LOOKUPS[release.id] = release;
+const DISC_PHOTOS = { 'rel-okc-16': '222' };
+// A close-up of a red label with lines of white print, black vinyl in the corners.
+const LABEL_PHOTO = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" fill="#0c0c0e"/>'
+  + '<circle cx="60" cy="60" r="59" fill="#c82832"/>'
+  + [12, 30, 48, 66, 84, 102].map((y) => `<rect x="20" y="${y}" width="80" height="6" fill="#f0f0f0"/>`).join('')
+  + '<circle cx="60" cy="60" r="2.5" fill="#0c0c0e"/></svg>';
+
 function fakeMusicBrainz(url) {
   const params = url.searchParams;
   const query = params.get('query') || '';
+  const lookup = /^\/ws\/2\/release\/(.+)$/.exec(url.pathname);
+  if (lookup) return LOOKUPS[lookup[1]] || { error: 'not in fixture' };
+  if (url.pathname === '/ws/2/release' && params.get('release-group')) {
+    const releases = PRESSINGS[params.get('release-group')] || [];
+    return { 'release-count': releases.length, 'release-offset': 0, releases };
+  }
   if (url.pathname === '/ws/2/release-group' && params.get('artist')) {
     const groups = DISCOGRAPHIES[params.get('artist')] || [];
     return { 'release-group-count': groups.length, 'release-group-offset': 0, 'release-groups': groups };
@@ -227,6 +258,14 @@ async function openApp(browser, { setup, ...options } = {}) {
   const coverCalls = [];
   await context.route('https://coverartarchive.org/**', (route) => {
     coverCalls.push(route.request().url());
+    const release = /\/release\/([^/]+)(?:\/(\d+)-250\.jpg)?$/.exec(route.request().url());
+    if (release) {
+      const image = DISC_PHOTOS[release[1]];
+      if (!image || (release[2] && release[2] !== image)) return route.fulfill({ status: 404, body: '' });
+      const headers = { 'Access-Control-Allow-Origin': '*' };
+      if (release[2]) return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: LABEL_PHOTO, headers });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Medium'] }] }), headers });
+    }
     const id = route.request().url().split('/release-group/')[1].split('/')[0];
     if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo'].includes(id)) {
       route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(id), headers: { 'Access-Control-Allow-Origin': '*' } });
@@ -936,6 +975,146 @@ test('the random pick shows the 500px cover while the 1200px one loads', { skip:
     await page.waitForFunction(() => document.querySelectorAll('#spin-sleeve img').length === 1);
     await page.locator('#spin-sleeve img.shown').waitFor();
     assert.deepEqual(await shown(), ['front-500']);
+
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the pressing you pick colors the disc, and a color you choose wins', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls, coverCalls } = await openApp(browser);
+    await page.evaluate(() => {
+      const record = (id, artist, title, releaseGroupId) => ({ id, artist, title, year: 1997, format: 'LP', releaseGroupId, notes: '', addedAt: new Date(2024, 0, 1).toISOString() });
+      localStorage.setItem('alexandria.records.v1', JSON.stringify([record('okc', 'Radiohead', 'OK Computer', 'rg-okc'), record('dummy', 'Portishead', 'Dummy', 'rg-dummy')]));
+    });
+    await page.reload();
+    const saved = (id) => page.evaluate((i) => JSON.parse(localStorage.getItem('alexandria.records.v1')).find((r) => r.id === i), id);
+    const disc = (selector) => page.locator(selector).evaluate((el) => ({
+      vinyl: el.dataset.vinylSource, label: el.dataset.labelSource, pattern: el.dataset.pattern, color: el.style.getPropertyValue('--vinyl-color'),
+      photo: (el.querySelector('.disc-label img.shown') || {}).src || null,
+    }));
+    const editOkc = async () => {
+      await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).click();
+      await page.locator('#edit-dialog[open]').waitFor();
+    };
+    // Save closes the dialog, and the record is saved when the dialog's close event follows.
+    const save = async () => {
+      const before = (await saved('okc')).updatedAt;
+      await page.click('#edit-dialog button[value=save]');
+      await page.waitForFunction((at) => JSON.parse(localStorage.getItem('alexandria.records.v1')).find((r) => r.id === 'okc').updatedAt !== at, before, { timeout: 10000 });
+    };
+    const spin = async (artist) => {
+      await openTab(page, 'random');
+      await page.selectOption('#random-artist', { label: artist });
+      await page.click('#spin-btn');
+    };
+
+    // With no pressing chosen, the vinyl is black and the label takes the cover's color
+    await spin('Portishead');
+    assert.deepEqual(await disc('#spin-disc'), { vinyl: 'default', label: 'cover', pattern: 'solid', color: 'var(--vinyl)', photo: null });
+    await page.waitForFunction(() => document.querySelector('#spin-stage').style.getPropertyValue('--label').startsWith('rgb('));
+
+    // The picker lists the album's vinyl pressings, oldest first, with their color and disc photo
+    await openTab(page, 'collection');
+    await editOkc();
+    assert.match(await text(page, '#edit-pressing-summary'), /Pressing not chosen/);
+    await page.click('#edit-pressing-btn');
+    await page.locator('.pressing-row').nth(1).waitFor();
+    const browse = mbCalls.find((u) => u.searchParams.get('release-group') === 'rg-okc');
+    assert.equal(browse.searchParams.get('inc'), 'media+annotation+labels');
+    assert.deepEqual(await page.locator('.pressing-when').allTextContents(), ['1997-06-16 · GB', '2016-05-06 · XE'], 'the CD is left out');
+    assert.match(await text(page, '.pressing-row:nth-child(2)'), /XL Recordings XLLP868 · 2 x 12" Vinyl\s+White/);
+    await page.locator('.pressing-row:nth-child(2) .pressing-photo img.shown').waitFor();
+    assert.ok(!coverCalls.some((url) => url.endsWith('/release/rel-okc-97')), 'a pressing with only front and back covers is not asked for a disc photo');
+    await page.fill('#pressing-filter', 'xl');
+    assert.equal(await page.locator('.pressing-row').count(), 1);
+    await shot(page, '20-pressing-picker');
+
+    // Picking it shows its white vinyl and its label photo in the dialog, and Save keeps them
+    await page.locator('.pressing-row').getByRole('button', { name: 'This one' }).click();
+    assert.match(await text(page, '#edit-pressing-summary'), /2016 · XE · XL Recordings XLLP868 · White/);
+    await page.locator('#edit-disc[data-label-source="photo"] .disc-label img.shown').waitFor();
+    assert.equal((await disc('#edit-disc')).vinyl, 'pressing');
+    await save();
+    const picked = await saved('okc');
+    assert.equal(picked.releaseId, 'rel-okc-16');
+    assert.deepEqual(picked.pressing, {
+      id: 'rel-okc-16', colors: ['#f2f2f2'], pattern: null, note: 'White', about: '2016 · XE · XL Recordings XLLP868', label: { image: '222', crop: [0.5, 0.5, 0.49], color: '#c82832' },
+    });
+
+    // The Random disc is white with the label photo, cropped to the label
+    await spin('Radiohead');
+    await page.locator('#spin-disc .disc-label img.shown').waitFor();
+    assert.deepEqual(await disc('#spin-disc'), { vinyl: 'pressing', label: 'photo', pattern: 'solid', color: '#f2f2f2', photo: 'https://coverartarchive.org/release/rel-okc-16/222-250.jpg' });
+    await shot(page, '21-random-pressing');
+
+    // A color you choose wins over the pressing's, until you go back to Auto
+    await openTab(page, 'collection');
+    await editOkc();
+    assert.equal(await page.locator('#vinyl-swatches .auto').getAttribute('aria-pressed'), 'true');
+    await page.click('#vinyl-swatches [aria-label="Red"]');
+    await page.click('#vinyl-patterns button:has-text("Splatter")');
+    await shot(page, '22-vinyl-color');
+    await save();
+    assert.deepEqual((await saved('okc')).vinyl, { color: '#c8102e', pattern: 'splatter' });
+    assert.equal((await saved('okc')).releaseId, 'rel-okc-16', 'the pressing stays');
+    await spin('Radiohead');
+    assert.deepEqual(await disc('#spin-disc'), { vinyl: 'manual', label: 'photo', pattern: 'splatter', color: '#c8102e', photo: 'https://coverartarchive.org/release/rel-okc-16/222-250.jpg' });
+    assert.match(await page.locator('#spin-disc').evaluate((el) => el.style.getPropertyValue('--vinyl-pattern')), /^url\("data:image\/svg\+xml/);
+
+    // Two colors typed as hex codes: red vinyl with green splatter
+    await openTab(page, 'collection');
+    await editOkc();
+    assert.equal(await page.locator('#vinyl-color2-row').isVisible(), true, 'splatter has a second color');
+    await page.locator('#vinyl-hex').fill('#zz1');
+    await page.locator('#vinyl-hex').dispatchEvent('change');
+    assert.equal(await page.locator('#vinyl-hex').getAttribute('aria-invalid'), '', 'not a color');
+    await page.locator('#vinyl-hex').fill('#C00');
+    assert.equal(await page.locator('#vinyl-hex').getAttribute('aria-invalid'), null);
+    await page.locator('#vinyl-hex-2').fill('2e8b3a');
+    await page.locator('#vinyl-hex-2').blur();
+    assert.equal(await page.locator('#vinyl-hex-2').inputValue(), '#2e8b3a');
+    assert.equal(await page.locator('#vinyl-swatches-2 [aria-label="Green"]').getAttribute('aria-pressed'), 'true');
+    await save();
+    assert.deepEqual((await saved('okc')).vinyl, { color: '#cc0000', color2: '#2e8b3a', pattern: 'splatter' });
+    await spin('Radiohead');
+    const splatter = await page.locator('#spin-disc').evaluate((el) => [el.style.getPropertyValue('--vinyl-color'), el.style.getPropertyValue('--vinyl-pattern')]);
+    assert.equal(splatter[0], '#cc0000');
+    assert.match(splatter[1], /fill%3D%22%232e8b3a%22/, 'green speckles');
+    assert.ok(await page.locator('#spin-disc .disc-spin .disc-label').count(), 'the label turns with the vinyl');
+
+    await openTab(page, 'collection');
+    await editOkc();
+    await page.click('#vinyl-patterns button:has-text("Solid")');
+    assert.equal(await page.locator('#vinyl-color2-row').isVisible(), false, 'solid has one color');
+    await page.click('#vinyl-swatches .auto');
+    await save();
+    assert.equal((await saved('okc')).vinyl, null);
+
+    // A barcode names the pressing, so its colors are looked up after adding, once
+    await openTab(page, 'add');
+    await page.locator('#search-form [name=q]').fill('0 724352 775324');
+    await page.locator('#search-form [name=q]').press('Enter');
+    await page.locator('#search-results .result').getByRole('button', { name: 'Add' }).click();
+    await page.waitForFunction(() => {
+      const kida = JSON.parse(localStorage.getItem('alexandria.records.v1')).find((r) => r.title === 'Kid A');
+      return kida && kida.pressing && kida.pressing.label;
+    });
+    const kida = (await page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')))).find((r) => r.title === 'Kid A');
+    assert.deepEqual(kida.pressing, { id: 'rel-kida', colors: [], pattern: null, note: '', about: '2000 · GB · Parlophone KIDA 1', label: { image: null, crop: null, color: null } });
+    const lookups = () => mbCalls.filter((u) => u.pathname === '/ws/2/release/rel-kida').length;
+    assert.equal(lookups(), 1);
+    await page.reload();
+    await openTab(page, 'random');
+    await page.selectOption('#random-artist', { label: 'Radiohead' });
+    await page.selectOption('#random-format', 'Double LP');
+    await page.click('#spin-btn');
+    assert.equal(await text(page, '.pick-title'), 'Kid A');
+    assert.equal(lookups(), 1, 'kept with the record, so not looked up again');
 
     assert.deepEqual(errors, []);
     await context.close();
@@ -1783,7 +1962,7 @@ test('explains a blocked camera, and helps when nothing is read', { skip: !chrom
   }
 });
 
-test('uses Inter Tight and Inter, and follows the phone\'s light or dark setting', { skip: !chromium && 'playwright is not installed' }, async () => {
+test('uses Unbounded and Inter, and follows the phone\'s light or dark setting', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
     for (const [colorScheme, background] of [['light', 'rgb(243, 245, 251)'], ['dark', 'rgb(7, 9, 15)']]) {
@@ -1793,39 +1972,85 @@ test('uses Inter Tight and Inter, and follows the phone\'s light or dark setting
         body: getComputedStyle(document.body).fontFamily,
         background: getComputedStyle(document.body).backgroundColor,
       }));
-      assert.match(styles.heading, /^"?Inter Tight"?,/);
+      assert.match(styles.heading, /^"?Unbounded"?,/);
       assert.match(styles.body, /^"?Inter"?,/);
       assert.equal(styles.background, background, `${colorScheme} background`);
       assert.equal(await page.locator('#theme-btn, #look-dialog').count(), 0, 'there is no theme picker');
 
-      // The record logo uses the brighter blue in dark mode, and turns only while it's hovered
-      const vinylColor = await page.locator('#logo-vinyl stop').nth(1).evaluate((el) => getComputedStyle(el).stopColor);
-      assert.equal(vinylColor, colorScheme === 'dark' ? 'rgb(91, 133, 255)' : 'rgb(31, 77, 255)');
-      const spinState = () => page.locator('.logo-spin').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationPlayState));
-      assert.deepEqual(await spinState(), ['paused', 'paused']);
-      await page.hover('.brand');
-      assert.deepEqual(await spinState(), ['running', 'running'], 'the record and its label turn together');
-      await page.mouse.move(500, 500);
-      assert.deepEqual(await spinState(), ['paused', 'paused']);
-
-      // The empty shelf and the empty wishlist draw the header's record, whole
-      for (const view of ['collection', 'wishlist']) {
-        if (view === 'wishlist') await openTab(page, 'wishlist');
-        const emptyRecord = await page.locator(`#${view}-empty .empty-logo use`).evaluate((use) => ({
-          isHeaderLogo: !!document.querySelector(use.getAttribute('href'))?.closest('.brand'),
-          width: Math.round(use.getBBox().width),
-        }));
-        assert.deepEqual(emptyRecord, { isHeaderLogo: true, width: 60 }, `${view} (${colorScheme})`);
-      }
+      // The Temple logo is a soft blue with a dark record, a little deeper on the light page, and never white
+      const logoColors = await page.evaluate(() => {
+        const roof = document.querySelector('#logo-record > path');
+        const beam = document.querySelector('#logo-record rect');
+        return { record: getComputedStyle(roof).fill, blue: getComputedStyle(beam).fill };
+      });
+      assert.deepEqual(logoColors, colorScheme === 'dark'
+        ? { record: 'rgb(44, 52, 73)', blue: 'rgb(110, 146, 255)' }
+        : { record: 'rgb(26, 31, 44)', blue: 'rgb(91, 133, 255)' });
+      assert.equal(await page.locator('#logo-record rect[height="10"]').count(), 4, 'four columns');
+      const paints = await page.locator('#logo-record *').evaluateAll((els) => els.flatMap((el) => [getComputedStyle(el).fill, getComputedStyle(el).stroke]));
+      assert.ok(!paints.includes('rgb(255, 255, 255)'), 'no white in the logo');
 
       assert.deepEqual(errors, []);
       await context.close();
     }
+  } finally {
+    await browser.close();
+  }
+});
 
-    // With reduced motion on, the logo never turns
-    const { context, page } = await openApp(browser, { reducedMotion: 'reduce' });
-    await page.hover('.brand');
-    assert.deepEqual(await page.locator('.logo-spin').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName)), ['none', 'none']);
+test('installs as Alexandria from the web app manifest, with the Temple icons', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser);
+    const head = await page.evaluate(() => {
+      const attr = (selector, name) => document.querySelector(selector)?.getAttribute(name);
+      return {
+        title: document.title,
+        manifest: document.querySelector('link[rel=manifest]')?.href,
+        icon: document.querySelector('link[rel=icon]')?.href,
+        touchIcon: document.querySelector('link[rel=apple-touch-icon]')?.href,
+        appleTitle: attr('meta[name=apple-mobile-web-app-title]', 'content'),
+        appleCapable: attr('meta[name=apple-mobile-web-app-capable]', 'content'),
+        themeColors: [...document.querySelectorAll('meta[name=theme-color]')].map((m) => [m.media, m.content]),
+        ogTitle: attr('meta[property="og:title"]', 'content'),
+        ogImage: attr('meta[property="og:image"]', 'content'),
+        twitterCard: attr('meta[name="twitter:card"]', 'content'),
+      };
+    });
+    assert.equal(head.title, 'Alexandria');
+    assert.equal(head.appleTitle, 'Alexandria');
+    assert.equal(head.appleCapable, 'yes');
+    assert.deepEqual(head.themeColors, [['(prefers-color-scheme: light)', '#f3f5fb'], ['(prefers-color-scheme: dark)', '#07090f']]);
+    assert.equal(head.ogTitle, 'Alexandria');
+    assert.equal(head.ogImage, 'https://romcond.github.io/AlexandriaVPAP/icons/og-image.png');
+    assert.equal(head.twitterCard, 'summary_large_image');
+
+    // The page is opened from a file here, where the browser won't fetch the manifest, so read it from disk
+    const root = path.join(__dirname, '..');
+    const fileOf = (url) => require('node:url').fileURLToPath(url);
+    const manifestPath = fileOf(head.manifest);
+    assert.equal(manifestPath, path.join(root, 'manifest.webmanifest'));
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(manifest.name, 'Alexandria');
+    assert.equal(manifest.short_name, 'Alexandria');
+    assert.equal(manifest.display, 'standalone');
+    // Relative, so it works under /AlexandriaVPAP/ on GitHub Pages
+    assert.equal(manifest.start_url, './');
+    assert.equal(manifest.scope, './');
+    assert.deepEqual(manifest.icons.map((i) => [i.src, i.sizes, i.purpose]), [
+      ['icons/icon-192.png', '192x192', 'any'],
+      ['icons/icon-512.png', '512x512', 'any'],
+      ['icons/icon-maskable-512.png', '512x512', 'maskable'],
+    ]);
+
+    // Every icon file is there, and its PNG size matches what the manifest says
+    const pngSize = (file) => { const b = fs.readFileSync(file); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
+    for (const icon of manifest.icons) assert.equal(pngSize(path.join(root, icon.src)), icon.sizes, icon.src);
+    assert.equal(pngSize(fileOf(head.touchIcon)), '180x180');
+    assert.equal(pngSize(path.join(root, 'icons/og-image.png')), '1200x630');
+    assert.match(fs.readFileSync(fileOf(head.icon), 'utf8'), /^<svg /);
+
+    assert.deepEqual(errors, []);
     await context.close();
   } finally {
     await browser.close();

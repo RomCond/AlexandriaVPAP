@@ -24,19 +24,16 @@
   --radius: 14px;
   --radius-sm: 9px;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  /* Inter Tight for headings, Inter for text, from Google Fonts; offline they fall back to the system font. */
-  --font-heading: "Inter Tight", var(--sans);
+  /* Unbounded for the name and headings, Inter for text, from Google Fonts; offline they fall back to the system font. */
+  --font-heading: "Unbounded", var(--sans);
   --font-body: "Inter", var(--sans);
-  --heading-weight: 700;
-  --heading-tracking: -0.015em;
+  --heading-weight: 600;
+  --heading-tracking: -0.01em;
   --album-strong: 70%;
   --album-soft: 35%;
-  --logo-light: #5a80ff;
-  --logo-mid: #1f4dff;
-  --logo-deep: #1336c9;
-  --logo-groove: #071a6b;
-  --logo-label: #f7f8fc;
-  --logo-print: #1f4dff;
+  --logo-record: #1a1f2c;
+  --logo-groove: #2c3244;
+  --logo-blue: #5b85ff;
   color-scheme: light;
 }
 
@@ -61,11 +58,9 @@
     --shadow: 0 1px 2px rgb(0 0 0 / 0.5);
     --album-strong: 55%;
     --album-soft: 25%;
-    --logo-light: #9cb5ff;
-    --logo-mid: #5b85ff;
-    --logo-deep: #3a5fe0;
-    --logo-groove: #06103d;
-    --logo-print: #3a64ff;
+    --logo-record: #2c3449;
+    --logo-groove: #414b66;
+    --logo-blue: #6e92ff;
     color-scheme: dark;
   }
 }
@@ -147,35 +142,21 @@ a { color: var(--accent); }
   gap: 10px;
   color: var(--ink);
   font-family: var(--font-heading);
-  font-size: 1.25rem;
+  font-size: 1.1rem;
   font-weight: var(--heading-weight);
-  letter-spacing: var(--heading-tracking);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   text-decoration: none;
 }
 
-/* The blue record logo. Its colors are variables so it follows dark mode. */
+/* The Temple logo: half a record as the roof of a library front with four columns. Its colors are
+   variables so it follows dark mode: a soft blue with a dark record, never white. On the light page
+   the blue is a little deeper so it stays clear. */
 .logo {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
 }
-
-/* On hover the record turns at 33 1/3 rpm (one turn every 1.8 seconds) while its reflections stay
-   still, like a real record. When the pointer leaves it stops where it is rather than snapping back. */
-.logo-spin {
-  transform-box: view-box;
-  transform-origin: 32px 32px;
-  animation: logo-spin 1.8s linear infinite paused;
-}
-
-/* Only on devices with a real pointer: phones keep a tapped link "hovered", which would leave it spinning. */
-@media (hover: hover) {
-  .brand:hover .logo-spin { animation-play-state: running; }
-}
-
-.brand:focus-visible .logo-spin { animation-play-state: running; }
-
-@keyframes logo-spin { to { transform: rotate(360deg); } }
 
 .tabs {
   display: flex;
@@ -944,8 +925,9 @@ button.wished {
   gap: 6px;
 }
 
+/* The extra room on top keeps the heading clear of the tabs above it. */
 .empty {
-  padding: 32px 16px;
+  padding: 56px 16px 32px;
   text-align: center;
 }
 
@@ -1057,14 +1039,6 @@ button.wished {
 .empty h2 { margin-bottom: 6px; font-size: 1.4rem; }
 .empty p { margin: 0 0 18px; }
 
-/* The header logo, drawn again from the same markup through <use href="#logo-record">. */
-.empty-logo {
-  display: block;
-  width: 96px;
-  height: 96px;
-  margin: 0 auto 18px;
-}
-
 /* ---------- Covers ---------- */
 
 .cover {
@@ -1167,10 +1141,12 @@ button.wished {
   background: linear-gradient(180deg, color-mix(in srgb, var(--album) 30%, var(--surface)) 0, var(--surface) 150px);
 }
 
+/* The disc peeks out past the sleeve far enough to show part of its label as it turns. */
+/* The record slides out of the sleeve far enough to show about half its label. */
 .stage {
   position: relative;
-  width: min(100%, 340px);
-  aspect-ratio: 1.3;
+  width: min(100%, 370px);
+  aspect-ratio: 1.542;
   margin: 22px auto 14px;
 }
 
@@ -1181,7 +1157,7 @@ button.wished {
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 76.9%;
+  width: 64.9%;
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 4px;
@@ -1202,14 +1178,101 @@ button.wished {
 
 .stage-disc {
   position: absolute;
-  top: 3%;
+  top: 3.9%;
   right: 0;
-  width: 72%;
+  width: 59.7%;
+}
+
+/* On a phone there is no room beside the sleeve, so the record runs off the card's edge. */
+@media (max-width: 480px) {
+  .random-card { overflow: hidden; }
+  .stage { width: 100%; aspect-ratio: 1.418; }
+  .stage-sleeve { width: 70.5%; }
+  .stage-disc { right: -7%; width: 65%; }
+}
+
+/* A slow turn, so the label and the vinyl's pattern pass by. The sleeve and the sheen stay still. */
+.stage-disc .disc-spin {
+  animation: disc-turn 6s linear infinite;
+  will-change: transform;
+}
+
+@keyframes disc-turn { to { transform: rotate(360deg); } }
+
+/* A record drawn from its look (js/vinyl.js renderDisc): the vinyl's color with its pattern, grooves
+   over both, and the label, all in .disc-spin, which can turn. A soft sheen stays still on top, like
+   light on a real record. The grooves and sheen leave out the smooth run-out area around the label
+   and the rim. */
+.vinyl-disc {
+  --vinyl-color: var(--vinyl);
+  --vinyl-lines: var(--vinyl-groove);
+  --vinyl-pattern: none;
+  --disc-label: var(--label, var(--accent));
+  --disc-hole: var(--bg);
+  --disc-grooves: radial-gradient(circle closest-side, transparent 0 37%, #000 38.5% 95.5%, transparent 96.5%);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.disc-spin {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--vinyl-pattern) center / 100% 100% no-repeat, var(--vinyl-color);
+}
+
+.disc-spin::before,
+.vinyl-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  -webkit-mask: var(--disc-grooves);
+  mask: var(--disc-grooves);
+  pointer-events: none;
+}
+
+.disc-spin::before { background: repeating-radial-gradient(circle, transparent 0 2px, var(--vinyl-lines) 2px 3px); }
+
+.vinyl-disc::after {
+  background: conic-gradient(from 20deg, transparent 0 4%, rgb(255 255 255 / 0.13) 10%, transparent 17% 50%, rgb(255 255 255 / 0.1) 60%, transparent 67%);
+}
+
+.vinyl-disc[data-pattern="clear"] .disc-spin {
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.35), inset 0 0 18px rgb(255 255 255 / 0.18);
+}
+
+/* A third of the disc, as on real records. */
+.disc-label {
+  position: absolute;
+  inset: 33.5%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--disc-label);
+}
+
+.disc-label img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.disc-label img.shown { opacity: 1; }
+
+/* The spindle hole. */
+.disc-label::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8.5%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background:
-    radial-gradient(circle, var(--bg) 0 2.5%, var(--label, var(--accent)) 3% 30%, transparent 30.5%),
-    repeating-radial-gradient(circle, var(--vinyl) 0 2px, var(--vinyl-groove) 2px 3px);
+  background: var(--disc-hole);
+  transform: translate(-50%, -50%);
 }
 
 .stage.spinning .stage-disc { animation: disc-out 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
@@ -1357,6 +1420,206 @@ dialog h2[tabindex="-1"]:focus { outline: none; }
 
 .spacer { flex: 1; }
 
+/* ---------- Vinyl, in the edit dialog ---------- */
+
+.vinyl-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.vinyl-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.vinyl-disc.mini {
+  --disc-hole: var(--surface);
+  position: relative;
+  flex: none;
+  width: 76px;
+}
+
+.vinyl-about { min-width: 0; }
+.vinyl-about h3 { margin: 0; font-size: 1rem; }
+.vinyl-about p { margin: 2px 0 4px; }
+.vinyl-about .link { margin-left: -8px; }
+
+.vinyl-choice {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.vinyl-choice .toggles { margin-bottom: 4px; }
+.vinyl-choice .color-row { margin-bottom: 8px; }
+
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.hex-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.hex-field .swatch-dot { width: 16px; height: 16px; }
+
+.hex-field input {
+  width: 7.5ch;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1rem;
+}
+
+.hex-field input:focus { outline: none; }
+.hex-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hex-field:has(input[aria-invalid]) { border-color: var(--danger); }
+
+.choice-label {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.swatch {
+  position: relative;
+  width: 30px;
+  min-width: 0;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgb(127 127 127 / 0.45);
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+button.swatch:hover { background: var(--swatch); }
+button.swatch.auto:hover { background: var(--surface-2); }
+
+.swatch[aria-pressed="true"],
+.swatch.on {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.swatch.auto {
+  width: auto;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.swatch.custom {
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  background: conic-gradient(#c8102e, #f5d000, #2e8b3a, #1f5fbf, #6a3d9a, #c8102e);
+}
+
+.swatch.custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.vinyl-choice .toggle { min-height: 0; }
+.vinyl-choice .toggle[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pressing-picker { margin-top: 12px; }
+
+.pressing-list {
+  max-height: 320px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.pressing-list:empty { display: none; }
+
+.pressing-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.pressing-row + .pressing-row { border-top: 1px solid var(--line); }
+.pressing-row.chosen { background: var(--accent-soft); }
+
+.pressing-photo {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+.pressing-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.pressing-photo img.shown { opacity: 1; }
+
+.pressing-text { flex: 1; min-width: 0; }
+.pressing-text p { margin: 0; overflow-wrap: anywhere; }
+.pressing-when { font-weight: 600; }
+
+.pressing-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.swatch-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgb(127 127 127 / 0.5);
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
 .scan-view {
   position: relative;
   aspect-ratio: 4 / 3;
@@ -1425,7 +1688,7 @@ dialog h2[tabindex="-1"]:focus { outline: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @keyframes disc-out {
-  from { transform: translateX(-38%) rotate(-220deg); }
+  from { transform: translateX(-60%) rotate(-220deg); }
   to { transform: translateX(0) rotate(0); }
 }
 
@@ -1440,5 +1703,5 @@ dialog h2[tabindex="-1"]:focus { outline: none; }
     animation-iteration-count: 1 !important; /* otherwise looping animations flicker instead of stopping */
     transition-duration: 0.01ms !important;
   }
-  .logo-spin { animation: none !important; }
+  .disc-spin { animation: none !important; }
 }

@@ -542,3 +542,53 @@ test('searchAlbumCandidates searches by artist and title, then by alias when the
     releaseGroupId: 'rg9', title: 'SEYCHELLES', artist: '高中正義', artistId: 'mt', year: 1976, primaryType: 'Album', secondaryTypes: [], artistFound: true,
   }]);
 });
+
+test('getPressings lists an album\'s vinyl pressings, 100 releases at a time, with their labels and disc photos', async (t) => {
+  const release = (id, format, extra = {}) => ({
+    id, title: 'Kind of Blue', status: 'Official', date: '1959-08-17', country: 'US', media: [{ format }], disambiguation: '', annotation: '',
+    'label-info': [{ 'catalog-number': 'CL 1355', label: { name: 'Columbia' } }], 'cover-art-archive': { count: 2, front: true, back: true }, ...extra,
+  });
+  const releases = [
+    release('lp', '12" Vinyl', { 'cover-art-archive': { count: 5, front: true, back: true } }),
+    release('cd', 'CD'),
+    ...Array.from({ length: 120 }, (_, i) => release(`r${i}`, i % 2 ? 'CD' : 'Vinyl', {
+      disambiguation: i === 4 ? 'blue marbled' : '',
+      'label-info': [{ 'catalog-number': 'KLP-893', label: { name: 'Columbia' } }, { 'catalog-number': 'KLP 893', label: { name: 'Legacy' } }, { 'catalog-number': 'KLP893', label: { name: 'Columbia' } }],
+    })),
+    release('pseudo', '12" Vinyl', { status: 'Pseudo-Release' }),
+  ];
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const u = new URL(url);
+    calls.push(u);
+    const offset = Number(u.searchParams.get('offset'));
+    return jsonResponse({ 'release-count': releases.length, releases: releases.slice(offset, offset + 100) });
+  });
+  const pages = [];
+  const found = await mb.getPressings('rg-kob', (items, progress) => pages.push([items.length, progress]));
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].searchParams.get('release-group'), 'rg-kob');
+  assert.equal(calls[0].searchParams.get('inc'), 'media+annotation+labels');
+  assert.deepEqual(pages.map(([, p]) => p), [{ loaded: 100, total: 123 }, { loaded: 123, total: 123 }]);
+  assert.equal(found.length, 61, 'vinyl only, without the pseudo-release');
+  assert.deepEqual(found[0], {
+    id: 'lp', title: 'Kind of Blue', date: '1959-08-17', country: 'US', labels: 'Columbia CL 1355', media: '12" Vinyl', disambiguation: '', annotation: '', extraArt: true,
+  });
+  assert.equal(found[1].extraArt, false, 'only a front and a back');
+  assert.equal(found[1].labels, 'Columbia / Legacy KLP-893');
+  assert.equal(found[3].disambiguation, 'blue marbled');
+});
+
+test('findDiscPhoto finds a release\'s disc photo in the Cover Art Archive', async (t) => {
+  const answers = {
+    'https://coverartarchive.org/release/with': jsonResponse({ images: [{ id: 1, types: ['Front'] }, { id: 44145879720, types: ['Medium'] }] }),
+    'https://coverartarchive.org/release/without': jsonResponse({ images: [{ id: 1, types: ['Front'] }] }),
+    'https://coverartarchive.org/release/none': jsonResponse(null, 404),
+    'https://coverartarchive.org/release/broken': jsonResponse(null, 502),
+  };
+  t.mock.method(globalThis, 'fetch', async (url) => answers[url]);
+  assert.equal(await mb.findDiscPhoto('with'), '44145879720');
+  assert.equal(await mb.findDiscPhoto('without'), null);
+  assert.equal(await mb.findDiscPhoto('none'), null);
+  await assert.rejects(mb.findDiscPhoto('broken'));
+});
