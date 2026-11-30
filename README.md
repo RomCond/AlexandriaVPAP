@@ -136,6 +136,12 @@ The record beside the sleeve on the Random page is drawn in its vinyl's color, w
 
 The app looks up a pressing's colors and label once, keeps them with the record, and syncs them. A lookup doesn't count as a change you made, so a color you picked on another device always wins.
 
+### Pressing covers
+
+Some pressings have a cover of their own, like the Dirty Hit alternative cover of Bleachers' 2024 album. When your pressing has its own front cover in the Cover Art Archive, the record shows that cover everywhere: the collection, Random, its page, the edit screen, and search and discography lines for the album. The picker shows each pressing's own cover beside its disc photo, and the colored pressing finder shows it on the choice, so you can tell alternate covers apart. In the edit screen, **Use this pressing's cover** and **Use the album cover** choose between the two once your pressing has one. The pressing's cover is the default. The background color and label color follow the cover shown.
+
+The app finds the front cover in the same Cover Art Archive list of the release's images it reads for the label photo, so it costs no extra request, and keeps the image id with the pressing like the rest of the lookup. A pressing chosen before this version gets its front cover the next time the record shows on Random or its page, or is saved from its edit screen: one Cover Art Archive request. The app doesn't check whether a pressing's front is the same image as the album's, so it shows the pressing's front whenever there is one.
+
 ## Finding colored pressings
 
 Most records are black, so after an import the job is finding the few that aren't. **Find colored pressings**, at the bottom of the Collection page, checks the vinyl pressings MusicBrainz lists for each album you haven't given a pressing or a color, and reads the color noted for each one. It shows "Checked 120 of 340" as it goes, at about a second per album, after any search or lookup you start. Once started, it keeps going whenever the app is open, so you can leave the page and come back. It waits while the device is offline. Each album is checked once: the app keeps what it found with the record and syncs it, and like a genre lookup it doesn't count as a change you made, so a choice made on another device wins.
@@ -182,6 +188,8 @@ The app saves each discography you open and shows the saved copy at once next ti
 ## Covers
 
 Covers load at 500px in lists and the cover grid, and at 1200px for the random pick. Those sizes keep them sharp on phone screens. When the collection has already loaded a cover, or its color is already saved, the random pick shows the 500px cover first and fades the 1200px one in over it. A cover the collection has loaded shows straight away.
+
+A record whose pressing has its own front cover shows that one instead. See [Pressing covers](#pressing-covers).
 
 To read a cover's main color, the app needs the image server to allow cross-origin reads. If it doesn't, the app uses the record's placeholder color. The app reads each cover's color once and saves it with the record, and backups include it. Like a pressing or genre lookup, saving the color doesn't count as a change you made.
 
