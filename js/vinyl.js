@@ -127,6 +127,62 @@
     return { colors, pattern: parsed.pattern, note };
   }
 
+  /*
+   * An album's vinyl pressings, as musicbrainz.js getPressings lists them, grouped by how the disc
+   * looks: the colors and pattern their notes name. Pressings noted as plain black, or with no color
+   * noted, are left out, so an album of black pressings has no looks. One pressing stands for each
+   * look: one whose cover art includes more than the sleeve (extraArt), since that may be a photo of
+   * the disc and its label, then the earliest. The LOOKS_KEPT looks with the most pressings are kept,
+   * in date order: [{ releaseId, colors, pattern, note, about, year, country }].
+   */
+  const LOOKS_KEPT = 8;
+  function pressingLooks(pressings) {
+    const groups = new Map();
+    for (const pressing of pressings || []) {
+      const look = pressingVinyl(pressing);
+      const plainBlack = look.colors.length === 1 && look.colors[0] === BLACK && !look.pattern;
+      if ((!look.colors.length && !look.pattern) || plainBlack) continue;
+      const key = `${look.colors.join('+')}|${look.pattern || 'solid'}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ pressing, look });
+    }
+    const date = (pressing) => pressing.date || '9999';
+    const better = (a, b) => Number(Boolean(b.pressing.extraArt)) - Number(Boolean(a.pressing.extraArt))
+      || date(a.pressing).localeCompare(date(b.pressing)) || a.pressing.id.localeCompare(b.pressing.id);
+    return [...groups.values()]
+      .map((members) => ({ count: members.length, ...members.sort(better)[0] }))
+      .sort((a, b) => b.count - a.count || date(a.pressing).localeCompare(date(b.pressing)))
+      .slice(0, LOOKS_KEPT)
+      .sort((a, b) => date(a.pressing).localeCompare(date(b.pressing)) || a.look.note.localeCompare(b.look.note))
+      .map(({ pressing, look }) => {
+        const year = (/^\d{4}/.exec(pressing.date || '') || [''])[0];
+        return {
+          releaseId: pressing.id,
+          ...look,
+          about: [year, pressing.country, pressing.labels].filter(Boolean).join(' · '),
+          year,
+          country: pressing.country || '',
+        };
+      });
+  }
+
+  // Looks as saved with a record or sent by another device, cleaned like a pressing.
+  function cleanLooks(list) {
+    return (Array.isArray(list) ? list : []).slice(0, LOOKS_KEPT).flatMap((item) => {
+      const pressing = item && cleanPressing({ ...item, id: item.releaseId });
+      if (!pressing || (!pressing.colors.length && !pressing.pattern)) return [];
+      return [{
+        releaseId: pressing.id,
+        colors: pressing.colors,
+        pattern: pressing.pattern,
+        note: pressing.note,
+        about: pressing.about,
+        year: /^\d{4}$/.test(item.year) ? item.year : '',
+        country: typeof item.country === 'string' ? item.country.slice(0, 4) : '',
+      }];
+    });
+  }
+
   // ---------- Colors ----------
 
   const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -638,6 +694,8 @@
     parseHex,
     parseVinylText,
     pressingVinyl,
+    pressingLooks,
+    cleanLooks,
     analyzeLabelPhoto,
     discLook,
     discStyle,

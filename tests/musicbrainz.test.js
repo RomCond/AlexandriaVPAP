@@ -826,17 +826,25 @@ test('a barcode MusicBrainz lacks is looked up on Discogs, then searched by its 
   assert.equal(asked.options.credentials, 'omit');
   assert.equal(asked.options.referrerPolicy, 'no-referrer');
   assert.equal(asked.options.headers, undefined);
-  assert.deepEqual(out.discogs, { artist: 'Hozier', title: 'Unreal Unearth', year: 2023, vinyl: true, discogsId: 28053432 }, 'a regular pressing wins over a mispress');
+  assert.deepEqual(out.discogs, { artist: 'Hozier', title: 'Unreal Unearth', year: 2023, vinyl: true, formats: ['Vinyl', 'LP', 'Album'], discogsId: 28053432 }, 'a regular pressing wins over a mispress');
   assert.equal(out.discogsAnswered, true);
   assert.match(calls.mb[1].searchParams.get('query'), /hozier unreal unearth/);
   assert.deepEqual(out.results.map((r) => [r.title, r.artist, r.vinyl]), [['Unreal Unearth', 'Hozier', false]], 'the studio album shows as Vinyl not confirmed');
+});
+
+test('a Discogs record keeps its format\'s free text, which often names the vinyl\'s color', async (t) => {
+  fakeServices(t, { discogs: { results: [discogsResult('Olivia Rodrigo - Guts', ['Vinyl', 'LP', 'Album', 'Limited Edition'], {
+    formats: [{ name: 'Vinyl', qty: '1', text: 'Purple, Alternative Artwork', descriptions: ['LP', 'Album', 'Limited Edition'] }],
+  })] } });
+  const out = await mb.search('602455977427');
+  assert.deepEqual(out.discogs.formats, ['Vinyl', 'LP', 'Album', 'Limited Edition', 'Purple, Alternative Artwork']);
 });
 
 test('a Discogs record MusicBrainz has nothing for comes back with no results', async (t) => {
   const calls = fakeServices(t, { discogs: { results: [discogsResult('Obscure Band (2) - Basement Tapes', ['Vinyl', 'LP'], { year: '2019' })] } });
   const out = await mb.search('5012345678900');
   assert.deepEqual(out.results, []);
-  assert.deepEqual(out.discogs, { artist: 'Obscure Band', title: 'Basement Tapes', year: 2019, vinyl: true, discogsId: 28053432 }, 'Discogs\' "(2)" goes');
+  assert.deepEqual(out.discogs, { artist: 'Obscure Band', title: 'Basement Tapes', year: 2019, vinyl: true, formats: ['Vinyl', 'LP'], discogsId: 28053432 }, 'Discogs\' "(2)" goes');
   assert.equal(calls.mb.length, 2);
 });
 

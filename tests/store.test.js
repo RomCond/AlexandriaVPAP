@@ -1389,3 +1389,92 @@ test('one merge brings along both a pressing and genres looked up on the other d
   assert.deepEqual(S.mergeSyncStates(computer, phone), merged, 'either order');
   assert.deepEqual(S.mergeSyncStates(merged, computer), merged, 'merging again');
 });
+
+// ---------- Colored pressing finder ----------
+
+const redLook = { releaseId: 'rel-red', colors: ['#c8102e'], pattern: null, note: 'Red', about: '2024 · US · Dirty Hit', year: '2024', country: 'US' };
+const bleachers = (fields = {}) => ({ id: 'bl', artist: 'Bleachers', title: 'Bleachers', format: 'LP', releaseGroupId: 'rg-bl', addedAt: at(1), updatedAt: at(1), ...fields });
+
+test('the finder checks each album you haven\'t given a pressing or color, once', () => {
+  assert.equal(S.needsColorCheck(bleachers()), true);
+  assert.equal(S.needsColorCheck(bleachers({ releaseGroupId: null })), false, 'typed in by hand');
+  assert.equal(S.needsColorCheck(bleachers({ releaseId: 'rel-1' })), false, 'pressing chosen');
+  assert.equal(S.needsColorCheck(bleachers({ vinyl: { color: '#111111', pattern: 'solid' } })), false, 'color chosen');
+  const checked = bleachers({ colorCheck: { releaseGroupId: 'rg-bl', at: at(2), looks: [] } });
+  assert.equal(S.needsColorCheck(S.cleanRecord(checked)), false, 'checked');
+  assert.equal(S.needsColorCheck(S.cleanRecord({ ...checked, releaseGroupId: 'rg-other' })), true, 'checked for another album');
+});
+
+test('a color check keeps the record\'s change time, and the finder lists only undecided albums with colored pressings', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(at(1)) });
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  let heard = 0;
+  store.onChange(() => heard++);
+  const colored = store.add({ artist: 'Bleachers', title: 'Bleachers', releaseGroupId: 'rg-bl' });
+  const black = store.add({ artist: 'Fleetwood Mac', title: 'Rumours', releaseGroupId: 'rg-rumours' });
+  t.mock.timers.setTime(Date.parse(at(2)));
+  assert.equal(store.setColorCheck(colored.id, { releaseGroupId: 'rg-bl', looks: [redLook] }), true);
+  t.mock.timers.setTime(Date.parse(at(3)));
+  assert.equal(store.setColorCheck(black.id, { releaseGroupId: 'rg-rumours', looks: [] }), true);
+  const saved = S.createStore(storage).get(colored.id);
+  assert.deepEqual(saved.colorCheck, { releaseGroupId: 'rg-bl', at: at(2), looks: [redLook] });
+  assert.equal(saved.updatedAt, at(1), 'not an edit');
+  assert.equal(heard, 2, 'only the adds were heard');
+  assert.equal(store.all().some(S.needsColorCheck), false);
+  assert.deepEqual(S.colorFinds(store.all()).map((record) => record.title), ['Bleachers'], 'an album of black pressings needs nothing');
+
+  assert.equal(store.setColorCheck(colored.id, { releaseGroupId: 'rg-other', looks: [] }), false, 'a check of another album is dropped');
+  assert.equal(store.setColorCheck('gone', { releaseGroupId: 'rg-bl', looks: [] }), false);
+
+  store.update(colored.id, { vinyl: { color: '#111111', pattern: 'solid' } });
+  assert.deepEqual(S.colorFinds(store.all()), [], 'decided');
+  assert.equal(store.setColorCheck(colored.id, { releaseGroupId: 'rg-bl', looks: [redLook] }), false, 'nothing to check once decided');
+});
+
+test('a merge brings a color check along from either device, and a choice made on the other device wins', () => {
+  const unchecked = bleachers();
+  const checked = bleachers({ colorCheck: { releaseGroupId: 'rg-bl', at: at(2), looks: [redLook] } });
+  for (const [mine, theirs] of [[checked, unchecked], [unchecked, checked]]) {
+    const merged = S.mergeSyncStates(syncState({ records: [mine] }), syncState({ records: [theirs] }));
+    assert.deepEqual(merged.records[0].colorCheck, checked.colorCheck);
+    assert.equal(merged.records[0].updatedAt, at(1));
+  }
+
+  // The computer checks the album while the phone, never having checked it, marks it black.
+  const black = bleachers({ vinyl: { color: '#111111', pattern: 'solid' }, updatedAt: at(3) });
+  const one = S.mergeSyncStates(syncState({ records: [checked] }), syncState({ records: [black] }));
+  assert.deepEqual(one, S.mergeSyncStates(syncState({ records: [black] }), syncState({ records: [checked] })), 'either order gives the same');
+  assert.deepEqual(one.records[0].vinyl, { color: '#111111', pattern: 'solid' }, 'your choice wins');
+  assert.equal(one.records[0].updatedAt, at(3));
+  assert.deepEqual(one.records[0].colorCheck, checked.colorCheck, 'and the check comes along');
+  assert.deepEqual(S.colorFinds(one.records), [], 'so the finder asks nothing');
+  assert.deepEqual(S.mergeSyncStates(one, syncState({ records: [checked] })), one, 'merging again changes nothing');
+
+  // A later check replaces an earlier one; a check of another album stays behind.
+  const later = bleachers({ colorCheck: { releaseGroupId: 'rg-bl', at: at(4), looks: [] } });
+  assert.deepEqual(S.mergeSyncStates(syncState({ records: [checked] }), syncState({ records: [later] })).records[0].colorCheck, later.colorCheck);
+  const relinked = bleachers({ releaseGroupId: 'rg-bl-deluxe', updatedAt: at(3) });
+  assert.equal(S.mergeSyncStates(syncState({ records: [checked] }), syncState({ records: [relinked] })).records[0].colorCheck, undefined);
+});
+
+test('a scanned barcode matches records by release group, then by artist and title', () => {
+  const { sameRecord } = require('../js/musicbrainz.js').internals;
+  const rumours = { id: 'r', artist: 'Fleetwood Mac', title: 'Rumours', releaseGroupId: 'rg-rumours' };
+  const typed = { id: 't', artist: 'fleetwood mac', title: 'Tusk', releaseGroupId: null };
+  const aja = { id: 'a', artist: 'Steely Dan', title: 'Aja', releaseGroupId: 'rg-aja' };
+  const ajaAgain = { id: 'a2', artist: 'Steely Dan', title: 'Aja', releaseGroupId: 'rg-aja', format: '2LP' };
+  const records = [rumours, typed, aja, ajaAgain];
+  const ids = (found) => S.scanMatches(records, found, sameRecord).map(({ record, result }) => [record.id, result && result.releaseId]);
+
+  const exact = { releaseGroupId: 'rg-rumours', releaseId: 'rel-rumours-us', artist: 'Fleetwood Mac', title: 'Rumours' };
+  assert.deepEqual(ids({ results: [exact], discogs: null }), [['r', 'rel-rumours-us']], 'by release group');
+  const tusk = { releaseGroupId: 'rg-tusk', releaseId: 'rel-tusk', artist: 'Fleetwood Mac', title: 'Tusk' };
+  assert.deepEqual(ids({ results: [tusk], discogs: null }), [['t', 'rel-tusk']], 'a record typed in by hand, by artist and title');
+  const renamed = { releaseGroupId: 'rg-rumours-2', releaseId: 'rel-x', artist: 'Fleetwood Mac', title: 'Rumours' };
+  assert.deepEqual(ids({ results: [renamed], discogs: null }), [], 'a linked record never matches another album by name');
+  assert.deepEqual(ids({ results: [], discogs: { artist: 'Fleetwood Mac', title: 'Rumours (Deluxe Edition)' } }), [['r', null]], 'Discogs, by artist and title');
+  assert.deepEqual(ids({ results: [{ releaseGroupId: 'rg-aja', artist: 'Steely Dan', title: 'Aja' }], discogs: { artist: 'Steely Dan', title: 'Aja' } }).map(([id]) => id), ['a', 'a2'], 'several');
+  assert.deepEqual(ids({ results: [{ releaseGroupId: 'rg-kob', releaseId: 'rel-kob', artist: 'Miles Davis', title: 'Kind of Blue' }], discogs: null }), [], 'none');
+  assert.deepEqual(ids({ results: [], discogs: { artist: 'Various', title: 'Now 12' } }), []);
+});

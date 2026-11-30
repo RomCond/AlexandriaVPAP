@@ -209,3 +209,47 @@ test('saved vinyl choices and pressings are checked when read', () => {
   assert.deepEqual(V.cleanPressing({ id: 'rel-1', label: { image: 44145879720, crop: [0.5, 0.5, 0.49], color: '#c53444' } }).label, { image: '44145879720', crop: [0.5, 0.5, 0.49], color: '#c53444' });
   assert.deepEqual(V.cleanPressing({ id: 'rel-1', label: { image: '../x', crop: [0.5, 'x', 1], color: 'red' } }).label, { image: null, crop: null, color: null });
 });
+
+// Pressings as musicbrainz.js getPressings lists them.
+const release = (id, date, country, disambiguation, extra = {}) => ({ id, title: 'Bleachers', date, country, labels: 'Dirty Hit', disambiguation, annotation: '', extraArt: false, ...extra });
+
+test('pressingLooks groups an album\'s pressings by how the disc looks, leaving out black ones', () => {
+  const looks = V.pressingLooks([
+    release('black-24', '2024-03-08', 'US', ''),
+    release('black-noted', '2024-03-08', 'GB', 'black vinyl'),
+    release('red-us', '2024-03-08', 'US', 'red vinyl'),
+    release('red-indie', '2024-03-08', 'US', 'indie exclusive red', { extraArt: true }),
+    release('red-eu', '2024-04-01', 'XE', 'red'),
+    release('clear-23', '2023-11-10', 'GB', 'clear vinyl'),
+    release('splatter', '2024-06-01', 'US', 'blue/white splatter vinyl'),
+    release('picture', '2024-06-01', 'US', 'picture disc'),
+  ]);
+  assert.deepEqual(looks.map((look) => [look.note, look.releaseId, look.year, look.country]), [
+    ['Clear', 'clear-23', '2023', 'GB'],
+    ['Red', 'red-indie', '2024', 'US'],
+    ['Blue white splatter', 'splatter', '2024', 'US'],
+  ], 'one look per color and pattern, in date order');
+  assert.deepEqual(looks[1].colors, ['#c8102e']);
+  assert.equal(looks[1].about, '2024 · US · Dirty Hit');
+  assert.equal(looks[0].pattern, 'clear');
+  assert.deepEqual(V.pressingLooks([release('a', '1977', 'US', ''), release('b', '1977', 'GB', 'black vinyl')]), [], 'an album of black pressings has no looks');
+});
+
+test('pressingLooks picks the pressing with a possible disc photo, then the earliest, to stand for a look', () => {
+  const pick = (list) => V.pressingLooks(list)[0].releaseId;
+  assert.equal(pick([release('late', '2021', 'US', 'red'), release('early', '2019', 'US', 'red')]), 'early');
+  assert.equal(pick([release('early', '2019', 'US', 'red'), release('photo', '2021', 'US', 'red', { extraArt: true })]), 'photo');
+  assert.equal(pick([release('undated', '', 'US', 'red'), release('dated', '2021', 'US', 'red')]), 'dated');
+  // Many looks: the ones with the most pressings stay.
+  const many = Array.from({ length: 10 }, (_, i) => release(`c${i}`, `20${10 + i}`, 'US', ['red', 'blue', 'green', 'yellow', 'pink', 'orange', 'purple', 'white', 'gold', 'silver'][i]));
+  const kept = V.pressingLooks([...many, release('red-2', '2030', 'US', 'red'), release('silver-2', '2030', 'US', 'silver')]);
+  assert.equal(kept.length, 8);
+  assert.ok(kept.some((look) => look.note === 'Silver'), 'a look with two pressings stays');
+});
+
+test('cleanLooks keeps only well-formed colored looks', () => {
+  const [look] = V.pressingLooks([release('red', '2024-03-08', 'US', 'red')]);
+  assert.deepEqual(V.cleanLooks([look]), [look]);
+  assert.deepEqual(V.cleanLooks([{ ...look, colors: ['red'] }, { releaseId: '' }, null, 'x']), []);
+  assert.deepEqual(V.cleanLooks('nothing'), []);
+});
