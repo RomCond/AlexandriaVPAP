@@ -2,7 +2,7 @@
 
 Alexandria is a small web app that tracks the vinyl records you own and the ones you're looking for.
 
-- **Add records fast.** One search box takes part of an album or artist name, like "ok comp" or "radiohead kid". It also takes the barcode from the sleeve. Matches show as you type. Records that match every word come first, a small typo still matches, and a well-known album ranks above an obscure one with the same name. When what you type starts or ends with an artist's name, a line above the results, like "Radiohead · Artist · See all albums", opens that artist's discography. Search lists only vinyl. Each album or single that came out on vinyl gets one line, however many pressings it has. Studio albums show even when MusicBrainz lists no vinyl pressing for them, marked "Vinyl not confirmed". A barcode for a CD or cassette gets a message saying so instead of a result. Search includes LPs and 12" records, and leaves out 45s (7") and 10" records unless you tick **Include 45s and 10" records** on the Add page. The **45s and 10"** chip in the discography is the same setting. One tap adds a record, and the app fills in its year and cover art. You can add anything that isn't in the database by hand. You keep one copy per album, so an album you already have shows "In collection" instead of an Add button. A deluxe edition counts as its own album.
+- **Add records fast.** One search box takes part of an album or artist name, like "ok comp" or "radiohead kid". It also takes the barcode from the sleeve. Matches show as you type. Records that match every word come first, a small typo still matches, and a well-known album ranks above an obscure one with the same name. When what you type starts or ends with an artist's name, a line above the results, like "Radiohead · Artist · See all albums", opens that artist's discography. Search lists only vinyl. Each album or single that came out on vinyl gets one line, however many pressings it has. Studio albums show even when MusicBrainz lists no vinyl pressing for them, marked "Vinyl not confirmed". A barcode for a CD or cassette gets a message saying so instead of a result. MusicBrainz is missing many vinyl pressings, so for a barcode it has no release for, the app asks [Discogs](https://www.discogs.com) what the record is and searches for that artist and album instead. When MusicBrainz has nothing under that name either, the app fills in **Add it by hand** with what Discogs says. See [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know). Search includes LPs and 12" records, and leaves out 45s (7") and 10" records unless you tick **Include 45s and 10" records** on the Add page. The **45s and 10"** chip in the discography is the same setting. One tap adds a record, and the app fills in its year and cover art. You can add anything that isn't in the database by hand. You keep one copy per album, so an album you already have shows "In collection" instead of an Add button. A deluxe edition counts as its own album.
 - **Scan a barcode.** On a phone, tap **Scan barcode** on the Add page and point the camera at the barcode on the sleeve. The app searches for it as if you had typed the numbers. The button shows in any browser that lets the page use the camera. If you block the camera, the app says how to allow it. If it reads nothing for 8 seconds, it suggests how to hold the record.
 - **Import what you have.** If your records are already in a note or a spreadsheet, tap **Import** on the Collection page. Paste a list with one record per line, like `Steely Dan - Aja`, or choose a file: a text list, an Excel or CSV spreadsheet, or a backup from this app. The app adds the records all at once, then looks each one up on MusicBrainz in the background for its cover, year and spelling. See [Importing records](#importing-records).
 - **Browse your collection.** The buttons next to the search box switch between covers, three across on a phone, and a slim list. The app remembers your choice. The collection groups records under the first letter of the artist's name, ignoring a leading "The". On a list of more than 20 records sorted by artist or title, a strip of letters shows on the right side. Tap a letter, or slide a finger along the strip, to jump to it. **Filter** opens the format filter and the sort order: artist, recently added, year (grouped by decade), genre or title. Sorted by genre, records group under their genre and sort by artist within it. See [Genres](#genres). Tap a record to edit or delete it, or to open the artist's discography.
@@ -19,6 +19,18 @@ Chrome on Android reads barcodes itself. Other browsers, such as Safari on iPhon
 The colors are electric blue on cool white, or near-black in dark mode. The app follows the phone's light or dark setting. The name and headings use Unbounded and text uses Inter, both from Google Fonts. Without a connection, they fall back to the system font.
 
 The logo is the Temple: half a vinyl record as the roof of a library front with four columns. The header and the empty shelf draw it with the page's colors, so it follows dark mode. The tab icon is the same drawing simplified for 16 pixels, and the home-screen icon is a white temple under the record on Alexandria blue. `node scripts/brand-icons.js` draws the tab icon, the home-screen and install icons and the link preview image again from the logo.
+
+## Barcodes MusicBrainz doesn't know
+
+MusicBrainz has the barcode for only some vinyl pressings. In a sample of 100 vinyl barcodes from Discogs, it had 15. When it has no release at all for a scanned or typed barcode, the app asks Discogs' database search. That search needs no account or key. The request carries the barcode's digits and nothing else: no cookies, no referrer and no record of yours. Discogs still sees the request come from your browser, as any website does. The app waits at most 5 seconds for an answer, asks at most 25 times a minute, and asks only once per barcode MusicBrainz didn't know. What happens next depends on the answer:
+
+- Discogs names a vinyl record, and MusicBrainz has the album: the album shows in the results, and the message says the name came from Discogs.
+- Discogs names a vinyl record, and MusicBrainz has nothing by that name: **Add it by hand** opens with the artist, title and year filled in.
+- Discogs lists the barcode only on CD or another format: the message says so.
+- Discogs doesn't know it either: the message says neither does, and suggests checking the numbers or typing the artist and album.
+- Discogs is slow, busy or can't be reached: the message just says MusicBrainz doesn't know the barcode.
+
+Whenever the app shows something it got from Discogs, the message ends with "Data from Discogs".
 
 ## Running it
 
@@ -115,7 +127,7 @@ css/styles.css        styles, light and dark
 js/vinyl.js           a disc's look: vinyl color from pressing notes, the label from a disc photo
 js/store.js           records, backups, caching, and the matching logic
 js/xlsx.js            reads the sheets of an Excel file
-js/musicbrainz.js     MusicBrainz and Cover Art Archive client
+js/musicbrainz.js     MusicBrainz and Cover Art Archive client, and the Discogs barcode lookup
 js/scanner.js         camera barcode reading, with a fallback reader from jsDelivr
 js/sync.js            sync between devices through Firebase
 js/sync-config.js     your Firebase project's web config
@@ -137,6 +149,6 @@ The rules tests need Java and `npm install`. They start Firebase's Auth and Fire
 
 To measure what each kind of sync reads, run `scripts/sync-reads/measure.js` in the emulator. Its first lines show the command.
 
-The browser tests need Playwright (`npm install`, then `npx playwright install chromium`). They answer MusicBrainz calls with fixed sample data, so they run offline and give the same result every time. Chromium on Linux has no barcode reader of its own, so the scanning tests stand in for one, and a barcode drawn on a canvas stands in for the camera. The fallback reader tests answer jsDelivr from the `barcode-detector` package that `npm install` puts in `node_modules`, and are skipped without it. Set `SCREENSHOT_DIR=some/folder` to save screenshots of each view.
+The browser tests need Playwright (`npm install`, then `npx playwright install chromium`). They answer MusicBrainz and Discogs calls with fixed sample data, so they run offline and give the same result every time. Chromium on Linux has no barcode reader of its own, so the scanning tests stand in for one, and a barcode drawn on a canvas stands in for the camera. The fallback reader tests answer jsDelivr from the `barcode-detector` package that `npm install` puts in `node_modules`, and are skipped without it. Set `SCREENSHOT_DIR=some/folder` to save screenshots of each view.
 
 The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffice. To make them again, run `python3 tests/fixtures/make-xlsx-fixtures.py`.

@@ -136,6 +136,16 @@ const GENRE_LOOKUPS = {
 };
 const isGenreLookup = (url) => /^\/ws\/2\/(release-group|artist)\/[^/]+$/.test(url.pathname);
 
+// Discogs' answers by barcode, for barcodes MusicBrainz has no release for: a reply body, or a status.
+const discogsHit = (title, format, year) => ({ results: [{ id: 1, title, format, year }] });
+const DISCOGS = {
+  '0602455238054': discogsHit('Hozier - Unreal Unearth', ['Vinyl', 'LP', 'Album'], '2023'),
+  '5012345678900': discogsHit('Obscure Band (2) - Basement Tapes', ['Vinyl', 'LP'], '2019'),
+  '0602455237989': discogsHit('Hozier - Unreal Unearth', ['CD', 'Album'], '2023'),
+  '5000000000999': { pagination: { items: 0 }, results: [] },
+  '5000000000429': 429,
+};
+
 function fakeMusicBrainz(url) {
   if (isGenreLookup(url)) return GENRE_LOOKUPS[url.pathname] || { genres: [] };
   const params = url.searchParams;
@@ -174,6 +184,17 @@ function fakeMusicBrainz(url) {
       }],
     };
   }
+  if (url.pathname === '/ws/2/release' && query.includes('hozier')) {
+    // The name Discogs gives a barcode MusicBrainz lacks. MusicBrainz has the album, on CD only.
+    const group = { id: 'rg-uu', title: 'Unreal Unearth', 'primary-type': 'Album', 'secondary-types': [] };
+    return {
+      releases: [{
+        id: 'rel-uu-cd', status: 'Official', score: 100, title: group.title, date: '2023-08-18', 'release-group': group,
+        'artist-credit': credit('Hozier', 'a-hozier'), media: [{ format: 'CD' }],
+      }],
+    };
+  }
+  if (url.pathname === '/ws/2/release' && query.includes('basement')) return { releases: [] };
   if (url.pathname === '/ws/2/release' && !query.startsWith('barcode:')) {
     // Typed search: vinyl pressings, grouped into albums by the app. Two pressings of OK Computer
     // show as one result; the CD and the bootleg are left out.
@@ -210,6 +231,7 @@ function fakeMusicBrainz(url) {
       }],
     };
   }
+  if (url.pathname === '/ws/2/release' && Object.hasOwn(DISCOGS, query.slice('barcode:'.length))) return { releases: [] };
   if (url.pathname === '/ws/2/release' && query.startsWith('barcode:')) {
     return {
       releases: [{
@@ -288,6 +310,18 @@ async function openApp(browser, { setup, ...options } = {}) {
       body: JSON.stringify(fakeMusicBrainz(url)),
     });
   });
+  const discogsCalls = [];
+  await context.route('https://api.discogs.com/**', (route) => {
+    const url = new URL(route.request().url());
+    discogsCalls.push({ url, headers: route.request().headers() });
+    const answer = DISCOGS[url.searchParams.get('barcode')] ?? { results: [] };
+    route.fulfill({
+      status: typeof answer === 'number' ? answer : 200,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify(typeof answer === 'number' ? { message: 'You are making requests too quickly.' } : answer),
+    });
+  });
   // Some covers exist, the rest 404 so the vinyl placeholder shows.
   const coverCalls = [];
   await context.route('https://coverartarchive.org/**', (route) => {
@@ -330,7 +364,7 @@ async function openApp(browser, { setup, ...options } = {}) {
     if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) errors.push(msg.text());
   });
   await page.goto(PAGE_URL);
-  return { context, page, errors, mbCalls, genreCalls, coverCalls, hold, firebaseCalls, cdnCalls };
+  return { context, page, errors, mbCalls, genreCalls, coverCalls, hold, firebaseCalls, cdnCalls, discogsCalls };
 }
 
 /*
@@ -2064,6 +2098,67 @@ const noCamera = (context) => context.addInitScript(() => Object.defineProperty(
 const cameraOff = (page) => page.evaluate(() => window.cameraStreams.every((stream) => stream.getTracks().every((track) => track.readyState === 'ended')));
 const PHONE = { viewport: { width: 375, height: 760 } };
 const needsFallback = (!chromium && 'playwright is not installed') || (!FALLBACK_INSTALLED && 'the fallback barcode reader is not in node_modules (npm install)');
+
+test('a barcode MusicBrainz lacks is looked up on Discogs', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, discogsCalls } = await openApp(browser, { viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+    await openTab(page, 'add');
+    const searchBox = page.locator('#search-form [name=q]');
+    const status = page.locator('#search-status');
+    const manual = page.locator('#manual-form');
+    const lookUp = async (barcode, message) => {
+      await searchBox.fill(barcode);
+      await searchBox.press('Enter');
+      await status.filter({ hasText: message }).waitFor();
+    };
+
+    // Discogs names it, and MusicBrainz has the album: it shows, credited to Discogs
+    await lookUp('0602455238054', "MusicBrainz doesn't list this pressing. Discogs says it's Unreal Unearth by Hozier, so here are matches for that. Data from Discogs.");
+    await page.locator('#search-results .result', { hasText: 'Unreal Unearth' }).waitFor();
+    assert.match(await text(page, '#search-results .result'), /Vinyl not confirmed/);
+    assert.equal(await page.locator('#manual-add').getAttribute('open'), null, 'Add it by hand stays closed when there are results');
+    assert.deepEqual([...discogsCalls[0].url.searchParams], [['barcode', '0602455238054']], 'only the digits go to Discogs');
+    assert.equal(discogsCalls[0].headers.referer, undefined, 'no referrer goes to Discogs');
+    assert.equal(discogsCalls[0].headers.cookie, undefined);
+    await shot(page, 'discogs-found');
+    await page.locator('#search-results .result').getByRole('button', { name: 'Add' }).click();
+    await page.locator('#toast.show', { hasText: 'Added Unreal Unearth' }).waitFor();
+
+    // Discogs names it, and MusicBrainz has nothing: Add it by hand opens, filled in
+    await lookUp('5012345678900', "MusicBrainz doesn't list this pressing. Discogs says it's Basement Tapes by Obscure Band, so it's filled in below to add by hand. Data from Discogs.");
+    assert.equal(await page.locator('#search-results .result').count(), 0);
+    assert.notEqual(await page.locator('#manual-add').getAttribute('open'), null);
+    assert.equal(await manual.locator('[name=artist]').inputValue(), 'Obscure Band');
+    assert.equal(await manual.locator('[name=title]').inputValue(), 'Basement Tapes');
+    assert.equal(await manual.locator('[name=year]').inputValue(), '2019');
+    await shot(page, 'discogs-prefilled');
+    await manual.locator('button[type=submit]').click();
+    await page.locator('#toast.show', { hasText: 'Added Basement Tapes' }).waitFor();
+
+    // Discogs has it only on CD
+    await lookUp('0602455237989', "Discogs lists that barcode as Unreal Unearth by Hozier, but not on vinyl. Check the numbers, or search by name. Data from Discogs.");
+    assert.equal(await page.locator('#search-results .result').count(), 0);
+
+    // Nobody knows it
+    await lookUp('5000000000999', 'Neither MusicBrainz nor Discogs knows this barcode. Check the numbers under the bars, or type the artist and album instead.');
+
+    // Discogs refuses: a plain not-found, with no word of Discogs
+    await lookUp('5000000000429', "MusicBrainz doesn't know this barcode. Check the numbers under the bars, or type the artist and album instead.");
+    assert.equal(discogsCalls.length, 5, 'one Discogs request per barcode MusicBrainz lacked');
+
+    // A barcode MusicBrainz has never reaches Discogs
+    await searchBox.fill('0 724352 775324');
+    await searchBox.press('Enter');
+    await page.locator('#search-results .result', { hasText: 'Kid A' }).waitFor();
+    assert.equal(discogsCalls.length, 5);
+    await assertNoJunkText(page, 'the Add page after Discogs lookups');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
 
 test('offers Scan barcode wherever the page can use the camera', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
