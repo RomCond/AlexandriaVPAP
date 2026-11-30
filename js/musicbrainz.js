@@ -691,8 +691,8 @@
 
   /*
    * One release as the pressing picker shows it. note and annotation are the text that may name the
-   * vinyl's color. extraArt says the Cover Art Archive holds more than a front and back cover, so a
-   * photo of the disc may be among them.
+   * vinyl's color. front says the Cover Art Archive holds the pressing's own front cover. extraArt
+   * says it holds more than a front and back cover, so a photo of the disc may be among them.
    */
   function pressingFromRelease(release) {
     // "Columbia / Legacy 19075883491" when two labels share a catalog number. The same number written
@@ -716,6 +716,7 @@
       media: mediaLabel(formatsOf(release)),
       disambiguation: release.disambiguation || '',
       annotation: release.annotation || '',
+      front: Boolean(art.front),
       extraArt: Number(art.count) > Number(Boolean(art.front)) + Number(Boolean(art.back)),
     };
   }
@@ -745,15 +746,21 @@
     return pressingFromRelease(await get(`release/${releaseId}`, { inc: PRESSING_INC }, signal));
   }
 
-  // The id of a release's first Cover Art Archive image of the disc ("Medium"), or null when it has
-  // none. The archive has no rate limit like MusicBrainz's, so this doesn't wait in its queue.
-  async function findDiscPhoto(releaseId, { signal } = {}) {
+  /*
+   * A release's images in the Cover Art Archive that the app keeps with a pressing: the id of its first
+   * photo of the disc ("Medium") and of its own front cover, each null when it has none. The archive
+   * has no rate limit like MusicBrainz's, so this doesn't wait in its queue.
+   */
+  async function findReleaseArt(releaseId, { signal } = {}) {
     const res = await fetch(`${CAA_RELEASES}${releaseId}`, { signal });
-    if (res.status === 404) return null;
+    if (res.status === 404) return { disc: null, front: null };
     if (!res.ok) throw new Error(`The Cover Art Archive returned an error (${res.status}).`);
-    const data = await res.json();
-    const image = (data.images || []).find((img) => (img.types || []).includes('Medium'));
-    return image ? String(image.id) : null;
+    const images = (await res.json()).images || [];
+    const idOf = (image) => (image ? String(image.id) : null);
+    return {
+      disc: idOf(images.find((img) => (img.types || []).includes('Medium'))),
+      front: idOf(images.find((img) => img.front === true) || images.find((img) => (img.types || []).includes('Front'))),
+    };
   }
 
   // MusicBrainz's "Various Artists". Its genres say nothing about one compilation.
@@ -1039,6 +1046,11 @@
     return `${CAA_RELEASES}${releaseId}/${imageId}-${size}.jpg`;
   }
 
+  // A release's own front cover, for when its image id isn't known yet.
+  function releaseFrontUrl(releaseId, size = 250) {
+    return `${CAA_RELEASES}${releaseId}/front-${size}`;
+  }
+
   return {
     search,
     searchReleaseGroups,
@@ -1054,11 +1066,12 @@
     coverUrl,
     getPressings,
     getPressing,
-    findDiscPhoto,
+    findReleaseArt,
     getReleaseDetails,
     pickAlbumRelease,
     getCoverArtList,
     releaseImageUrl,
+    releaseFrontUrl,
     trimRelease,
     trimCoverArt,
     groupSides,

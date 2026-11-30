@@ -138,10 +138,13 @@ PRESSINGS['rg-bleachers'] = [
   labelled('rel-bl-black', '2024-03-08', 'US', 'Dirty Hit', 'DH01', ['12" Vinyl'], { title: 'Bleachers' }),
   labelled('rel-bl-red', '2024-03-08', 'US', 'Dirty Hit', 'DH02', ['12" Vinyl'], { title: 'Bleachers', disambiguation: 'red vinyl', 'cover-art-archive': { count: 2, front: true, back: true } }),
   labelled('rel-bl-red-shop', '2024-03-08', 'US', 'Dirty Hit', 'DH03', ['12" Vinyl'], { title: 'Bleachers', disambiguation: 'shop exclusive red vinyl', 'cover-art-archive': { count: 3, front: true, back: true } }),
+  labelled('rel-bl-alt', '2024-03-08', 'XW', 'Dirty Hit', 'DH04', ['12" Vinyl'], { title: 'Bleachers', disambiguation: 'Dirty Hit alternative cover', 'cover-art-archive': { count: 1, front: true, back: false } }),
 ];
 const LOOKUPS = { 'rel-kida': labelled('rel-kida', '2000-10-02', 'GB', 'Parlophone', 'KIDA 1', ['12" Vinyl', '12" Vinyl'], { title: 'Kid A' }) };
 for (const list of Object.values(PRESSINGS)) for (const release of list) LOOKUPS[release.id] = release;
 const DISC_PHOTOS = { 'rel-okc-16': '222' };
+// Pressings with their own front cover in the Cover Art Archive, by release: the image id.
+const FRONT_COVERS = { 'rel-bl-alt': '777' };
 
 // Record pages: the full release lookups, the releases of an album with no pressing chosen, and the
 // Cover Art Archive's photos of a release.
@@ -363,7 +366,14 @@ async function openApp(browser, { setup, ...options } = {}) {
   const coverCalls = [];
   await context.route('https://coverartarchive.org/**', (route) => {
     coverCalls.push(route.request().url());
-    const release = /\/release\/([^/]+)(?:\/(\d+)-(?:250|1200)\.jpg)?$/.exec(route.request().url());
+    const release = /\/release\/([^/]+)(?:\/(\d+|front)-(?:250|500|1200)(?:\.jpg)?)?$/.exec(route.request().url());
+    if (release && FRONT_COVERS[release[1]]) {
+      const image = FRONT_COVERS[release[1]];
+      const headers = { 'Access-Control-Allow-Origin': '*' };
+      if (!release[2]) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Front'], front: true }] }), headers });
+      if (release[2] !== image && release[2] !== 'front') return route.fulfill({ status: 404, body: '' });
+      return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(release[1]), headers });
+    }
     if (release && PHOTO_LISTS[release[1]]) {
       const headers = { 'Access-Control-Allow-Origin': '*' };
       const images = PHOTO_LISTS[release[1]];
@@ -380,7 +390,7 @@ async function openApp(browser, { setup, ...options } = {}) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Medium'] }] }), headers });
     }
     const id = route.request().url().split('/release-group/')[1].split('/')[0];
-    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram'].includes(id)) {
+    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram', 'rg-bleachers'].includes(id)) {
       route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(id), headers: { 'Access-Control-Allow-Origin': '*' } });
     } else {
       route.fulfill({ status: 404, body: '' });
@@ -1196,7 +1206,7 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
     const picked = await saved('okc');
     assert.equal(picked.releaseId, 'rel-okc-16');
     assert.deepEqual(picked.pressing, {
-      id: 'rel-okc-16', colors: ['#f2f2f2'], pattern: null, note: 'White', about: '2016 · XE · XL Recordings XLLP868', label: { image: '222', crop: [0.5, 0.5, 0.49], color: '#c82832' },
+      id: 'rel-okc-16', colors: ['#f2f2f2'], pattern: null, note: 'White', about: '2016 · XE · XL Recordings XLLP868', label: { image: '222', crop: [0.5, 0.5, 0.49], color: '#c82832' }, front: null,
     });
 
     // The Random disc is white with the label photo, cropped to the label
@@ -1258,7 +1268,7 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
       return kida && kida.pressing && kida.pressing.label;
     });
     const kida = (await page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')))).find((r) => r.title === 'Kid A');
-    assert.deepEqual(kida.pressing, { id: 'rel-kida', colors: [], pattern: null, note: '', about: '2000 · GB · Parlophone KIDA 1', label: { image: null, crop: null, color: null } });
+    assert.deepEqual(kida.pressing, { id: 'rel-kida', colors: [], pattern: null, note: '', about: '2000 · GB · Parlophone KIDA 1', label: { image: null, crop: null, color: null }, front: null });
     const lookups = () => mbCalls.filter((u) => u.pathname === '/ws/2/release/rel-kida').length;
     assert.equal(lookups(), 1);
     await page.reload();
@@ -2961,6 +2971,110 @@ test('the colored pressing finder lists only albums with colored pressings, and 
     await page.waitForTimeout(300);
     assert.equal(browses().length, read, 'never checked twice');
     await assertNoJunkText(page, 'the colored pressing finder');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a pressing with its own front cover shows it everywhere, and Use the album cover switches back', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser);
+    await seedShelf(page, [{ id: 'bleachers', artist: 'Bleachers', title: 'Bleachers', year: 2024, releaseGroupId: 'rg-bleachers', artistId: 'a-bleachers' }]);
+    const ALBUM = '/release-group/rg-bleachers/front-';
+    const OWN = '/release/rel-bl-alt/777-';
+    const tile = page.locator('#collection-list .tile', { hasText: 'Bleachers' });
+    const coverColor = async () => (await savedRecord(page, 'bleachers')).coverColor;
+    const colorSettles = (not) => page.waitForFunction((was) => {
+      const color = JSON.parse(localStorage.getItem('alexandria.records.v1')).find((r) => r.id === 'bleachers').coverColor;
+      return color && color !== was;
+    }, not);
+    const spin = async () => {
+      await openTab(page, 'random');
+      await page.click('#spin-btn');
+    };
+    const sleeves = async (selector) => (await page.locator(`${selector} img`).evaluateAll((imgs) => imgs.map((img) => new URL(img.src).pathname))).join(' ');
+
+    await tile.locator(`img.shown[src$="${ALBUM}500"]`).waitFor();
+    await spin();
+    await page.locator(`#spin-sleeve img[src$="${ALBUM}1200"]`).waitFor();
+    await colorSettles(null);
+    const albumColor = await coverColor();
+
+    // The picker shows each pressing's own front cover where it has one
+    await openTab(page, 'collection');
+    await tile.click();
+    await page.locator('#edit-dialog[open]').waitFor();
+    assert.equal(await page.locator('#edit-cover-choice').isVisible(), false, 'no pressing chosen, no choice of cover');
+    await page.click('#edit-pressing-btn');
+    const alt = page.locator('.pressing-row', { hasText: 'DH04' });
+    await alt.waitFor();
+    await alt.scrollIntoViewIfNeeded();
+    await alt.locator('.pressing-front img.shown[src$="/release/rel-bl-alt/front-250"]').waitFor();
+    await page.locator('.pressing-row', { hasText: 'DH01' }).locator('.pressing-front img').waitFor({ state: 'detached' });
+
+    // Choosing it shows its cover in the dialog, then everywhere once saved
+    await alt.getByRole('button', { name: 'This one' }).click();
+    await page.locator(`#edit-cover img[src$="${OWN}500.jpg"]`).waitFor();
+    assert.equal(await page.locator('#edit-cover-choice [aria-pressed="true"]').innerText(), "Use this pressing's cover");
+    const before = (await savedRecord(page, 'bleachers')).updatedAt;
+    await page.click('#edit-dialog button[value=save]');
+    await page.waitForFunction((at) => JSON.parse(localStorage.getItem('alexandria.records.v1')).find((r) => r.id === 'bleachers').updatedAt !== at, before);
+    let saved = await savedRecord(page, 'bleachers');
+    assert.equal(saved.releaseId, 'rel-bl-alt');
+    assert.equal(saved.pressing.front, '777');
+    assert.equal(saved.albumCover, false);
+    await tile.locator(`img.shown[src$="${OWN}500.jpg"]`).waitFor();
+    assert.ok(!(await sleeves('#collection-list .tile')).includes(ALBUM), 'the grid shows the pressing\'s cover only');
+
+    await spin();
+    await page.locator(`#spin-sleeve img.shown[src$="${OWN}1200.jpg"]`).waitFor();
+    assert.ok(!(await sleeves('#spin-sleeve')).includes(ALBUM));
+    await colorSettles(albumColor);
+    const ownColor = await coverColor();
+    await page.waitForFunction((color) => document.querySelector('#view-random .random-card').style.getPropertyValue('--album') === color, ownColor);
+
+    await page.click('#random-details');
+    await page.locator(`#record-page .art-sleeve img[src$="${OWN}1200.jpg"]`).waitFor();
+    assert.ok(!(await sleeves('#record-page .art-sleeve')).includes(ALBUM));
+
+    // Use the album cover switches back everywhere
+    await openTab(page, 'collection');
+    await tile.click();
+    await page.locator('#edit-dialog[open]').waitFor();
+    await page.click('#edit-cover-choice button:has-text("Use the album cover")');
+    await page.locator(`#edit-cover img[src$="${ALBUM}500"]`).waitFor();
+    saved = await savedRecord(page, 'bleachers');
+    await page.click('#edit-dialog button[value=save]');
+    await page.waitForFunction((at) => JSON.parse(localStorage.getItem('alexandria.records.v1')).find((r) => r.id === 'bleachers').updatedAt !== at, saved.updatedAt);
+    saved = await savedRecord(page, 'bleachers');
+    assert.equal(saved.albumCover, true);
+    assert.equal(saved.releaseId, 'rel-bl-alt', 'the pressing stays');
+    await tile.locator(`img.shown[src$="${ALBUM}500"]`).waitFor();
+    await spin();
+    await page.locator(`#spin-sleeve img[src$="${ALBUM}1200"]`).waitFor();
+    assert.ok(!(await sleeves('#spin-sleeve')).includes(OWN));
+    await colorSettles(ownColor);
+    assert.equal(await coverColor(), albumColor, 'the album cover\'s color again');
+
+    // A pressing chosen before the app kept front covers gets its front when the record shows,
+    // from the one list of the release's images, without counting as a change
+    await seedShelf(page, [{
+      id: 'bleachers', artist: 'Bleachers', title: 'Bleachers', year: 2024, releaseGroupId: 'rg-bleachers', releaseId: 'rel-bl-alt',
+      pressing: { id: 'rel-bl-alt', colors: [], pattern: null, note: '', about: '2024 · XW · Dirty Hit DH04', label: { image: null, crop: null, color: null } },
+      coverColor: albumColor,
+    }]);
+    const seededAt = (await savedRecord(page, 'bleachers')).updatedAt;
+    await spin();
+    await page.locator(`#spin-sleeve img.shown[src$="${OWN}1200.jpg"]`).waitFor();
+    saved = await savedRecord(page, 'bleachers');
+    assert.equal(saved.pressing.front, '777');
+    assert.equal(saved.updatedAt, seededAt, 'not a change you made');
+    await colorSettles(albumColor);
+    assert.equal(await coverColor(), ownColor);
+
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

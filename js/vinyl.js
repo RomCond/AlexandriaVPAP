@@ -133,7 +133,8 @@
    * noted, are left out, so an album of black pressings has no looks. One pressing stands for each
    * look: one whose cover art includes more than the sleeve (extraArt), since that may be a photo of
    * the disc and its label, then the earliest. The LOOKS_KEPT looks with the most pressings are kept,
-   * in date order: [{ releaseId, colors, pattern, note, about, year, country }].
+   * in date order: [{ releaseId, colors, pattern, note, about, year, country, front }]. front says the
+   * pressing has its own front cover in the Cover Art Archive.
    */
   const LOOKS_KEPT = 8;
   function pressingLooks(pressings) {
@@ -162,6 +163,7 @@
           about: [year, pressing.country, pressing.labels].filter(Boolean).join(' · '),
           year,
           country: pressing.country || '',
+          front: Boolean(pressing.front),
         };
       });
   }
@@ -179,6 +181,7 @@
         about: pressing.about,
         year: /^\d{4}$/.test(item.year) ? item.year : '',
         country: typeof item.country === 'string' ? item.country.slice(0, 4) : '',
+        front: item.front === true,
       }];
     });
   }
@@ -357,6 +360,13 @@
   function pressingOf(record) {
     const pressing = record && record.pressing;
     return pressing && record.releaseId && pressing.id === record.releaseId ? pressing : null;
+  }
+
+  // The Cover Art Archive image id of the front cover a record shows instead of its album's: its
+  // pressing's own front, unless you chose the album's cover. null shows the album's cover.
+  function shownFront(record) {
+    const pressing = pressingOf(record);
+    return pressing && pressing.front && !record.albumCover ? pressing.front : null;
   }
 
   // The 250px Cover Art Archive thumbnail of a release's image.
@@ -664,18 +674,22 @@
   }
 
   const cleanColor = (value) => (HEX.test(value) ? value : null);
+  const IMAGE_ID = /^\d{1,20}$/;
 
   /*
    * What was looked up about a record's pressing, as saved or sent by another device, or null.
-   * { id, colors, pattern, note, about, label }. about is the pressing's year, country and label, like
-   * "1959 · US · Columbia CL 1355". label is null until the photo was looked for, then
-   * { image, crop, color }, each null when not found. image is a Cover Art Archive image id.
+   * { id, colors, pattern, note, about, label, front }. about is the pressing's year, country and label,
+   * like "1959 · US · Columbia CL 1355". label is null until the photo was looked for, then
+   * { image, crop, color }, each null when not found. image is a Cover Art Archive image id. front is
+   * the id of the pressing's own front cover in the archive, null when it has none, and left out until
+   * the archive was asked.
    */
   function cleanPressing(input) {
     if (!input || typeof input !== 'object' || typeof input.id !== 'string' || !input.id) return null;
     const label = input.label && typeof input.label === 'object' ? input.label : null;
     const crop = label && Array.isArray(label.crop) && label.crop.length === 3 && label.crop.every((v) => typeof v === 'number' && v >= 0 && v <= 2) && label.crop[2] > 0 ? label.crop : null;
-    const image = label && /^\d{1,20}$/.test(String(label.image || '')) ? String(label.image) : null;
+    const image = label && IMAGE_ID.test(String(label.image || '')) ? String(label.image) : null;
+    const front = IMAGE_ID.test(String(input.front)) ? String(input.front) : input.front === null ? null : undefined;
     return {
       id: input.id,
       colors: (Array.isArray(input.colors) ? input.colors : []).filter((c) => HEX.test(c)).slice(0, 2),
@@ -683,6 +697,7 @@
       note: typeof input.note === 'string' ? input.note.slice(0, 80) : '',
       about: typeof input.about === 'string' ? input.about.slice(0, 120) : '',
       label: label ? { image, crop: image ? crop : null, color: cleanColor(label.color) } : null,
+      ...(front === undefined ? {} : { front }),
     };
   }
 
@@ -702,6 +717,7 @@
     paintPattern,
     renderDisc,
     pressingOf,
+    shownFront,
     labelPhotoUrl,
     cleanVinyl,
     cleanPressing,

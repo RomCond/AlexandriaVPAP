@@ -1501,6 +1501,7 @@ dialog h2[tabindex="-1"]:focus { outline: none; }
 }
 
 .vinyl-choice .toggles { margin-bottom: 4px; }
+.cover-choice { margin-top: 12px; }
 .vinyl-choice .color-row { margin-bottom: 8px; }
 
 .color-row {
@@ -1648,6 +1649,15 @@ button.swatch.auto:hover { background: var(--surface-2); }
 
 .pressing-photo img.shown { opacity: 1; }
 
+/* A pressing's own front cover, with its disc photo peeking out from behind it like a record from its sleeve. */
+.pressing-front {
+  position: relative;
+  z-index: 1;
+  border-radius: 3px;
+}
+
+.pressing-front + .pressing-photo { margin-left: -34px; }
+
 .pressing-text { flex: 1; min-width: 0; }
 .pressing-text p { margin: 0; overflow-wrap: anywhere; }
 .pressing-when { font-weight: 600; }
@@ -1729,6 +1739,15 @@ button.swatch.auto:hover { background: var(--surface-2); }
 }
 
 .color-choice { gap: 8px; }
+
+.look-front {
+  width: 28px;
+  height: 28px;
+  margin: -4px 0 -4px -6px;
+  border-radius: 3px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
 .color-find > .row-links { margin: -4px 0 0; }
 
 .color-done {
