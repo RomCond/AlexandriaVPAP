@@ -72,11 +72,12 @@
     return new Fallback({ formats: RECORD_FORMATS });
   }
 
-  // Resolves with the digits of the first record barcode the camera sees. Rejects with the camera's
+  // Calls onCode with the digits of each record barcode the camera sees, frame after frame, until
+  // onCode returns something other than undefined, and resolves with that. Rejects with the camera's
   // error, like NotAllowedError when permission is refused, with a NetworkError when the fallback
   // reader can't load, or with an AbortError once signal aborts. It never resolves after an abort.
   // The camera is off again whichever way it ends.
-  async function read(video, signal) {
+  async function watch(video, signal, onCode) {
     const detecting = makeDetector();
     detecting.catch(() => {}); // awaited below. This stops an unhandled rejection when the camera fails first.
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -90,7 +91,8 @@
       for (;;) {
         const [code] = await detector.detect(video);
         signal.throwIfAborted();
-        if (code) return code.rawValue;
+        const done = code ? onCode(code.rawValue) : undefined;
+        if (done !== undefined) return done;
         await new Promise((resolve) => setTimeout(resolve, FRAME_GAP_MS));
       }
     } finally {
@@ -99,5 +101,8 @@
     }
   }
 
-  (window.Alexandria = window.Alexandria || {}).scanner = { supported, read };
+  // Resolves with the digits of the first record barcode the camera sees, as watch does.
+  const read = (video, signal) => watch(video, signal, (barcode) => barcode);
+
+  (window.Alexandria = window.Alexandria || {}).scanner = { supported, read, watch };
 })();

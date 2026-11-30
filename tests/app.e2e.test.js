@@ -104,6 +104,12 @@ const PRESSINGS = {
     labelled('rel-okc-cd', '1997-05-21', 'GB', 'Parlophone', 'CDNODATA 02', ['CD']),
   ],
 };
+// Bleachers came out on red vinyl, in two shops' editions, and on black. Only one red one has disc photos.
+PRESSINGS['rg-bleachers'] = [
+  labelled('rel-bl-black', '2024-03-08', 'US', 'Dirty Hit', 'DH01', ['12" Vinyl'], { title: 'Bleachers' }),
+  labelled('rel-bl-red', '2024-03-08', 'US', 'Dirty Hit', 'DH02', ['12" Vinyl'], { title: 'Bleachers', disambiguation: 'red vinyl', 'cover-art-archive': { count: 2, front: true, back: true } }),
+  labelled('rel-bl-red-shop', '2024-03-08', 'US', 'Dirty Hit', 'DH03', ['12" Vinyl'], { title: 'Bleachers', disambiguation: 'shop exclusive red vinyl', 'cover-art-archive': { count: 3, front: true, back: true } }),
+];
 const LOOKUPS = { 'rel-kida': labelled('rel-kida', '2000-10-02', 'GB', 'Parlophone', 'KIDA 1', ['12" Vinyl', '12" Vinyl'], { title: 'Kid A' }) };
 for (const list of Object.values(PRESSINGS)) for (const release of list) LOOKUPS[release.id] = release;
 const DISC_PHOTOS = { 'rel-okc-16': '222' };
@@ -144,6 +150,8 @@ const DISCOGS = {
   '0602455237989': discogsHit('Hozier - Unreal Unearth', ['CD', 'Album'], '2023'),
   '5000000000999': { pagination: { items: 0 }, results: [] },
   '5000000000429': 429,
+  // Discogs gives the vinyl's color in the free text of its format.
+  '0602455238061': { results: [{ id: 2, title: 'Hozier - Unreal Unearth', format: ['Vinyl', 'LP', 'Album', 'Limited Edition'], formats: [{ name: 'Vinyl', text: 'Red', descriptions: ['LP', 'Album', 'Limited Edition'] }], year: '2023' }] },
 };
 
 function fakeMusicBrainz(url) {
@@ -2042,7 +2050,8 @@ test('imports spreadsheets saved as Excel or CSV, and says what to do with a Num
 function fakeCamera({ builtIn = ['qr_code', 'ean_13', 'upc_a'], cameraError = null, barcode = '0724352775323', holdRead = false } = {}) {
   return (context) => context.addInitScript((fake) => {
     window.cameraStreams = [];
-    const sleeve = [{ format: 'qr_code', rawValue: 'https://example.com/promo' }, { format: 'ean_13', rawValue: fake.barcode }];
+    // A test sets window.fakeBarcode to hold another sleeve up to the camera.
+    const sleeve = () => [{ format: 'qr_code', rawValue: 'https://example.com/promo' }, { format: 'ean_13', rawValue: window.fakeBarcode || fake.barcode }];
     if (fake.builtIn) {
       window.BarcodeDetector = class {
         static async getSupportedFormats() { return fake.builtIn; }
@@ -2054,7 +2063,7 @@ function fakeCamera({ builtIn = ['qr_code', 'ean_13', 'upc_a'], cameraError = nu
 
         async detect(video) {
           this.frames += 1;
-          const seen = () => sleeve.filter((code) => this.formats.includes(code.format));
+          const seen = () => sleeve().filter((code) => this.formats.includes(code.format));
           if (fake.holdRead) {
             window.readHeld = true;
             return new Promise((resolve) => { window.releaseRead = () => resolve(seen()); });
@@ -2833,6 +2842,145 @@ test('the tracklist keeps two sides side by side down to 360px wide, and stacks 
     assert.equal(await columns(), 1);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `the page scrolls sideways by ${overflow}px`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// Records for the colored pressing finder and Scan my shelf, saved before the app opens again.
+async function seedShelf(page, records) {
+  await page.evaluate((list) => {
+    const at = (day) => new Date(2026, 2, day).toISOString();
+    localStorage.setItem('alexandria.records.v1', JSON.stringify(list.map((record, i) => ({ format: 'LP', notes: '', addedAt: at(i + 1), updatedAt: at(i + 1), ...record }))));
+  }, records);
+  await page.reload();
+}
+
+const savedRecord = (page, id) => page.evaluate((i) => JSON.parse(localStorage.getItem('alexandria.records.v1')).find((record) => record.id === i), id);
+
+test('the colored pressing finder lists only albums with colored pressings, and a tap sets the pressing', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls } = await openApp(browser, { viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+    await seedShelf(page, [
+      { id: 'okc', artist: 'Radiohead', title: 'OK Computer', year: 1997, releaseGroupId: 'rg-okc', artistId: 'a-radiohead' },
+      { id: 'dummy', artist: 'Portishead', title: 'Dummy', year: 1994, releaseGroupId: 'rg-dummy', artistId: 'a-portishead' },
+      { id: 'bleachers', artist: 'Bleachers', title: 'Bleachers', year: 2024, releaseGroupId: 'rg-bleachers' },
+      { id: 'rumours', artist: 'Fleetwood Mac', title: 'Rumours', year: 1977, releaseGroupId: 'rg-rumours', releaseId: 'rel-rumours' },
+      { id: 'typed', artist: 'Obscure Band', title: 'Basement Tapes' },
+    ]);
+    const browses = () => mbCalls.filter((url) => url.pathname === '/ws/2/release' && url.searchParams.get('release-group')).map((url) => url.searchParams.get('release-group'));
+    assert.deepEqual(browses(), [], 'nothing is checked before the finder is opened');
+
+    await page.click('#colors-btn');
+    await page.locator('#colors-progress', { hasText: 'Checked all 3 albums.' }).waitFor();
+    assert.deepEqual(browses().sort(), ['rg-bleachers', 'rg-dummy', 'rg-okc'], 'each album without a pressing or color is read once');
+    assert.match(await currentTab(page), /^Collection/, 'the Collection tab stays lit');
+    const rows = page.locator('#color-finds .color-find');
+    assert.deepEqual(await rows.locator('.record-title').allInnerTexts(), ['Bleachers', 'OK Computer'], 'only albums with colored pressings, latest check first');
+    const bleachers = rows.filter({ hasText: 'Bleachers' });
+    assert.deepEqual(await bleachers.locator('.color-choice').allInnerTexts(), ['Red · 2024 US', 'Black'], 'the two red pressings are one choice');
+    const dummy = await savedRecord(page, 'dummy');
+    assert.equal(dummy.updatedAt, new Date(2026, 2, 2).toISOString(), 'a check is not an edit');
+    assert.equal(dummy.colorCheck.releaseGroupId, 'rg-dummy');
+    assert.deepEqual(dummy.colorCheck.looks, []);
+    await shot(page, 'colors-01-results');
+
+    // A colored choice sets the pressing that has a photo of the disc, and Undo takes it back
+    const okc = rows.filter({ hasText: 'OK Computer' });
+    await okc.getByRole('button', { name: 'White · 2016 Europe' }).click();
+    await okc.locator('.color-done', { hasText: 'Set to White · 2016 Europe.' }).waitFor();
+    let saved = await savedRecord(page, 'okc');
+    assert.equal(saved.releaseId, 'rel-okc-16');
+    assert.deepEqual(saved.pressing.colors, ['#f2f2f2']);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).find((r) => r.id === 'okc').pressing.label);
+    assert.equal((await savedRecord(page, 'okc')).pressing.label.image, '222', 'the label photo is read');
+    await okc.getByRole('button', { name: 'Undo' }).click();
+    await okc.locator('.color-choice').first().waitFor();
+    saved = await savedRecord(page, 'okc');
+    assert.equal(saved.releaseId, null);
+    assert.equal(saved.pressing, null);
+    await bleachers.getByRole('button', { name: 'Red · 2024 US' }).click();
+    assert.equal((await savedRecord(page, 'bleachers')).releaseId, 'rel-bl-red-shop', 'of two red pressings, the one with more photos');
+    await bleachers.getByRole('button', { name: 'Undo' }).click();
+    await bleachers.locator('.color-choice').first().waitFor();
+
+    // Mine's different opens the pressing picker for that record
+    await bleachers.getByRole('button', { name: "Mine's different" }).click();
+    await page.locator('#edit-dialog[open]').waitFor();
+    await page.locator('#pressing-list .pressing-row').first().waitFor();
+    assert.ok(await page.locator('#pressing-picker').isVisible());
+    await page.click('#edit-cancel');
+
+    // Black records a choice of your own, so the album is never asked about again
+    await bleachers.getByRole('button', { name: 'Black' }).click();
+    await bleachers.locator('.color-done', { hasText: 'Marked as black.' }).waitFor();
+    assert.deepEqual((await savedRecord(page, 'bleachers')).vinyl, { color: '#111111', pattern: 'solid' });
+    await okc.getByRole('button', { name: 'White · 2016 Europe' }).click();
+    await shot(page, 'colors-02-chosen');
+
+    // Coming back: nothing left to ask, and nothing read again
+    const read = browses().length; // the checks, and the pressing picker's list
+    await page.goto(`${PAGE_URL}#collection`);
+    await page.reload();
+    await page.click('#colors-btn');
+    await page.locator('#colors-empty', { hasText: 'MusicBrainz notes no colored pressings for the rest of your albums.' }).waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(browses().length, read, 'never checked twice');
+    await assertNoJunkText(page, 'the colored pressing finder');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Scan my shelf sets the pressing of each record scanned, and offers to add the rest', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls, discogsCalls } = await openApp(browser, { ...PHONE, colorScheme: 'dark', setup: fakeCamera({ barcode: '0724352775323' }) });
+    await seedShelf(page, [
+      { id: 'kida', artist: 'Radiohead', title: 'Kid A', year: 2000, releaseGroupId: 'rg-kida', artistId: 'a-radiohead' },
+      { id: 'uu', artist: 'Hozier', title: 'Unreal Unearth', year: 2023, releaseGroupId: 'rg-uu' },
+    ]);
+    await page.click('#shelf-btn');
+    await page.locator('#shelf-dialog[open]').waitFor();
+    const entries = page.locator('#shelf-list .shelf-entry');
+
+    // On MusicBrainz: the record takes that pressing
+    const kida = entries.filter({ hasText: 'Kid A' });
+    await kida.filter({ hasText: '2000 GB pressing, black vinyl' }).waitFor();
+    assert.equal((await savedRecord(page, 'kida')).releaseId, 'rel-kida');
+    await page.waitForTimeout(800);
+    assert.equal(await entries.count(), 1, 'the same sleeve held up is one scan');
+    assert.equal(mbCalls.filter((url) => url.searchParams.get('query') === 'barcode:0724352775323').length, 1);
+
+    // On Discogs only: the record takes the color Discogs names
+    await page.evaluate(() => { window.fakeBarcode = '0602455238061'; });
+    await entries.filter({ hasText: 'Red vinyl. Data from Discogs.' }).waitFor();
+    assert.deepEqual((await savedRecord(page, 'uu')).vinyl, { color: '#c8102e', pattern: 'solid' });
+    assert.deepEqual([...discogsCalls.at(-1).url.searchParams], [['barcode', '0602455238061']], 'only the digits go to Discogs');
+
+    // In nobody's collection: Add to collection
+    await page.evaluate(() => { window.fakeBarcode = '5012345678900'; });
+    const basement = entries.filter({ hasText: 'Basement Tapes' });
+    await basement.filter({ hasText: 'Obscure Band. Not in your collection. Data from Discogs.' }).waitFor();
+    await shot(page, 'shelf-01-scanned');
+    await basement.getByRole('button', { name: 'Add to collection' }).click();
+    await basement.filter({ hasText: 'Added to your collection.' }).waitFor();
+    assert.deepEqual(await entries.locator('.record-title').allInnerTexts(), ['Basement Tapes', 'Unreal Unearth', 'Kid A'], 'newest first');
+
+    // Undo puts the pressing back as it was
+    await kida.getByRole('button', { name: 'Undo' }).click();
+    await kida.filter({ hasText: 'Undone.' }).waitFor();
+    assert.equal((await savedRecord(page, 'kida')).releaseId, null);
+
+    await page.click('#shelf-done');
+    assert.ok(await page.locator('#shelf-dialog').isHidden());
+    await page.waitForFunction(() => window.cameraStreams.every((stream) => stream.getTracks().every((track) => track.readyState === 'ended')));
+    assert.match(await text(page, '#collection-list'), /Basement Tapes/);
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

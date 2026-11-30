@@ -1693,6 +1693,76 @@ button.swatch.auto:hover { background: var(--surface-2); }
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35);
 }
 
+/* ---------- Colored pressing finder ---------- */
+
+.colors-intro { margin: -6px 0 16px; }
+
+/* The record page's big title shares the class name. */
+.color-find .record-title,
+.shelf-entry .record-title { font-size: 1rem; }
+
+.color-finds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cover and title on top, the choices below them across the whole row. */
+.color-find {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.color-find:first-child { border-top: 0; }
+.color-find > .color-choices,
+.color-find > .row-links,
+.color-find > .color-done { grid-column: 1 / -1; }
+
+.color-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.color-choice { gap: 8px; }
+.color-find > .row-links { margin: -4px 0 0; }
+
+.color-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* ---------- Scan my shelf ---------- */
+
+#shelf-dialog .scan-view { aspect-ratio: 16 / 9; }
+.shelf-count { margin: 12px 0 0; }
+
+.shelf-list {
+  max-height: 40vh;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.shelf-entry {
+  display: grid;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.shelf-entry:first-child { border-top: 0; }
+.shelf-entry .row-links { margin-top: 2px; }
+
 /* ---------- Toast ---------- */
 
 .toast {

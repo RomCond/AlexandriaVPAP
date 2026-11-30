@@ -118,6 +118,8 @@
       <div class="data-tools">
         <button type="button" class="import-open" id="import-btn">Import</button>
         <button type="button" id="export-btn">Export backup</button>
+        <a class="button" href="#colors" id="colors-btn">Find colored pressings</a>
+        <button type="button" id="shelf-btn" hidden>Scan my shelf</button>
       </div>
     </section>
 
@@ -231,6 +233,11 @@
           <ul class="records" id="disco-unmatched"></ul>
         </div>
       </div>
+    </section>
+
+    <!-- The colored pressing finder: #colors, from Find colored pressings on the Collection page -->
+    <section id="view-colors" class="view" aria-labelledby="colors-heading" hidden>
+      <div id="colors-page"></div>
     </section>
 
     <!-- One record: #record/<id>, opened with a Details button -->
@@ -347,6 +354,23 @@
       <p class="status" id="scan-hint" role="status" hidden></p>
       <div class="dialog-actions">
         <button type="button" id="scan-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="shelf-dialog" aria-labelledby="shelf-heading">
+    <div class="edit-form">
+      <h2 id="shelf-heading" tabindex="-1" autofocus>Scan my shelf</h2>
+      <p class="muted small">Scan the barcodes on your sleeves one after another. Each record you have gets its pressing, with its color and label.</p>
+      <div class="scan-view shelf-view">
+        <video id="shelf-video" muted playsinline aria-hidden="true"></video>
+        <span class="scan-frame" aria-hidden="true"></span>
+      </div>
+      <p class="status" id="shelf-status" role="status" hidden></p>
+      <p class="muted small shelf-count" id="shelf-count" aria-live="polite"></p>
+      <ul class="shelf-list" id="shelf-list"></ul>
+      <div class="dialog-actions">
+        <button type="button" class="primary" id="shelf-done">Done</button>
       </div>
     </div>
   </dialog>

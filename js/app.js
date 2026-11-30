@@ -316,7 +316,7 @@
 
   // ---------- Navigation ----------
 
-  const VIEWS = ['collection', 'add', 'random', 'discography', 'record'];
+  const VIEWS = ['collection', 'add', 'random', 'discography', 'record', 'colors'];
 
   // #wishlist is the Collection tab showing the wishlist instead of your records. #record/<id> is a
   // record's own page.
@@ -363,7 +363,7 @@
   function showView() {
     markEntry();
     const view = currentView();
-    const tab = view === 'record' ? recordTab() : view;
+    const tab = view === 'record' ? recordTab() : view === 'colors' ? 'collection' : view;
     for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
     for (const link of document.querySelectorAll('.tabs a')) {
       if (link.getAttribute('href') === `#${tab}`) link.setAttribute('aria-current', 'page');
@@ -374,6 +374,7 @@
     if (view === 'random') renderRandomFilters();
     if (view === 'discography') renderDiscoArtists();
     if (view === 'record') renderRecordPage(true);
+    if (view === 'colors') openColorFinder();
     window.scrollTo(0, scrollSpots.get(currentEntry) || 0);
   }
 
@@ -2623,6 +2624,373 @@
     }
   }
 
+  // ---------- Colored pressing finder ----------
+
+  /*
+   * Most records are black, so the finder looks for the few that might not be. In the background, one
+   * album at a time, it reads the vinyl pressings of each record you haven't given a pressing or a
+   * color, and keeps the colored looks it found on the record (store.setColorCheck), so no album is
+   * read twice. It starts the first time #colors opens, then carries on whenever the app is open: after
+   * other MusicBrainz requests, and not while the device is offline. #colors lists the albums that
+   * have colored pressings, each with a choice per look.
+   */
+  const COLORS_START_MS = 3000;
+  const COLORS_AFTER_CHANGE_MS = 2000;
+  const COLORS_RETRY_MS = 5 * 60 * 1000;
+  const colorFinder = { running: false, timer: null, error: null, offline: false };
+  // Choices made since #colors opened, by record id: { text, undo }. Their rows stay, with Undo.
+  const colorDone = new Map();
+  // Records skipped until the app opens again.
+  const colorSkipped = new Set();
+  const finderOn = () => store.getPref('colorFinder', false);
+  const isOffline = () => navigator.onLine === false;
+  const backOnline = () => new Promise((resolve) => window.addEventListener('online', resolve, { once: true }));
+
+  function scheduleColorCheck(delay) {
+    if (!finderOn() || colorFinder.running || colorFinder.timer || !store.all().some(S.needsColorCheck)) return;
+    colorFinder.timer = setTimeout(() => {
+      colorFinder.timer = null;
+      checkColors();
+    }, delay);
+  }
+
+  async function checkColors() {
+    if (colorFinder.running) return;
+    clearTimeout(colorFinder.timer);
+    colorFinder.timer = null;
+    colorFinder.running = true;
+    colorFinder.error = null;
+    renderColorFinder();
+    let retry = 0;
+    try {
+      let next;
+      while ((next = store.all().find(S.needsColorCheck))) {
+        if (isOffline()) {
+          colorFinder.offline = true;
+          renderColorFinder();
+          await backOnline();
+          colorFinder.offline = false;
+          renderColorFinder();
+        }
+        while (mb.busy() || lookup.running) await pause(1000);
+        const record = store.get(next.id);
+        if (!record || !S.needsColorCheck(record)) continue;
+        let pressings;
+        try {
+          pressings = await mb.getPressings(record.releaseGroupId);
+        } catch (e) {
+          if (isOffline()) continue;
+          // An album merged away or deleted on MusicBrainz has no pressings to check.
+          if (e.status !== 404) throw e;
+          pressings = [];
+        }
+        store.setColorCheck(record.id, { releaseGroupId: record.releaseGroupId, looks: V.pressingLooks(pressings) });
+        renderColorFinder();
+      }
+    } catch (e) {
+      colorFinder.error = e.message;
+      retry = COLORS_RETRY_MS;
+    } finally {
+      colorFinder.running = false;
+      renderColorFinder();
+    }
+    if (retry) scheduleColorCheck(retry);
+  }
+
+  function openColorFinder() {
+    colorDone.clear();
+    store.setPref('colorFinder', true);
+    renderColorFinder();
+    if (!colorFinder.error) checkColors();
+  }
+
+  // A release's country as a short code, like "US". Europe and worldwide releases have no single one.
+  const shortCountry = (code) => ({ XE: 'Europe', XW: '' }[code] ?? code ?? '');
+
+  // "Red · 2020 US"
+  const lookLabel = (look) => meta(look.note, [look.year, shortCountry(look.country)].filter(Boolean).join(' '));
+
+  // The colors of a look's dot, as its disc would show them.
+  function lookColors(look) {
+    const { vinyl } = V.discLook({ releaseId: look.releaseId, pressing: { id: look.releaseId, colors: look.colors, pattern: look.pattern } });
+    return [vinyl.color, vinyl.pattern === 'solid' || vinyl.pattern === 'clear' ? vinyl.color : vinyl.color2];
+  }
+
+  // A choice on #colors, kept with Undo, which puts back the record's pressing and color as they were.
+  function decideColor(record, text, patch) {
+    const before = { releaseId: record.releaseId, pressing: record.pressing, vinyl: record.vinyl };
+    colorDone.set(record.id, {
+      text,
+      undo: () => {
+        colorDone.delete(record.id);
+        colorSkipped.delete(record.id);
+        if (patch) store.update(record.id, before);
+        else renderColorFinder();
+      },
+    });
+    if (!patch) {
+      colorSkipped.add(record.id);
+      renderColorFinder();
+      return;
+    }
+    fillPressing(store.update(record.id, patch));
+  }
+
+  // Your pressing is the look's release, so the disc takes its colors, then its label once it's read.
+  function chooseLook(record, look) {
+    const { releaseId, colors, pattern, note, about } = look;
+    decideColor(record, `Set to ${lookLabel(look)}.`, { releaseId, pressing: { id: releaseId, colors, pattern, note, about, label: null } });
+  }
+
+  function colorFindRow(record) {
+    const done = colorDone.get(record.id);
+    const head = [
+      cover(record, 'sm'),
+      h('div', { class: 'result-text' },
+        h('span', { class: 'record-title' }, record.title),
+        h('span', { class: 'record-meta' }, meta(record.artist, record.year))),
+    ];
+    if (done) {
+      return h('li', { class: 'color-find', 'data-id': record.id }, ...head,
+        h('p', { class: 'color-done' }, done.text, h('button', { type: 'button', class: 'link small', onclick: done.undo }, 'Undo')));
+    }
+    const choice = (colors, label, onclick) => h('button', { type: 'button', class: 'small color-choice', onclick }, swatchDot(colors), label);
+    return h('li', { class: 'color-find', 'data-id': record.id }, ...head,
+      h('div', { class: 'color-choices', role: 'group', 'aria-label': `Which is your ${record.title}?` },
+        ...record.colorCheck.looks.map((look) => choice(lookColors(look), lookLabel(look), () => chooseLook(record, look))),
+        choice(['#111111'], 'Black', () => decideColor(record, 'Marked as black.', { vinyl: { color: '#111111', pattern: 'solid' } }))),
+      h('p', { class: 'row-links' },
+        h('button', { type: 'button', class: 'link small inline-link', onclick: () => differentPressing(record) }, "Mine's different"),
+        h('button', { type: 'button', class: 'link small inline-link', onclick: () => decideColor(record, 'Skipped for now.', null) }, 'Skip')));
+  }
+
+  // Opens the record's edit dialog with the pressing picker open.
+  function differentPressing(record) {
+    openEditor(record.id);
+    togglePressingPicker();
+  }
+
+  function colorProgress(checked, total) {
+    const waiting = total - checked;
+    const bar = h('div', { class: 'progress-bar' });
+    bar.style.width = `${total ? Math.round((checked / total) * 100) : 100}%`;
+    const progress = h('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Albums checked', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(checked) }, bar);
+    if (!waiting) return [h('p', { class: 'lookup-head' }, `Checked all ${plural(total, 'album')}.`)];
+    if (colorFinder.error) {
+      return [
+        h('p', { class: 'lookup-head' }, `Checking paused. Checked ${checked} of ${total}.`), progress,
+        h('div', { class: 'lookup-row' }, h('p', { class: 'muted small' }, colorFinder.error), h('button', { type: 'button', onclick: checkColors }, 'Try again')),
+      ];
+    }
+    const note = colorFinder.offline
+      ? 'Paused while offline. It carries on when the connection is back.'
+      : 'About a second per album. It keeps going while the app is open, so you can leave this page.';
+    return [h('p', { class: 'lookup-head' }, `Checked ${checked} of ${total}`), progress, h('p', { class: 'muted small' }, note)];
+  }
+
+  function renderColorFinder() {
+    if (currentView() !== 'colors') return;
+    const records = store.all();
+    const waiting = records.filter(S.needsColorCheck).length;
+    const checked = records.filter((record) => record.colorCheck && !S.needsColorCheck(record)).length;
+    const finds = new Set(S.colorFinds(records).filter((record) => !colorSkipped.has(record.id)).map((record) => record.id));
+    const shown = records.filter((record) => (finds.has(record.id) || colorDone.has(record.id)) && record.colorCheck)
+      .sort((a, b) => b.colorCheck.at.localeCompare(a.colorCheck.at) || a.id.localeCompare(b.id));
+    let empty = '';
+    if (!checked && !waiting) empty = 'Every record linked to MusicBrainz already has its pressing or color.';
+    else if (!shown.length) empty = waiting ? 'Nothing in color so far.' : 'MusicBrainz notes no colored pressings for the rest of your albums.';
+    $('#colors-page').replaceChildren(
+      h('div', { class: 'record-top' }, h('a', { class: 'button back-button', href: '#collection' }, icon(ICONS.back), 'Collection')),
+      h('h1', { class: 'view-title', id: 'colors-heading' }, 'Colored pressings'),
+      h('p', { class: 'muted colors-intro' }, 'Most records are black. This checks the pressings of each album on MusicBrainz and lists the ones that also came out in color, so you can say which you have.'),
+      checked + waiting ? h('div', { class: 'lookup', id: 'colors-progress' }, ...colorProgress(checked, checked + waiting)) : '',
+      shown.length ? h('ul', { class: 'color-finds', id: 'color-finds' }, ...shown.map(colorFindRow)) : h('p', { class: 'muted', id: 'colors-empty' }, empty));
+  }
+
+  // ---------- Scan my shelf ----------
+
+  /*
+   * The camera stays on while you scan sleeves one after another. Each barcode is looked up as the Add
+   * page does (musicbrainz.js search: MusicBrainz, then Discogs), one at a time, and matched to the
+   * collection with store.scanMatches. A match on the exact release sets the record's pressing; a match
+   * on Discogs alone sets the vinyl color Discogs names. The list shows each scan of this session as
+   * { barcode, title, text, actions }, newest first. Seeing the same barcode again within a few
+   * seconds, as a sleeve stays in front of the camera, doesn't count as another scan.
+   */
+  const SAME_BARCODE_MS = 5000;
+  const SHELF_ERRORS = {
+    NotAllowedError: 'The camera is blocked for this site. Allow it in your browser settings and tap Scan my shelf again.',
+    NotFoundError: 'No camera found.',
+    NotReadableError: 'Another app is using the camera. Close it and tap Scan my shelf again.',
+    NetworkError: "Couldn't load the barcode reader. Check your connection and tap Scan my shelf again.",
+  };
+  const shelf = { controller: null, entries: [], queue: Promise.resolve(), seen: new Map() };
+
+  function openShelf() {
+    const controller = new AbortController();
+    Object.assign(shelf, { controller, entries: [], queue: Promise.resolve(), seen: new Map() });
+    setStatus('#shelf-status', '');
+    renderShelf();
+    $('#shelf-dialog').showModal();
+    scanner.watch($('#shelf-video'), controller.signal, (barcode) => {
+      onShelfBarcode(barcode, controller.signal);
+    }).catch((e) => {
+      if (!controller.signal.aborted) setStatus('#shelf-status', SHELF_ERRORS[e.name] || SCAN_FAILED, 'error');
+    });
+  }
+
+  function closeShelf() {
+    if (shelf.controller) shelf.controller.abort();
+    if ($('#shelf-dialog').open) $('#shelf-dialog').close();
+  }
+
+  function onShelfBarcode(barcode, signal) {
+    const now = Date.now();
+    const last = shelf.seen.get(barcode);
+    shelf.seen.set(barcode, now);
+    if (last && now - last < SAME_BARCODE_MS) return;
+    const entry = { barcode, title: barcode, text: 'Looking it up…', actions: [] };
+    shelf.entries.unshift(entry);
+    renderShelf();
+    shelf.queue = shelf.queue.then(() => lookUpShelfBarcode(entry, signal));
+  }
+
+  function setEntry(entry, title, text, actions = []) {
+    Object.assign(entry, { title, text, actions });
+    renderShelf();
+  }
+
+  // Runs one step of a scan's lookup. A failure shows on its line, with Try again.
+  async function shelfStep(entry, signal, step) {
+    if (signal.aborted) return;
+    try {
+      await step();
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      setEntry(entry, entry.title, e.message, [{ label: 'Try again', run: () => shelfStep(entry, signal, step) }]);
+    }
+  }
+
+  const lookUpShelfBarcode = (entry, signal) => shelfStep(entry, signal, async () => {
+    const found = await mb.search(entry.barcode, signal, { small: true });
+    const matches = S.scanMatches(store.all(), found, mb.internals.sameRecord);
+    if (matches.length === 1) return applyShelfMatch(entry, found, matches[0], signal);
+    if (matches.length > 1) {
+      return setEntry(entry, entry.barcode, 'More than one of your records fits. Which is it?', matches.map((match) => ({
+        label: meta(match.record.title, match.record.artist, match.record.year),
+        run: () => shelfStep(entry, signal, () => applyShelfMatch(entry, found, match, signal)),
+      })));
+    }
+    shelfNotFound(entry, found);
+  });
+
+  // The vinyl color Discogs' format names, like "Red" in ["Vinyl", "LP", "Red"], as a choice of your own, or null.
+  function discogsVinyl(discogs) {
+    const parsed = discogs && V.parseVinylText((discogs.formats || []).join(', '), { title: discogs.title });
+    if (!parsed || !parsed.colors.length) return null;
+    return {
+      vinyl: { color: parsed.colors[0], ...(parsed.colors[1] ? { color2: parsed.colors[1] } : {}), pattern: parsed.pattern || 'solid' },
+      words: [...parsed.words, ...parsed.features.filter((name) => name !== 'colored' && !parsed.words.includes(name))].join(' '),
+    };
+  }
+
+  // "1977 US pressing, black vinyl", from a release as getPressing describes it and its facts.
+  function pressingWords(release, facts, record) {
+    const where = [mb.yearOf(release.date), shortCountry(release.country)].filter(Boolean).join(' ');
+    const pressing = where ? `${where} pressing` : 'Pressing set';
+    let color = 'black vinyl';
+    if (facts.note) color = /vinyl$/i.test(facts.note) ? facts.note.toLowerCase() : `${facts.note.toLowerCase()} vinyl`;
+    else if (record.vinyl) color = 'your own color kept';
+    return `${pressing}, ${color}`;
+  }
+
+  // Puts back what a scan changed on a record.
+  function shelfUndo(entry, record, title) {
+    const before = { releaseGroupId: record.releaseGroupId, artistId: record.artistId, coverColor: record.coverColor, releaseId: record.releaseId, pressing: record.pressing, vinyl: record.vinyl };
+    return {
+      label: 'Undo',
+      run: () => {
+        if (store.get(record.id)) store.update(record.id, before);
+        setEntry(entry, title, 'Undone.');
+      },
+    };
+  }
+
+  async function applyShelfMatch(entry, found, { record, result }, signal) {
+    setEntry(entry, record.title, 'Looking it up…');
+    if (result && result.releaseId) {
+      const release = await mb.getPressing(result.releaseId, { signal });
+      const facts = pressingFacts(release);
+      const current = store.get(record.id);
+      if (!current) return setEntry(entry, record.title, 'That record is no longer in your collection.');
+      const patch = { releaseId: result.releaseId, pressing: facts };
+      if (!current.releaseGroupId) Object.assign(patch, { releaseGroupId: result.releaseGroupId, artistId: current.artistId || result.artistId || null });
+      // The pressing's own color takes over from one you picked; with none noted, yours stays.
+      if (facts.colors.length || facts.pattern) patch.vinyl = null;
+      const undo = shelfUndo(entry, current, record.title);
+      const saved = store.update(record.id, patch);
+      fillPressing(saved);
+      return setEntry(entry, record.title, pressingWords(release, facts, saved), [undo]);
+    }
+    const color = discogsVinyl(found.discogs);
+    if (!color) return setEntry(entry, record.title, 'Discogs names no vinyl color for this pressing, so nothing changed. Data from Discogs.');
+    const undo = shelfUndo(entry, store.get(record.id) || record, record.title);
+    store.update(record.id, { vinyl: color.vinyl });
+    setEntry(entry, record.title, `${color.words.charAt(0).toUpperCase()}${color.words.slice(1)} vinyl. Data from Discogs.`, [undo]);
+  }
+
+  function shelfNotFound(entry, found) {
+    const discogs = found.discogs;
+    const result = found.results[0];
+    if (result || (discogs && discogs.vinyl)) {
+      const what = result || discogs;
+      const from = result && result.releaseId ? '' : ' Data from Discogs.';
+      return setEntry(entry, what.title, `${what.artist}. Not in your collection.${from}`, [{ label: 'Add to collection', run: () => addScanned(entry, found) }]);
+    }
+    if (found.hiddenNonVinyl || found.hiddenSmall) return setEntry(entry, entry.barcode, "MusicBrainz lists this barcode, but not as a vinyl record.");
+    if (discogs) return setEntry(entry, discogs.title, `${discogs.artist}. Discogs lists this barcode, but not on vinyl. Data from Discogs.`);
+    if (found.discogsAnswered) return setEntry(entry, entry.barcode, 'Neither MusicBrainz nor Discogs knows this barcode.');
+    setEntry(entry, entry.barcode, "MusicBrainz doesn't know this barcode.");
+  }
+
+  function addScanned(entry, found) {
+    const result = found.results[0];
+    const color = discogsVinyl(found.discogs);
+    const input = result
+      ? { artist: result.artist, title: result.title, year: result.year, format: result.formatHint || $('#add-format').value, artistId: result.artistId, releaseGroupId: result.releaseGroupId, releaseId: result.releaseId }
+      : { artist: found.discogs.artist, title: found.discogs.title, year: found.discogs.year, format: $('#add-format').value };
+    let record;
+    try {
+      record = store.add({ ...input, vinyl: color && color.vinyl });
+    } catch (e) {
+      return setEntry(entry, input.title, e.message);
+    }
+    fillPressing(record);
+    setEntry(entry, record.title, `Added to your collection${color ? `, ${color.words} vinyl` : ''}.`, [{
+      label: 'Undo',
+      run: () => {
+        store.remove(record.id);
+        setEntry(entry, record.title, 'Undone.');
+      },
+    }]);
+  }
+
+  function renderShelf() {
+    const entries = shelf.entries;
+    $('#shelf-count').textContent = entries.length ? `Scanned ${plural(entries.length, 'sleeve')}` : 'Nothing scanned yet.';
+    $('#shelf-list').replaceChildren(...entries.map((entry) => h('li', { class: 'shelf-entry' },
+      h('span', { class: 'record-title' }, entry.title),
+      h('span', { class: 'record-meta' }, entry.text),
+      entry.actions.length ? h('span', { class: 'row-links' }, ...entry.actions.map((action) => h('button', {
+        type: 'button',
+        class: 'link small inline-link',
+        onclick: () => {
+          entry.actions = [];
+          action.run();
+        },
+      }, action.label))) : '')));
+  }
+
   // ---------- Wire up ----------
 
   fillFormatSelects();
@@ -2696,6 +3064,10 @@
     clearTimeout(scanHintTimer);
     scanHintTimer = setTimeout(() => setStatus('#scan-hint', SCAN_HINT), SCAN_HINT_MS);
   });
+  $('#shelf-btn').hidden = !scanner.supported();
+  $('#shelf-btn').addEventListener('click', openShelf);
+  $('#shelf-done').addEventListener('click', closeShelf);
+  $('#shelf-dialog').addEventListener('cancel', closeShelf);
   $('#manual-form').addEventListener('submit', onManualSubmit);
   $('#add-format').addEventListener('change', (e) => store.setPref('addFormat', e.target.value));
 
@@ -2728,6 +3100,8 @@
     // that waits for "Try again".
     if (!lookup.running && !lookup.error && store.all().some((record) => record.pendingLookup)) runLookups();
     scheduleGenres(GENRES_AFTER_CHANGE_MS);
+    renderColorFinder();
+    scheduleColorCheck(COLORS_AFTER_CHANGE_MS);
   });
 
   $('#sync-button').addEventListener('click', openSync);
@@ -2739,4 +3113,5 @@
   showView();
   if (store.all().some((record) => record.pendingLookup)) runLookups();
   scheduleGenres(GENRES_START_MS);
+  scheduleColorCheck(COLORS_START_MS);
 })();
