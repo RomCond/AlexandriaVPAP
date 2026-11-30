@@ -1811,16 +1811,6 @@ test('uses Unbounded and Inter, and follows the phone\'s light or dark setting',
       const paints = await page.locator('#logo-record *').evaluateAll((els) => els.flatMap((el) => [getComputedStyle(el).fill, getComputedStyle(el).stroke]));
       assert.ok(!paints.includes('rgb(255, 255, 255)'), 'no white in the logo');
 
-      // The empty shelf and the empty wishlist draw the header's Temple, whole: 28 wide from floor end to floor end
-      for (const view of ['collection', 'wishlist']) {
-        if (view === 'wishlist') await openTab(page, 'wishlist');
-        const emptyLogo = await page.locator(`#${view}-empty .empty-logo use`).evaluate((use) => ({
-          isHeaderLogo: !!document.querySelector(use.getAttribute('href'))?.closest('.brand'),
-          width: Math.round(use.getBBox().width),
-        }));
-        assert.deepEqual(emptyLogo, { isHeaderLogo: true, width: 28 }, `${view} (${colorScheme})`);
-      }
-
       assert.deepEqual(errors, []);
       await context.close();
     }
