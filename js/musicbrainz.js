@@ -417,7 +417,7 @@
 
   /*
    * What Discogs lists under a barcode, for when MusicBrainz has none. Resolves to { record }, where
-   * record is { artist, title, year, vinyl, discogsId }, or null when Discogs has nothing under it.
+   * record is { artist, title, year, vinyl, formats, discogsId }, or null when Discogs has nothing under it.
    * Resolves to null when Discogs wasn't asked or didn't answer: it refused, failed or took over 5
    * seconds, or this page already asked it 25 times in the last minute. The caller then shows a plain
    * not-found message. A vinyl pressing wins over a CD, and a regular one over a mispress, whose
@@ -464,6 +464,10 @@
         title: title.join(' - ').trim(),
         year: Number(best.year) || null,
         vinyl: formats(best).includes('Vinyl'),
+        // The format, its descriptions and its free text, like ["Vinyl", "LP", "Limited Edition",
+        // "Purple, Alternative Artwork"]. The text often names the vinyl's color.
+        formats: [...formats(best), ...(Array.isArray(best.formats) ? best.formats : []).map((format) => format && format.text)]
+          .filter((format) => typeof format === 'string' && format),
         discogsId: best.id || null,
       },
     };

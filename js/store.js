@@ -136,6 +136,8 @@
       vinyl: vinyl.cleanVinyl(input.vinyl),
       // What MusicBrainz and the Cover Art Archive say about the pressing, looked up once and kept.
       pressing: vinyl.cleanPressing(input.pressing),
+      // When the colored pressing finder checked the album's pressings, and the colored looks it found.
+      colorCheck: cleanColorCheck(input.colorCheck),
       // Imported records wait for a MusicBrainz lookup to fill in covers and years.
       pendingLookup: Boolean(input.pendingLookup),
       ...cleanGenres(input),
@@ -250,6 +252,64 @@
     const at = (record) => (isTime(record.genresCheckedAt) ? Date.parse(record.genresCheckedAt) : 0);
     const later = at(other) - at(winner) || compareText(JSON.stringify(other.genres || []), JSON.stringify(winner.genres || []));
     return later > 0 ? { ...winner, genres: other.genres, genresCheckedAt: other.genresCheckedAt } : winner;
+  }
+
+  // ---------- Colored pressing finder ----------
+
+  /*
+   * The finder checks the vinyl pressings of each album you haven't said the pressing or color of, and
+   * keeps on the record what it found: { releaseGroupId, at, looks }, where looks are the colored
+   * looks among the album's pressings (vinyl.pressingLooks), often none. Like a genre lookup, a check
+   * isn't an edit: it keeps the record's change time, so a choice made on another device wins a sync.
+   */
+  function cleanColorCheck(input) {
+    if (!input || typeof input !== 'object' || typeof input.releaseGroupId !== 'string' || !isTime(input.at)) return null;
+    return { releaseGroupId: input.releaseGroupId, at: input.at, looks: vinyl.cleanLooks(input.looks) };
+  }
+
+  const checkedFor = (record) => Boolean(record.colorCheck && record.colorCheck.releaseGroupId === record.releaseGroupId);
+
+  // Albums the finder can say something about: linked to MusicBrainz, with no pressing or color of your own.
+  const colorUnknown = (record) => Boolean(record.releaseGroupId && !record.releaseId && !record.vinyl);
+
+  // Whether the finder should check a record's album, which it does once.
+  const needsColorCheck = (record) => colorUnknown(record) && !checkedFor(record);
+
+  // The records whose album has colored pressings and that are still undecided, latest check first.
+  function colorFinds(records) {
+    return records.filter((record) => colorUnknown(record) && checkedFor(record) && record.colorCheck.looks.length)
+      .sort((a, b) => compareText(b.colorCheck.at, a.colorCheck.at) || compareText(a.id, b.id));
+  }
+
+  // The copy that wins a merge takes the other copy's check when its own is missing or older, as long
+  // as both are for the same album.
+  function withLatestColorCheck(winner, other) {
+    if (!other || other === winner || !checkedFor(other) || other.releaseGroupId !== winner.releaseGroupId) return winner;
+    if (checkedFor(winner) && compareText(other.colorCheck.at, winner.colorCheck.at) <= 0) return winner;
+    return { ...winner, colorCheck: other.colorCheck };
+  }
+
+  /*
+   * The records a scanned barcode is, from what musicbrainz.js search found for it: { results,
+   * discogs }. results carry a release group, and an exact release (releaseId) when MusicBrainz knows
+   * the barcode. A record matches by release group first. With none, a record typed in by hand matches
+   * a result by artist and title, and any record matches the record Discogs named. `sameName(record,
+   * other)` compares artist and title (musicbrainz.js sameRecord). Returns [{ record, result }], with
+   * result null for a match on Discogs' name alone.
+   */
+  function scanMatches(records, { results = [], discogs = null }, sameName) {
+    const found = new Map();
+    const take = (record, result) => {
+      if (!found.has(record.id)) found.set(record.id, { record, result });
+    };
+    for (const result of results) {
+      for (const record of records) if (result.releaseGroupId && record.releaseGroupId === result.releaseGroupId) take(record, result);
+    }
+    if (!found.size) {
+      for (const result of results) for (const record of records) if (!record.releaseGroupId && sameName(record, result)) take(record, result);
+      if (discogs) for (const record of records) if (sameName(record, discogs)) take(record, null);
+    }
+    return [...found.values()];
   }
 
   // A record as another copy of the app saved it, in a backup or on another device. It keeps the time
@@ -923,8 +983,8 @@
    * - A deletion wins over any copy that isn't newer than it, so the other device can't bring it back.
    * - You keep one copy per album. If both devices added the same album, the copy added first stays.
    * - A wish for an album you own leaves the wishlist.
-   * - What was looked up about a record's pressing and genres comes along from either copy (see
-   *   withPressing and withLatestGenres).
+   * - What was looked up about a record's pressing, genres and colored pressings comes along from
+   *   either copy (see withPressing, withLatestGenres and withLatestColorCheck).
    */
   function mergeSyncStates(mine, theirs) {
     const myRecords = side(mine, 'records');
@@ -932,7 +992,7 @@
     const records = mergeEntries(myRecords, theirRecords, changedAt);
     for (const [id, record] of records.live) {
       const other = myRecords.live.get(id) === record ? theirRecords.live.get(id) : myRecords.live.get(id);
-      records.live.set(id, withPressing(withLatestGenres(record, other), other));
+      records.live.set(id, withPressing(withLatestColorCheck(withLatestGenres(record, other), other), other));
     }
     const wishes = mergeEntries(side(mine, 'wishlist'), side(theirs, 'wishlist'), changedAt);
     const confirmed = mergeEntries(
@@ -1242,6 +1302,20 @@
         return true;
       },
 
+      // Keeps what the colored pressing finder found for a record's album: the colored looks among its
+      // pressings, often none. Like genres, this keeps the record's change time and saves without
+      // telling listeners. Ignored once the record has another album, a pressing or a color of your own.
+      // Returns whether it saved.
+      setColorCheck(id, { releaseGroupId, looks }) {
+        const index = records.findIndex((record) => record.id === id);
+        if (index < 0 || !colorUnknown(records[index]) || records[index].releaseGroupId !== releaseGroupId) return false;
+        records[index] = { ...records[index], colorCheck: cleanColorCheck({ releaseGroupId, at: now(), looks }) };
+        try {
+          write(KEYS.records, records);
+        } catch (ignored) {}
+        return true;
+      },
+
       // Adds several records at once, skipping albums you already have. Returns { added, skipped }.
       addMany(inputs) {
         const owned = albumIndex(records);
@@ -1479,6 +1553,9 @@
     displayGenre,
     primaryGenre,
     needsGenres,
+    needsColorCheck,
+    colorFinds,
+    scanMatches,
     collectionArtists,
     sameArtist,
     sameAlbum,
