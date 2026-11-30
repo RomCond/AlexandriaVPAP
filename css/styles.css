@@ -1599,8 +1599,10 @@ button.swatch.auto:hover { background: var(--surface-2); }
   cursor: pointer;
 }
 
-.vinyl-choice .toggle { min-height: 0; }
-.vinyl-choice .toggle[aria-pressed="true"] {
+.vinyl-choice .toggle,
+.cover-choice .toggle { min-height: 0; }
+.vinyl-choice .toggle[aria-pressed="true"],
+.cover-choice .toggle[aria-pressed="true"] {
   border-color: transparent;
   background: var(--accent-soft);
   color: var(--accent);
