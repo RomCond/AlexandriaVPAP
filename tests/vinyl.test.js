@@ -210,6 +210,24 @@ test('saved vinyl choices and pressings are checked when read', () => {
   assert.deepEqual(V.cleanPressing({ id: 'rel-1', label: { image: '../x', crop: [0.5, 'x', 1], color: 'red' } }).label, { image: null, crop: null, color: null });
 });
 
+test('a pressing keeps its own front cover once the Cover Art Archive was asked', () => {
+  assert.equal(V.cleanPressing({ id: 'rel-1', front: 38249220993 }).front, '38249220993');
+  assert.equal(V.cleanPressing({ id: 'rel-1', front: null }).front, null, 'asked, and it has none');
+  assert.ok(!('front' in V.cleanPressing({ id: 'rel-1' })), 'not asked yet');
+  assert.ok(!('front' in V.cleanPressing({ id: 'rel-1', front: '../x' })));
+  assert.ok(!('front' in V.cleanPressing({ id: 'rel-1', front: true })));
+});
+
+test('a record shows its pressing\'s own front cover unless you chose the album cover', () => {
+  const record = (fields) => ({ releaseGroupId: 'rg-1', releaseId: 'rel-1', pressing: V.cleanPressing({ id: 'rel-1', front: '777' }), ...fields });
+  assert.equal(V.shownFront(record()), '777');
+  assert.equal(V.shownFront(record({ albumCover: true })), null, 'you chose the album cover');
+  assert.equal(V.shownFront(record({ pressing: V.cleanPressing({ id: 'rel-1', front: null }) })), null, 'no front of its own');
+  assert.equal(V.shownFront(record({ pressing: V.cleanPressing({ id: 'rel-1' }) })), null, 'not looked up yet');
+  assert.equal(V.shownFront(record({ releaseId: 'rel-2' })), null, 'a front looked up for another pressing');
+  assert.equal(V.shownFront({ releaseGroupId: 'rg-1', title: 'A search result' }), null);
+});
+
 // Pressings as musicbrainz.js getPressings lists them.
 const release = (id, date, country, disambiguation, extra = {}) => ({ id, title: 'Bleachers', date, country, labels: 'Dirty Hit', disambiguation, annotation: '', extraArt: false, ...extra });
 
@@ -252,4 +270,11 @@ test('cleanLooks keeps only well-formed colored looks', () => {
   assert.deepEqual(V.cleanLooks([look]), [look]);
   assert.deepEqual(V.cleanLooks([{ ...look, colors: ['red'] }, { releaseId: '' }, null, 'x']), []);
   assert.deepEqual(V.cleanLooks('nothing'), []);
+});
+
+test('a look says whether its pressing has its own front cover, through saving too', () => {
+  const [plain, own] = V.pressingLooks([release('red', '2023', 'US', 'red'), release('alt', '2024', 'XW', 'blue vinyl', { front: true })]);
+  assert.equal(plain.front, false);
+  assert.equal(own.front, true);
+  assert.deepEqual(V.cleanLooks([own, { ...plain, front: 'yes' }]).map((look) => look.front), [true, false]);
 });

@@ -111,6 +111,11 @@
 
   // A cover's main color, as the app reads it: "rgb(12 34 56)".
   const COVER_COLOR = /^rgb\(\d{1,3} \d{1,3} \d{1,3}\)$/;
+  // Which cover a record shows, so its saved color can be dropped when that changes: its pressing's
+  // front image id, or '' for the album's cover.
+  const shownCover = (record) => vinyl.shownFront(record) || '';
+  // A record whose shown cover changed from before's no longer has the right color saved.
+  const recolored = (record, before) => (shownCover(record) === shownCover(before) ? record : { ...record, coverColor: null });
 
   function newId() {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -136,6 +141,8 @@
       vinyl: vinyl.cleanVinyl(input.vinyl),
       // What MusicBrainz and the Cover Art Archive say about the pressing, looked up once and kept.
       pressing: vinyl.cleanPressing(input.pressing),
+      // You chose the album's cover over your pressing's own front cover.
+      albumCover: input.albumCover === true,
       // When the colored pressing finder checked the album's pressings, and the colored looks it found.
       colorCheck: cleanColorCheck(input.colorCheck),
       // Imported records wait for a MusicBrainz lookup to fill in covers and years.
@@ -954,12 +961,14 @@
   /*
    * Looking up a pressing fills in facts without making the record newer, so a choice you made on
    * another device still wins. The copy that wins takes the lookup from the other copy when its own is
-   * missing, or has no label photo checked yet, as long as it is for the same pressing.
+   * missing, or has checked fewer of the label photo and the front cover, as long as it is for the same
+   * pressing. A front cover that comes along this way changes the cover shown, so its color is read again.
    */
   function withPressing(record, other) {
     const fits = (copy) => Boolean(copy && copy.pressing && record.releaseId && copy.pressing.id === record.releaseId);
-    if (!fits(other) || (fits(record) && (record.pressing.label || !other.pressing.label))) return record;
-    return { ...record, pressing: other.pressing };
+    const checked = (pressing) => Number(Boolean(pressing.label)) + Number('front' in pressing);
+    if (!fits(other) || (fits(record) && checked(record.pressing) >= checked(other.pressing))) return record;
+    return recolored({ ...record, pressing: other.pressing }, record);
   }
 
   const byAdded = (a, b) => timeOf(a.addedAt) - timeOf(b.addedAt) || compareText(a.id, b.id);
@@ -1258,6 +1267,7 @@
           if (!('releaseId' in patch)) next.releaseId = null;
         }
         if (!('pressing' in patch) && next.releaseId !== before.releaseId) next.pressing = null;
+        if (!('coverColor' in patch) && shownCover(next) !== shownCover(before)) next.coverColor = null;
         // Looked-up genres belong to the album or artist they were looked up for.
         if (!('genres' in patch) && genreBasis(next) !== genreBasis(before)) Object.assign(next, { genres: [], genresCheckedAt: null });
         records[index] = next;
@@ -1265,11 +1275,14 @@
         return next;
       },
 
-      // Keeps the main color read from a record's cover, so it isn't read again. Nothing on screen
-      // depends on it, so this saves without telling listeners, and a full storage is ignored.
-      setCoverColor(id, color) {
+      // Keeps the main color read from a record's cover, so it isn't read again. front is the pressing's
+      // front image the color was read from, or null for the album's cover; a color read from a cover
+      // the record no longer shows is ignored. Nothing on screen depends on it, so this saves without
+      // telling listeners, and a full storage is ignored.
+      setCoverColor(id, color, front = null) {
         const index = records.findIndex((record) => record.id === id);
         if (index < 0 || !COVER_COLOR.test(color) || records[index].coverColor === color) return;
+        if (shownCover(records[index]) !== (front || '')) return;
         records[index] = { ...records[index], coverColor: color };
         try {
           write(KEYS.records, records);
@@ -1284,7 +1297,7 @@
         const clean = vinyl.cleanPressing(pressing);
         if (index < 0 || !clean || records[index].releaseId !== clean.id) return;
         if (JSON.stringify(records[index].pressing) === JSON.stringify(clean)) return;
-        records[index] = { ...records[index], pressing: clean };
+        records[index] = recolored({ ...records[index], pressing: clean }, records[index]);
         commit();
       },
 

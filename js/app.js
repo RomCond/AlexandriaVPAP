@@ -65,27 +65,37 @@
 
   function albumColor(item) {
     const fallback = labelColor(item);
-    if (!item.releaseGroupId) return Promise.resolve(fallback);
+    const url = coverUrl(item, 250);
+    if (!url) return Promise.resolve(fallback);
     if (item.coverColor) return Promise.resolve(item.coverColor);
-    if (!albumColors.has(item.releaseGroupId)) {
-      albumColors.set(item.releaseGroupId, new Promise((resolve) => {
+    if (!albumColors.has(url)) {
+      albumColors.set(url, new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => {
-          let color = null;
           try {
-            color = mainColor(img);
+            resolve(mainColor(img));
           } catch (e) {
-            // the browser refused to read the pixels
+            resolve(null); // the browser refused to read the pixels
           }
-          if (color) store.setCoverColor(item.id, color);
-          resolve(color || fallback);
         };
-        img.onerror = () => resolve(fallback);
-        img.src = mb.coverUrl(item.releaseGroupId, 250);
+        img.onerror = () => resolve(null);
+        img.src = url;
       }));
     }
-    return albumColors.get(item.releaseGroupId);
+    // Each record showing this cover keeps its color, as one that switched back to it does.
+    return albumColors.get(url).then((color) => {
+      if (color) store.setCoverColor(item.id, color, V.shownFront(item));
+      return color || fallback;
+    });
+  }
+
+  // The address of the cover a record or search result shows, at px pixels: its pressing's own front
+  // cover (V.shownFront), else its album's, or null when it has neither.
+  function coverUrl(item, px) {
+    const front = V.shownFront(item);
+    if (front) return mb.releaseImageUrl(item.releaseId, front, px);
+    return item.releaseGroupId ? mb.coverUrl(item.releaseGroupId, px) : null;
   }
 
   // Groups the pixels into color buckets and returns the average of the heaviest one. Colorful pixels
@@ -150,8 +160,8 @@
       : h('div', { class: 'cover-ph' });
     placeholder.style.setProperty('--label', labelColor(item));
     box.append(placeholder);
-    if (item.releaseGroupId) {
-      const url = (px) => mb.coverUrl(item.releaseGroupId, px);
+    if (coverUrl(item, 500)) {
+      const url = (px) => coverUrl(item, px);
       const add = (px, fallback) => {
         const img = h('img', { src: url(px), alt: '', loading: 'lazy', decoding: 'async' });
         const show = () => {
@@ -570,6 +580,9 @@
     for (const el of event.currentTarget.children) el.classList.remove('on');
   }
 
+  // A search result or discography line for an album you have shows the cover your record shows.
+  const withOwnCover = (item, record) => (record ? { ...item, releaseId: record.releaseId, pressing: record.pressing, albumCover: record.albumCover } : item);
+
   // ---------- Edit dialog ----------
 
   let editingId = null;
@@ -586,7 +599,7 @@
     fields.format.value = record.format;
     fields.notes.value = record.notes;
     fillGenreField(record);
-    $('#edit-cover').replaceChildren(cover(record, 'md'));
+    delete $('#edit-cover').dataset.cover;
     const dialog = $('#edit-dialog');
     dialog.classList.remove('has-album');
     $('#edit-disc').style.setProperty('--label', labelColor(record));
@@ -614,6 +627,7 @@
         vinyl: vinylDraft.vinyl,
       };
       if (before && vinylDraft.releaseId !== before.releaseId) Object.assign(patch, { releaseId: vinylDraft.releaseId, pressing: vinylDraft.pressing });
+      if (before && vinylDraft.albumCover !== before.albumCover) patch.albumCover = vinylDraft.albumCover;
       const saved = store.update(editingId, patch);
       fillPressing(saved);
       // An imported record that wasn't found gets looked up again once its artist or title is fixed.
@@ -638,13 +652,14 @@
   ];
   const PATTERN_NAMES = { solid: 'Solid', splatter: 'Splatter', marbled: 'Marbled', split: 'Split', 'color-in-color': 'Color in color', clear: 'Clear' };
 
-  // The pressing and vinyl color as the dialog shows them, saved with Save: { releaseId, pressing, vinyl }.
-  let vinylDraft = { releaseId: null, pressing: null, vinyl: null };
+  // The pressing, vinyl color and cover choice as the dialog shows them, saved with Save:
+  // { releaseId, pressing, vinyl, albumCover }.
+  let vinylDraft = { releaseId: null, pressing: null, vinyl: null, albumCover: false };
   // The album's pressings in the picker: { items, done, controller }.
   let pressingLoad = null;
 
   function openVinylEditor(record) {
-    vinylDraft = { releaseId: record.releaseId, pressing: record.pressing, vinyl: record.vinyl };
+    vinylDraft = { releaseId: record.releaseId, pressing: record.pressing, vinyl: record.vinyl, albumCover: record.albumCover };
     stopPressingLoad();
     pressingLoad = null;
     showPressingPicker(false);
@@ -668,6 +683,7 @@
     const look = V.discLook(record);
     V.renderDisc($('#edit-disc'), look, record.id);
     $('#edit-pressing-summary').textContent = pressingSummary(record);
+    renderCoverChoice(record);
     const pressed = (on) => String(Boolean(on));
     const two = V.TWO_COLOR.includes(look.vinyl.pattern);
     const chosen = vinylDraft.vinyl || {};
@@ -680,6 +696,29 @@
     $('#vinyl-patterns').replaceChildren(...V.PATTERNS.map((pattern) => h('button', {
       type: 'button', class: 'toggle', 'aria-pressed': pressed(look.vinyl.pattern === pattern), onclick: () => setDraftVinyl({ pattern }),
     }, PATTERN_NAMES[pattern])));
+  }
+
+  // The cover at the top of the dialog follows the draft. When your pressing has its own front cover,
+  // you can show it or the album's cover.
+  function renderCoverChoice(record) {
+    const box = $('#edit-cover');
+    const shown = coverUrl(record, 500) || '';
+    if (box.dataset.cover !== shown) {
+      box.dataset.cover = shown;
+      box.replaceChildren(cover(record, 'md'));
+    }
+    const pressing = V.pressingOf(record);
+    const choice = $('#edit-cover-choice');
+    choice.hidden = !(pressing && pressing.front);
+    const option = (albumCover, label) => h('button', {
+      type: 'button', class: 'toggle', 'aria-pressed': String(Boolean(record.albumCover) === albumCover), onclick: () => setDraftCover(albumCover),
+    }, label);
+    choice.replaceChildren(option(false, "Use this pressing's cover"), option(true, 'Use the album cover'));
+  }
+
+  function setDraftCover(albumCover) {
+    vinylDraft.albumCover = albumCover;
+    renderVinylEditor();
   }
 
   // One color's swatches, its color picker and hex field. chosen is the color you picked, if any, and
@@ -794,6 +833,7 @@
       ? h('p', { class: 'pressing-note' }, ...(facts.colors.length ? [swatchDot(facts.colors)] : []), facts.note)
       : null;
     const row = h('li', { class: `pressing-row${chosen ? ' chosen' : ''}` },
+      item.front ? frontThumb(item.id) : null,
       photo,
       h('div', { class: 'pressing-text' },
         h('p', { class: 'pressing-when' }, meta(item.date || 'No date', item.country)),
@@ -808,6 +848,14 @@
     return row;
   }
 
+  // A pressing's own front cover, loaded once it scrolls into view.
+  function frontThumb(releaseId) {
+    const img = h('img', { src: mb.releaseFrontUrl(releaseId, 250), alt: '', loading: 'lazy', decoding: 'async' });
+    img.addEventListener('load', () => img.classList.add('shown'));
+    img.addEventListener('error', () => img.parentElement && img.parentElement.remove());
+    return h('div', { class: 'pressing-photo pressing-front', 'aria-hidden': 'true' }, img);
+  }
+
   // A dot of a pressing's color, or half and half of its two.
   function swatchDot([color, color2 = color]) {
     const dot = h('span', { class: 'swatch-dot', 'aria-hidden': 'true' });
@@ -817,19 +865,21 @@
 
   function choosePressing(item) {
     const facts = pressingFacts(item);
-    // Keep a label photo already looked up for this pressing.
-    const kept = vinylDraft.pressing && vinylDraft.pressing.id === item.id ? vinylDraft.pressing.label : null;
+    // Keep the label photo and front cover already looked up for this pressing.
+    const kept = vinylDraft.pressing && vinylDraft.pressing.id === item.id ? vinylDraft.pressing : null;
     vinylDraft.releaseId = item.id;
-    vinylDraft.pressing = { ...facts, label: kept };
+    vinylDraft.pressing = { ...facts, label: kept && kept.label, ...(kept && 'front' in kept ? { front: kept.front } : {}) };
     showPressingPicker(false);
     renderVinylEditor();
-    if (kept) return;
-    // The label photo shows in the preview as soon as it's read, and is saved with the pressing.
-    readLabel(item.id, facts.colors[0]).then((label) => {
+    // The front cover and label photo show in the dialog as soon as they're found, and are saved with
+    // the pressing.
+    const keep = (change) => {
       if (vinylDraft.releaseId !== item.id || !vinylDraft.pressing) return;
-      vinylDraft.pressing = { ...vinylDraft.pressing, label };
+      vinylDraft.pressing = { ...vinylDraft.pressing, ...change };
       renderVinylEditor();
-    }, () => {});
+    };
+    if (!('front' in vinylDraft.pressing)) releaseArt(item.id).then(({ front }) => keep({ front }), () => {});
+    if (!vinylDraft.pressing.label) readLabel(item.id, facts.colors[0]).then((label) => keep({ label }), () => {});
   }
 
   // Disc photos in the picker load only for rows scrolled into view, three at a time.
@@ -857,8 +907,8 @@
       if (!el.isConnected) continue;
       const releaseId = el.dataset.release;
       photosLoading++;
-      discPhoto(releaseId)
-        .then((image) => {
+      releaseArt(releaseId)
+        .then(({ disc: image }) => {
           knownPhotos.set(releaseId, image);
           showPressingPhoto(el, releaseId, image);
         })
@@ -1009,7 +1059,7 @@
 
   function renderResults() {
     $('#search-results').replaceChildren(...(resultArtist ? [artistRow(resultArtist)] : []), ...results.map((result) => h('li', { class: 'result' },
-      cover(result, 'sm'),
+      cover(withOwnCover(result, store.findCopy(result)), 'sm'),
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, result.title),
         h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media, store.findWish(result) && 'On your wishlist')),
@@ -1146,10 +1196,8 @@
     pickId = record.id;
     paintPickDisc();
     fillPressing(record);
-    stage.style.setProperty('--label', labelColor(record));
-    // The card behind the record fades from the cover's main color, and the record's label matches it.
-    tintWithAlbum($('#view-random .random-card'), record, (color) => stage.style.setProperty('--label', color));
-    $('#spin-sleeve').replaceChildren(cover(record, 'lg'));
+    delete $('#spin-sleeve').dataset.cover;
+    paintPickCover();
     stage.classList.remove('spinning');
     void stage.offsetWidth; // restart the animation
     stage.classList.add('spinning');
@@ -1167,6 +1215,22 @@
   function paintPickDisc() {
     const record = pickId && store.get(pickId);
     if (record) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
+  }
+
+  // The pick's sleeve, drawn again when the cover it shows changes, as when its pressing's own front
+  // cover is found. The card behind the record fades from the cover's main color, and the record's
+  // label matches it.
+  function paintPickCover() {
+    const record = pickId && store.get(pickId);
+    if (!record) return;
+    const sleeve = $('#spin-sleeve');
+    const shown = coverUrl(record, 500) || '';
+    if (sleeve.dataset.cover === shown) return;
+    sleeve.dataset.cover = shown;
+    const stage = $('#spin-stage');
+    stage.style.setProperty('--label', labelColor(record));
+    tintWithAlbum($('#view-random .random-card'), record, (color) => stage.style.setProperty('--label', color));
+    sleeve.replaceChildren(cover(record, 'lg'));
   }
 
   // ---------- Record page ----------
@@ -1642,15 +1706,16 @@
     return { id: pressing.id, ...V.pressingVinyl(pressing), about, label: null };
   }
 
-  // Disc photo ids by release, so the picker and the label lookup ask the archive once each.
-  const discPhotos = new Map();
-  function discPhoto(releaseId) {
-    if (!discPhotos.has(releaseId)) {
-      const found = mb.findDiscPhoto(releaseId);
-      discPhotos.set(releaseId, found);
-      found.catch(() => discPhotos.delete(releaseId));
+  // Each release's disc photo and front cover ids, { disc, front }, so the picker, the label lookup
+  // and the front cover lookup ask the archive once for each release.
+  const releaseArts = new Map();
+  function releaseArt(releaseId) {
+    if (!releaseArts.has(releaseId)) {
+      const found = mb.findReleaseArt(releaseId);
+      releaseArts.set(releaseId, found);
+      found.catch(() => releaseArts.delete(releaseId));
     }
-    return discPhotos.get(releaseId);
+    return releaseArts.get(releaseId);
   }
 
   function loadImage(url) {
@@ -1666,7 +1731,7 @@
   // The center label from the Cover Art Archive's photo of the disc: { image, crop, color }, each
   // null when there's no photo, or when the browser wouldn't let the page read it.
   async function readLabel(releaseId, vinylColor) {
-    const image = await discPhoto(releaseId);
+    const image = (await releaseArt(releaseId)).disc;
     if (!image) return { image: null, crop: null, color: null };
     const img = await loadImage(V.labelPhotoUrl(releaseId, image));
     try {
@@ -1684,21 +1749,26 @@
 
   /*
    * Looks up a record's pressing in the background, when it's known and hasn't been looked up: its
-   * vinyl color from MusicBrainz, then its label from the Cover Art Archive. Each part is kept with the
-   * record once found. A failed lookup is tried again the next time the record shows.
+   * vinyl color from MusicBrainz, then its own front cover and its label from the Cover Art Archive's
+   * one list of the release's images. Each part is kept with the record once found. A pressing chosen
+   * before the app kept front covers gets its front the same way. A failed lookup is tried again the
+   * next time the record shows.
    */
   const filling = new Set();
   async function fillPressing(record) {
     if (!record.releaseId || filling.has(record.id)) return;
     let pressing = V.pressingOf(record);
-    if (pressing && pressing.label) return;
+    if (pressing && pressing.label && 'front' in pressing) return;
     filling.add(record.id);
     try {
       if (!pressing) {
         pressing = pressingFacts(await mb.getPressing(record.releaseId));
         store.setPressing(record.id, pressing);
       }
-      const label = await readLabel(record.releaseId, pressing.colors[0]);
+      const { front } = await releaseArt(record.releaseId);
+      pressing = { ...pressing, front };
+      store.setPressing(record.id, pressing);
+      const label = pressing.label || await readLabel(record.releaseId, pressing.colors[0]);
       store.setPressing(record.id, { ...pressing, label });
     } catch (e) {
       // offline or busy: tried again later
@@ -1976,7 +2046,7 @@
       disco.truncated && `Showing the first ${disco.groups.length} of ${disco.total} releases`,
       disco.vinylComplete === false && 'This artist has a huge number of releases, so a few may be missed');
 
-    const itemCover = (item) => cover({ releaseGroupId: item.group.id, artist: disco.artist.name, title: item.title }, 'sm');
+    const itemCover = (item) => cover(withOwnCover({ releaseGroupId: item.group.id, artist: disco.artist.name, title: item.title }, item.records[0]), 'sm');
 
     $('#missing-heading').textContent = `Missing (${missing.length})`;
     $('#disco-copy').hidden = !missing.length;
@@ -2754,14 +2824,22 @@
       return h('li', { class: 'color-find', 'data-id': record.id }, ...head,
         h('p', { class: 'color-done' }, done.text, h('button', { type: 'button', class: 'link small', onclick: done.undo }, 'Undo')));
     }
-    const choice = (colors, label, onclick) => h('button', { type: 'button', class: 'small color-choice', onclick }, swatchDot(colors), label);
+    const choice = (colors, label, onclick, front) => h('button', { type: 'button', class: 'small color-choice', onclick },
+      front ? lookFront(front) : null, swatchDot(colors), label);
     return h('li', { class: 'color-find', 'data-id': record.id }, ...head,
       h('div', { class: 'color-choices', role: 'group', 'aria-label': `Which is your ${record.title}?` },
-        ...record.colorCheck.looks.map((look) => choice(lookColors(look), lookLabel(look), () => chooseLook(record, look))),
+        ...record.colorCheck.looks.map((look) => choice(lookColors(look), lookLabel(look), () => chooseLook(record, look), look.front && look.releaseId)),
         choice(['#111111'], 'Black', () => decideColor(record, 'Marked as black.', { vinyl: { color: '#111111', pattern: 'solid' } }))),
       h('p', { class: 'row-links' },
         h('button', { type: 'button', class: 'link small inline-link', onclick: () => differentPressing(record) }, "Mine's different"),
         h('button', { type: 'button', class: 'link small inline-link', onclick: () => decideColor(record, 'Skipped for now.', null) }, 'Skip')));
+  }
+
+  // A look's pressing's own front cover, small, so an alternate cover shows while you choose.
+  function lookFront(releaseId) {
+    const img = h('img', { class: 'look-front', src: mb.releaseFrontUrl(releaseId, 250), alt: '', loading: 'lazy', decoding: 'async' });
+    img.addEventListener('error', () => img.remove());
+    return img;
   }
 
   // Opens the record's edit dialog with the pressing picker open.
@@ -3093,6 +3171,7 @@
     renderDiscography();
     if (currentView() === 'random') renderRandomFilters();
     paintPickDisc();
+    paintPickCover();
     if (currentView() === 'discography') renderDiscoArtists();
     if (currentView() === 'record') renderRecordPage();
     $('#random-details').hidden = !(pickId && store.get(pickId));

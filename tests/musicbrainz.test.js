@@ -572,25 +572,25 @@ test('getPressings lists an album\'s vinyl pressings, 100 releases at a time, wi
   assert.deepEqual(pages.map(([, p]) => p), [{ loaded: 100, total: 123 }, { loaded: 123, total: 123 }]);
   assert.equal(found.length, 61, 'vinyl only, without the pseudo-release');
   assert.deepEqual(found[0], {
-    id: 'lp', title: 'Kind of Blue', date: '1959-08-17', country: 'US', labels: 'Columbia CL 1355', media: '12" Vinyl', disambiguation: '', annotation: '', extraArt: true,
+    id: 'lp', title: 'Kind of Blue', date: '1959-08-17', country: 'US', labels: 'Columbia CL 1355', media: '12" Vinyl', disambiguation: '', annotation: '', front: true, extraArt: true,
   });
   assert.equal(found[1].extraArt, false, 'only a front and a back');
   assert.equal(found[1].labels, 'Columbia / Legacy KLP-893');
   assert.equal(found[3].disambiguation, 'blue marbled');
 });
 
-test('findDiscPhoto finds a release\'s disc photo in the Cover Art Archive', async (t) => {
+test('findReleaseArt finds a release\'s disc photo and its own front cover in the Cover Art Archive', async (t) => {
   const answers = {
-    'https://coverartarchive.org/release/with': jsonResponse({ images: [{ id: 1, types: ['Front'] }, { id: 44145879720, types: ['Medium'] }] }),
-    'https://coverartarchive.org/release/without': jsonResponse({ images: [{ id: 1, types: ['Front'] }] }),
+    'https://coverartarchive.org/release/with': jsonResponse({ images: [{ id: 1, types: ['Front'], front: true }, { id: 44145879720, types: ['Medium'], front: false }] }),
+    'https://coverartarchive.org/release/without': jsonResponse({ images: [{ id: 7, types: ['Back'], front: false }] }),
     'https://coverartarchive.org/release/none': jsonResponse(null, 404),
     'https://coverartarchive.org/release/broken': jsonResponse(null, 502),
   };
   t.mock.method(globalThis, 'fetch', async (url) => answers[url]);
-  assert.equal(await mb.findDiscPhoto('with'), '44145879720');
-  assert.equal(await mb.findDiscPhoto('without'), null);
-  assert.equal(await mb.findDiscPhoto('none'), null);
-  await assert.rejects(mb.findDiscPhoto('broken'));
+  assert.deepEqual(await mb.findReleaseArt('with'), { disc: '44145879720', front: '1' });
+  assert.deepEqual(await mb.findReleaseArt('without'), { disc: null, front: null });
+  assert.deepEqual(await mb.findReleaseArt('none'), { disc: null, front: null });
+  await assert.rejects(mb.findReleaseArt('broken'));
 });
 
 // ---------- The record page ----------

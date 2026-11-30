@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const S = require('../js/store.js');
+const V = require('../js/vinyl.js');
 
 // What choosing a backup file in the import dialog does.
 const restore = (store, text) => store.importBackup(S.readImport(text));
@@ -1158,6 +1159,77 @@ test('two stores that sync keep a color chosen on one and a pressing looked up o
   assert.deepEqual(phone.get('kob').pressing.label, labelFound);
 });
 
+// ---------- Pressing covers ----------
+
+test('a pressing\'s own front cover is filled in without counting as a change, and the cover color is read again', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(at(1)) });
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  store.add(kindOfBlue);
+  store.setCoverColor('kob', 'rgb(1 2 3)');
+  assert.equal(store.get('kob').coverColor, 'rgb(1 2 3)', 'read from the album cover');
+  t.mock.timers.setTime(Date.parse(at(2)));
+
+  store.setPressing('kob', lookedUp({ label: labelFound, front: null }));
+  assert.equal(store.get('kob').coverColor, 'rgb(1 2 3)', 'no front of its own, so the album cover stays');
+  store.setPressing('kob', lookedUp({ label: labelFound, front: 38249220993 }));
+  const saved = S.createStore(storage).get('kob');
+  assert.equal(saved.pressing.front, '38249220993');
+  assert.equal(V.shownFront(saved), '38249220993');
+  assert.equal(saved.updatedAt, at(1), 'not a change you made');
+  assert.equal(saved.coverColor, null, 'the color of the cover no longer shown is dropped');
+
+  store.setCoverColor('kob', 'rgb(9 9 9)');
+  assert.equal(store.get('kob').coverColor, null, 'a color read from the album cover is ignored now');
+  store.setCoverColor('kob', 'rgb(4 5 6)', '38249220993');
+  assert.equal(store.get('kob').coverColor, 'rgb(4 5 6)');
+});
+
+test('choosing the album cover over the pressing\'s is your own change, and reads the cover color again', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(at(1)) });
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  store.add({ ...kindOfBlue, pressing: lookedUp({ front: '777' }) });
+  assert.equal(store.get('kob').albumCover, false, 'the pressing\'s cover by default');
+  assert.equal(V.shownFront(store.get('kob')), '777');
+  store.setCoverColor('kob', 'rgb(4 5 6)', '777');
+
+  t.mock.timers.setTime(Date.parse(at(2)));
+  const album = store.update('kob', { albumCover: true });
+  assert.equal(V.shownFront(album), null);
+  assert.equal(album.coverColor, null);
+  assert.equal(album.updatedAt, at(2), 'your choice syncs as a change');
+  assert.equal(S.createStore(storage).get('kob').albumCover, true, 'saved');
+
+  const copy = S.createStore(S.memoryStorage());
+  restore(copy, store.exportJSON());
+  assert.equal(copy.get('kob').albumCover, true, 'in a backup');
+  assert.equal(copy.get('kob').pressing.front, '777');
+  assert.equal(S.cleanRecord({ ...kindOfBlue, albumCover: 'yes' }).albumCover, false);
+  assert.equal(store.update('kob', { notes: 'Mint' }).albumCover, true, 'kept through other edits');
+});
+
+test('a merge brings a front cover looked up on the other device along, without making the record newer', () => {
+  const base = { ...kindOfBlue, format: 'LP', addedAt: at(1) };
+  // The phone picked the pressing before the app kept front covers and read the album cover's color.
+  // The computer looked up the pressing's front since. The phone's later note wins the record.
+  const phone = syncState({ records: [{ ...base, notes: 'Mint', pressing: lookedUp({ label: labelFound }), coverColor: 'rgb(1 2 3)', updatedAt: at(3) }] });
+  const computer = syncState({ records: [{ ...base, pressing: lookedUp({ label: labelFound, front: '777' }), updatedAt: at(2) }] });
+  const merged = S.mergeSyncStates(phone, computer);
+  const record = merged.records[0];
+  assert.equal(record.notes, 'Mint', 'your change wins');
+  assert.equal(record.updatedAt, at(3), 'the lookup is not a change');
+  assert.equal(record.pressing.front, '777', 'and the front comes along');
+  assert.equal(record.coverColor, null, 'the album cover\'s color no longer applies');
+  assert.deepEqual(S.mergeSyncStates(computer, phone), merged, 'either order');
+  assert.deepEqual(S.mergeSyncStates(merged, computer), merged, 'merging again');
+
+  // A front checked and found missing still counts as checked.
+  const none = syncState({ records: [{ ...base, pressing: lookedUp({ label: labelFound, front: null }), coverColor: 'rgb(1 2 3)', updatedAt: at(3) }] });
+  assert.equal(S.mergeSyncStates(none, phone).records[0].pressing.front, null);
+  assert.equal(S.mergeSyncStates(none, phone).records[0].coverColor, 'rgb(1 2 3)');
+});
+
 test('a second vinyl color is kept through saving, backups and sync, and choices without one still load', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse(at(1)) });
   const storage = S.memoryStorage();
@@ -1392,7 +1464,7 @@ test('one merge brings along both a pressing and genres looked up on the other d
 
 // ---------- Colored pressing finder ----------
 
-const redLook = { releaseId: 'rel-red', colors: ['#c8102e'], pattern: null, note: 'Red', about: '2024 · US · Dirty Hit', year: '2024', country: 'US' };
+const redLook = { releaseId: 'rel-red', colors: ['#c8102e'], pattern: null, note: 'Red', about: '2024 · US · Dirty Hit', year: '2024', country: 'US', front: true };
 const bleachers = (fields = {}) => ({ id: 'bl', artist: 'Bleachers', title: 'Bleachers', format: 'LP', releaseGroupId: 'rg-bl', addedAt: at(1), updatedAt: at(1), ...fields });
 
 test('the finder checks each album you haven\'t given a pressing or color, once', () => {
