@@ -326,7 +326,7 @@
 
   // ---------- Navigation ----------
 
-  const VIEWS = ['collection', 'add', 'random', 'discography', 'record', 'colors'];
+  const VIEWS = ['collection', 'add', 'random', 'discography', 'stats', 'record', 'colors'];
 
   // #wishlist is the Collection tab showing the wishlist instead of your records. #record/<id> is a
   // record's own page.
@@ -383,6 +383,7 @@
     if (view === 'collection') renderCollection();
     if (view === 'random') renderRandomFilters();
     if (view === 'discography') renderDiscoArtists();
+    if (view === 'stats') renderStats();
     if (view === 'record') renderRecordPage(true);
     if (view === 'colors') openColorFinder();
     window.scrollTo(0, scrollSpots.get(currentEntry) || 0);
@@ -2110,6 +2111,236 @@
     return copyText(lines.join('\n'), `Copied ${plural(lines.length, 'title')}`);
   }
 
+  // ---------- Stats ----------
+
+  /*
+   * The collection drawn as a colored record: one wedge per genre, artist or decade, from the label
+   * to the rim, with grooves pressed over them. The list beside it says the same in words, so no
+   * group is told apart by color alone. Tapping a wedge or its row selects it; tapping it again clears.
+   */
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const CHART_SIZE = 320;
+  const CHART_RIM = CHART_SIZE / 2 - 6;
+  const CHART_LABEL = CHART_RIM * 0.36;
+  const SLICE_GAP = 0.012; // radians of bare vinyl between two wedges
+  const SLICE_OUT = 7; // how far a selected wedge moves out from the middle
+  const STATS_MISSING = { genre: 'no genre', decade: 'no year' };
+
+  let statsSelected = null; // the key of the selected group, '' for the folded one, null for none
+  let statsHovered = null;
+  let statsMissingOpen = false;
+  let statsGroups = [];
+  const statsBy = () => {
+    const by = store.getPref('statsBy', 'genre');
+    return Alexandria.stats.VIEWS.includes(by) ? by : 'genre';
+  };
+
+  function svg(tag, attrs, ...children) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs || {})) {
+      if (value == null || value === false) continue;
+      if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+      else el.setAttribute(key, value === true ? '' : value);
+    }
+    el.append(...children.flat().filter((child) => child != null && child !== false));
+    return el;
+  }
+
+  // A ring segment around the middle of the chart, from angle a0 to a1 (radians, clockwise from the top).
+  function sector(r0, r1, a0, a1) {
+    const c = CHART_SIZE / 2;
+    const at = (r, a) => `${(c + r * Math.sin(a)).toFixed(2)} ${(c - r * Math.cos(a)).toFixed(2)}`;
+    const big = a1 - a0 > Math.PI ? 1 : 0;
+    return `M${at(r1, a0)}A${r1} ${r1} 0 ${big} 1 ${at(r1, a1)}L${at(r0, a1)}A${r0} ${r0} 0 ${big} 0 ${at(r0, a0)}Z`;
+  }
+
+  // Each group's color, as a CSS variable: the top six in order, and grey for the rest.
+  const sliceColor = (group, index) => (group.other ? 'var(--chart-other)' : `var(--chart-${index + 1})`);
+
+  const percentWords = (group) => (Alexandria.stats.percentText(group) === '<1%' ? 'less than 1 percent' : `${group.percent} percent`);
+  const groupLabel = (group) => `${group.name}, ${plural(group.count, 'record')}, ${percentWords(group)}`;
+  // What the label in the middle calls a group: short enough to fit.
+  function centerName(group, by) {
+    const name = group.other && by === 'artist' ? 'Everyone else' : group.name;
+    return name.length > 14 ? `${name.slice(0, 13).trim()}…` : name;
+  }
+
+  function statsChart(result) {
+    const c = CHART_SIZE / 2;
+    let angle = 0;
+    const wedges = result.groups.map((group, index) => {
+      const span = group.share * 2 * Math.PI;
+      const [a0, a1] = [angle + SLICE_GAP, angle + span - SLICE_GAP];
+      const middle = angle + span / 2;
+      angle += span;
+      const out = `translate(${(SLICE_OUT * Math.sin(middle)).toFixed(2)}px, ${(-SLICE_OUT * Math.cos(middle)).toFixed(2)}px)`;
+      return svg('path', {
+        class: 'slice',
+        d: sector(CHART_LABEL, CHART_RIM, a0, Math.max(a0 + 0.002, a1)),
+        style: `--slice: ${sliceColor(group, index)}; --out: ${out}`,
+        'data-key': group.key,
+        tabindex: '0',
+        role: 'button',
+        'aria-label': groupLabel(group),
+        onclick: () => selectGroup(group.key),
+        onkeydown: (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          selectGroup(group.key);
+        },
+        onpointerenter: (e) => hoverGroup(e, group.key),
+        onpointerleave: (e) => hoverGroup(e, null),
+      });
+    });
+    const grooves = [];
+    for (let r = CHART_LABEL + 6; r < CHART_RIM - 3; r += 4.2) grooves.push(svg('circle', { cx: c, cy: c, r: r.toFixed(1) }));
+    return svg('svg', { class: 'stats-chart', viewBox: `0 0 ${CHART_SIZE} ${CHART_SIZE}`, role: 'group', 'aria-label': `Records by ${result.view}` },
+      svg('defs', {}, svg('linearGradient', { id: 'stats-sheen', x1: '0', y1: '0', x2: '1', y2: '1' },
+        svg('stop', { offset: '0', 'stop-color': '#fff', 'stop-opacity': '0' }),
+        svg('stop', { offset: '.5', 'stop-color': '#fff', 'stop-opacity': '.03' }),
+        svg('stop', { offset: '1', 'stop-color': '#fff', 'stop-opacity': '0' }))),
+      svg('circle', { class: 'chart-vinyl', cx: c, cy: c, r: CHART_RIM }),
+      svg('g', { class: 'slices' }, wedges),
+      svg('g', { class: 'chart-grooves', 'aria-hidden': 'true' }, grooves),
+      svg('g', { class: 'chart-sheen', 'aria-hidden': 'true' },
+        svg('path', { d: sector(CHART_LABEL, CHART_RIM, -1.1, -0.35) }),
+        svg('path', { d: sector(CHART_LABEL, CHART_RIM, 2.05, 2.8) })),
+      svg('g', { class: 'chart-label', 'aria-hidden': 'true' },
+        svg('circle', { cx: c, cy: c, r: CHART_LABEL - 2 }),
+        svg('text', { class: 'chart-big', x: c, y: c - 2, 'text-anchor': 'middle' }),
+        svg('text', { class: 'chart-small', x: c, y: c + CHART_SIZE * 0.06, 'text-anchor': 'middle' }),
+        svg('circle', { class: 'chart-hole', cx: c, cy: c + CHART_SIZE * 0.095, r: 2.2 })));
+  }
+
+  function statsRow(group, index) {
+    const percent = Alexandria.stats.percentText(group);
+    return h('li', { style: `--slice: ${sliceColor(group, index)}` },
+      h('button', {
+        type: 'button',
+        class: 'stats-row',
+        'data-key': group.key,
+        'aria-label': groupLabel(group),
+        onclick: () => selectGroup(group.key),
+        onpointerenter: (e) => hoverGroup(e, group.key),
+        onpointerleave: (e) => hoverGroup(e, null),
+      },
+      h('span', { class: 'stats-dot', 'aria-hidden': 'true' }),
+      h('span', { class: 'stats-name' }, group.name, ' ', h('span', { class: 'muted' }, `· ${group.count}`)),
+      h('span', { class: 'stats-percent' }, percent),
+      h('span', { class: 'stats-bar', 'aria-hidden': 'true' }, h('i', { style: `width: ${Math.max(group.share * 100, 0.5)}%` }))));
+  }
+
+  // The records a view leaves out for having no genre or no year, under a quiet line that opens them.
+  function statsMissing(result) {
+    const missing = result.missing;
+    if (!missing.length || !STATS_MISSING[result.view]) return null;
+    const what = STATS_MISSING[result.view];
+    const line = `${plural(missing.length, 'record')} ${missing.length === 1 ? 'has' : 'have'} ${what} yet`;
+    const list = [...missing].sort(SORTS.artist);
+    return h('div', { class: 'stats-missing' },
+      h('button', {
+        type: 'button',
+        class: 'link small',
+        id: 'stats-missing-btn',
+        'aria-expanded': String(statsMissingOpen),
+        'aria-controls': 'stats-missing-list',
+        onclick: () => {
+          statsMissingOpen = !statsMissingOpen;
+          renderStats();
+          $('#stats-missing-btn').focus();
+        },
+      }, line),
+      h('ul', { class: 'records compact', id: 'stats-missing-list', hidden: !statsMissingOpen }, list.map((r) => recordRow(r, true))));
+  }
+
+  function renderStats() {
+    const records = store.all();
+    const by = statsBy();
+    for (const button of document.querySelectorAll('#stats-switch button')) button.setAttribute('aria-pressed', String(button.dataset.by === by));
+    $('#stats-switch').hidden = !records.length;
+    const body = $('#stats-body');
+    // Keep the keyboard on the same wedge or row when the collection changes underneath it.
+    const focused = document.activeElement && body.contains(document.activeElement) && document.activeElement.dataset.key != null
+      ? { key: document.activeElement.dataset.key, row: document.activeElement.classList.contains('stats-row') } : null;
+    if (!records.length) {
+      statsGroups = [];
+      body.replaceChildren(h('div', { class: 'empty' },
+        h('h2', {}, 'Nothing to count yet'),
+        h('p', { class: 'muted' }, 'Add records to your collection and they show up here.'),
+        h('a', { class: 'button primary', href: '#add' }, 'Add a record')));
+      return;
+    }
+    const result = Alexandria.stats.group(records, by);
+    statsGroups = result.groups;
+    if (!result.groups.some((g) => g.key === statsSelected)) statsSelected = null;
+    if (!result.groups.some((g) => g.key === statsHovered)) statsHovered = null;
+    const totals = Alexandria.stats.totals(records);
+    const fact = (n, word) => h('div', { class: 'stats-fact' }, h('b', {}, n), h('span', {}, word));
+    const chart = result.counted
+      ? h('div', { class: 'stats-chart-wrap' }, statsChart(result))
+      : h('p', { class: 'muted center stats-none' }, by === 'genre' ? 'None of your records has a genre yet.' : 'None of your records has a year yet.');
+    body.replaceChildren(h('div', { class: 'stats-layout' },
+      h('div', { class: 'card stats-chart-card' },
+        chart,
+        result.counted ? h('p', { class: 'stats-tip muted small', id: 'stats-tip', 'aria-live': 'polite' }) : null),
+      h('div', { class: 'stats-side' },
+        h('div', { class: 'card stats-list-card' },
+          result.counted ? h('ul', { class: 'stats-list', 'aria-label': `Records by ${by}` }, result.groups.map((g, i) => statsRow(g, i))) : null,
+          statsMissing(result)),
+        h('div', { class: 'stats-facts' },
+          fact(totals.records, totals.records === 1 ? 'record' : 'records'),
+          fact(totals.artists, totals.artists === 1 ? 'artist' : 'artists'),
+          fact(totals.genres, totals.genres === 1 ? 'genre' : 'genres')))));
+    paintStats();
+    if (focused) {
+      const again = [...body.querySelectorAll(focused.row ? '.stats-row' : '.slice')].find((el) => el.dataset.key === focused.key);
+      if (again) again.focus();
+    }
+  }
+
+  // Shows the selected group, or the one under the mouse: its wedge out, the others dimmed, its row
+  // highlighted, and its share in the middle of the record.
+  function paintStats() {
+    const shown = statsHovered ?? statsSelected;
+    const group = statsGroups.find((g) => g.key === shown);
+    const body = $('#stats-body');
+    for (const el of body.querySelectorAll('.slice, .stats-row')) {
+      const on = group && el.dataset.key === group.key;
+      el.classList.toggle('on', Boolean(on));
+      el.classList.toggle('dim', Boolean(group && !on));
+      el.setAttribute('aria-pressed', String(el.dataset.key === statsSelected));
+    }
+    const big = body.querySelector('.chart-big');
+    if (!big) return;
+    const counted = statsGroups.reduce((sum, g) => sum + g.count, 0);
+    big.textContent = group ? Alexandria.stats.percentText(group) : counted;
+    body.querySelector('.chart-small').textContent = group ? `${centerName(group, statsBy())} · ${group.count}` : counted === 1 ? 'record' : 'records';
+    const selected = statsGroups.find((g) => g.key === statsSelected);
+    $('#stats-tip').textContent = selected ? `${selected.name} is selected. Tap it again to clear` : 'Tap a slice or a row to see it on the record';
+  }
+
+  function selectGroup(key) {
+    statsSelected = statsSelected === key ? null : key;
+    statsHovered = null;
+    paintStats();
+  }
+
+  // Pointing at a wedge or row with a mouse shows it the way selecting it would, until the mouse leaves.
+  function hoverGroup(event, key) {
+    if (event.pointerType !== 'mouse') return;
+    statsHovered = key;
+    paintStats();
+  }
+
+  function setStatsBy(by) {
+    if (by === statsBy()) return;
+    store.setPref('statsBy', by);
+    statsSelected = null;
+    statsHovered = null;
+    statsMissingOpen = false;
+    renderStats();
+  }
+
   // ---------- Backup ----------
 
   function exportBackup() {
@@ -3174,6 +3405,7 @@
     paintPickCover();
     if (currentView() === 'discography') renderDiscoArtists();
     if (currentView() === 'record') renderRecordPage();
+    if (currentView() === 'stats') renderStats();
     $('#random-details').hidden = !(pickId && store.get(pickId));
     // Records waiting for a lookup, from a backup or an edit, start one. Not after an error, though:
     // that waits for "Try again".
@@ -3182,6 +3414,10 @@
     renderColorFinder();
     scheduleColorCheck(COLORS_AFTER_CHANGE_MS);
   });
+
+  for (const button of document.querySelectorAll('#stats-switch button')) {
+    button.addEventListener('click', () => setStatsBy(button.dataset.by));
+  }
 
   $('#sync-button').addEventListener('click', openSync);
   sync.onChange(renderSync);

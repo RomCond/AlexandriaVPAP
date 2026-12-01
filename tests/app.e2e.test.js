@@ -3132,3 +3132,141 @@ test('Scan my shelf sets the pressing of each record scanned, and offers to add 
     await browser.close();
   }
 });
+
+test('Stats shows the collection by genre, artist and decade, and a tap selects a slice', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const added = '2024-01-01T00:00:00.000Z';
+    let n = 0;
+    const record = (artist, genre, year) => ({ id: `st${++n}`, artist, title: `Album ${n}`, year, genre, format: 'LP', notes: '', addedAt: added, updatedAt: added });
+    const records = [
+      ...[1971, 1977, 1979, 1983, 1997, 2003].map((year) => record('Fleetwood Mac', 'Rock', year)),
+      ...[1993, 1995, 1997, 2000, 2001].map((year) => record('Radiohead', 'Alternative rock', year)),
+      ...[2014, 2017, 2021, 2024].map((year) => record('Bleachers', 'Indie', year)),
+      ...[2012, 2015, 2017].map((year) => record('Kendrick Lamar', 'Hip hop', year)),
+      record('Daft Punk', 'Electronic', 2013), record('Daft Punk', 'Electronic', 2001),
+      record('Miles Davis', 'Jazz', 1959), record('Miles Davis', 'Jazz', 1970),
+      record('Taylor Swift', 'Pop', 2020), record('Aretha Franklin', 'Soul', 1967), record('Joni Mitchell', 'Folk', 1971),
+      record('The Locals', '', 2019), // typed in by hand with no genre
+      record('Unknown Band', 'Rock', null), // no year
+    ];
+    const seed = (context) => context.addInitScript((saved) => {
+      // Once only, so a second tab and a reload keep what changed.
+      if (localStorage.getItem('alexandria.records.v1')) return;
+      localStorage.setItem('alexandria.records.v1', JSON.stringify(saved.records));
+      localStorage.setItem('alexandria.wishlist.v1', JSON.stringify(saved.wishes));
+    }, { records, wishes: [{ ...record('Wished For', 'Polka', 1990), id: 'wish1' }] });
+    const { context, page, errors } = await openApp(browser, { setup: seed, viewport: { width: 390, height: 844 } });
+    const rows = () => page.locator('.stats-row').evaluateAll((els) => els.map((el) => el.innerText.replace(/\s+/g, ' ').trim()));
+    const center = () => page.locator('.chart-label text').allTextContents();
+    const noSideScroll = async (where) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, `no sideways scroll on ${where}`);
+
+    await page.locator('.tabs a[href="#stats"]').waitFor();
+    assert.ok(await page.locator('.tabs').evaluate((el) => el.scrollWidth <= el.clientWidth), 'all five tabs fit a phone');
+    await openTab(page, 'stats');
+    assert.equal(await text(page, '#stats-heading'), 'Your shelf');
+    assert.equal(await page.getAttribute('#stats-switch [data-by="genre"]', 'aria-pressed'), 'true');
+
+    // Genre: the top six, the rest folded into one grey slice, and the record with no genre left out.
+    assert.deepEqual(await rows(), [
+      'Rock · 7 27%', 'Alternative rock · 5 19%', 'Indie · 4 15%', 'Hip hop · 3 12%', 'Electronic · 2 8%', 'Jazz · 2 8%', 'Other genres · 3 12%',
+    ]);
+    assert.equal(await page.locator('.slice').count(), 7);
+    assert.deepEqual(await center(), ['26', 'records']);
+    assert.equal(await page.getAttribute('.stats-row >> nth=0', 'aria-label'), 'Rock, 7 records, 27 percent');
+    assert.equal(await page.getAttribute('.slice >> nth=0', 'aria-label'), 'Rock, 7 records, 27 percent');
+    assert.equal(await page.locator('.slice >> nth=6').evaluate((el) => getComputedStyle(el).fill), await page.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--chart-other)';
+      document.body.append(probe);
+      return getComputedStyle(probe).color;
+    }), 'the folded slice is grey');
+    await noSideScroll('Stats by genre');
+    await assertNoJunkText(page, 'Stats');
+
+    // A tap on a slice moves it out, dims the rest, lights its row and puts its share in the middle.
+    await page.locator('.slice >> nth=0').click();
+    assert.deepEqual(await center(), ['27%', 'Rock · 7']);
+    assert.equal(await page.getAttribute('.slice >> nth=0', 'aria-pressed'), 'true');
+    assert.equal(await page.locator('.slice.dim').count(), 6);
+    assert.equal(await page.locator('.stats-row.on').innerText().then((t) => t.split('\n')[0].trim()), 'Rock · 7');
+    assert.match(await text(page, '#stats-tip'), /Rock is selected/);
+    // Another tap switches; a tap on the selected one clears.
+    await page.locator('.stats-row >> nth=1').click();
+    assert.deepEqual(await center(), ['19%', 'Alternative r… · 5']);
+    await page.locator('.stats-row >> nth=1').click();
+    assert.deepEqual(await center(), ['26', 'records']);
+    assert.equal(await page.locator('.slice.dim').count(), 0);
+    // The keyboard reaches the slices too.
+    await page.locator('.slice >> nth=2').focus();
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await center(), ['15%', 'Indie · 4']);
+    await page.keyboard.press(' ');
+    assert.deepEqual(await center(), ['26', 'records']);
+
+    // Artist, with a slice selected.
+    await page.click('#stats-switch [data-by="artist"]');
+    assert.deepEqual((await rows()).map((row) => row.replace(/ \d+%$/, '')), [
+      'Fleetwood Mac · 6', 'Radiohead · 5', 'Bleachers · 4', 'Kendrick Lamar · 3', 'Daft Punk · 2', 'Miles Davis · 2', 'Everyone else (5 artists) · 5',
+    ]);
+    assert.equal(await page.locator('.stats-missing').count(), 0, 'every record has an artist');
+    await page.locator('.slice >> nth=6').click();
+    assert.deepEqual(await center(), ['19%', 'Everyone else · 5']);
+    await noSideScroll('Stats by artist');
+
+    // Decade: newest first, the oldest folded into Older, and the record with no year left out.
+    await page.click('#stats-switch [data-by="decade"]');
+    assert.deepEqual((await rows()).map((row) => row.replace(/ · .*/, '')), ['2020s', '2010s', '2000s', '1990s', '1980s', '1970s', 'Older']);
+    assert.deepEqual(await center(), ['26', 'records'], 'switching clears the selection');
+    assert.equal(await text(page, '#stats-missing-btn'), '1 record has no year yet');
+    await noSideScroll('Stats by decade');
+
+    // The records with no genre are two taps from their editor.
+    await page.click('#stats-switch [data-by="genre"]');
+    assert.equal(await text(page, '#stats-missing-btn'), '1 record has no genre yet');
+    assert.equal(await page.locator('#stats-missing-list').isVisible(), false);
+    await page.click('#stats-missing-btn');
+    await page.locator('#stats-missing-list .record', { hasText: 'The Locals' }).click();
+    await page.locator('#edit-dialog[open]').waitFor();
+    await page.fill('#edit-genre', 'Indie');
+    await page.click('#edit-dialog button[value=save]');
+    // Pointing at a slice shows it like a tap would, so the mouse moves off the record first.
+    await page.mouse.move(0, 0);
+    // The chart counts it straight away, and the line is gone.
+    await page.waitForFunction(() => document.querySelector('.chart-big').textContent === '27');
+    assert.equal(await page.locator('.stats-missing').count(), 0);
+    assert.equal((await rows())[2], 'Indie · 5 19%');
+
+    // A change from somewhere else, here another tab, shows up without a tap.
+    const other = await context.newPage();
+    await other.goto(`${PAGE_URL}#collection`);
+    await other.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('alexandria.records.v1'));
+      saved.push({ id: 'st-new', artist: 'Lorde', title: 'Melodrama', year: 2017, genre: 'Pop', format: 'LP', notes: '', addedAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+      localStorage.setItem('alexandria.records.v1', JSON.stringify(saved));
+    });
+    await page.waitForFunction(() => document.querySelector('.chart-big').textContent === '28');
+    await other.close();
+    await shot(page, 'stats-phone');
+
+    // On a desktop the list sits beside the record with the totals under it.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const chartBox = await page.locator('.stats-chart-card').boundingBox();
+    const listBox = await page.locator('.stats-list-card').boundingBox();
+    assert.ok(listBox.x > chartBox.x + chartBox.width - 1, 'the list is beside the record');
+    assert.deepEqual(await page.locator('.stats-fact').evaluateAll((els) => els.map((el) => el.innerText.replace(/\s+/g, ' '))), ['28 records', '12 artists', '9 genres']);
+    await noSideScroll('Stats on a desktop');
+    await shot(page, 'stats-desktop');
+
+    // With nothing on the shelf there is no chart, just a plain line.
+    await page.evaluate(() => localStorage.setItem('alexandria.records.v1', '[]'));
+    await page.reload();
+    assert.equal(await page.locator('.stats-chart').count(), 0);
+    assert.equal(await page.locator('#stats-switch').isVisible(), false);
+    assert.match(await page.locator('#stats-body').innerText(), /Nothing to count yet/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});

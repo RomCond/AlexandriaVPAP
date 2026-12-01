@@ -13,6 +13,7 @@ The app used to be called Record Catalog.
 - **Pick one at random.** You can limit the pick to a format or an artist. The app avoids repeating any of your last five picks. The background behind the pick is a gradient from the main color of its cover, and the top of a record's edit screen uses the same gradient. The record beside the sleeve spins in its vinyl's color.
 - **Show the vinyl's color.** Pick your pressing from the album's vinyl pressings on MusicBrainz, or pick the color yourself. See [Vinyl colors and pressings](#vinyl-colors-and-pressings). For a whole collection, **Find colored pressings** lists only the albums that came out in color, and **Scan my shelf** sets each record's pressing from its barcode. See [Finding colored pressings](#finding-colored-pressings) and [Scan my shelf](#scan-my-shelf).
 - **See what you're missing.** Pick an artist, and the app compares their discography with your collection. It lists what you have and what you're missing, and **Copy list** puts the missing titles on your clipboard to take to the record store. Tap **Got it** when you find one, or **Wishlist** to save it for later. See [How the missing list works](#how-the-missing-list-works).
+- **See your shelf at a glance.** The Stats tab draws your collection as a colored record, split by genre, artist or decade. See [Stats](#stats).
 - **Keep a wishlist.** The Collection tab switches between your records and your wishlist. Tap **Got it** on a wishlist record to move it into your collection. Adding a record any other way also takes it off the wishlist.
 - **Sync between devices.** With a Firebase project set up, you sign in with Google and the same collection shows on your phone and your computer. The owner can pause sync for everyone. See [Sync between devices](#sync-between-devices).
 
@@ -168,6 +169,14 @@ The app looks up genres in the background, one record a second or so, a moment a
 
 To choose a record's genre yourself, tap the record and type it in **Genre**, or tap one of the genres MusicBrainz has for it. Your choice wins over MusicBrainz's. Leave the field empty to use MusicBrainz's top genre again. Your choice syncs like any other change. Genres looked up in the background sync too, but never count as a change, so they never undo an edit you made on another device. Backups include both.
 
+## Stats
+
+The Stats tab shows your collection as a record, with one colored wedge per group from the label to the rim. The switch at the top groups records by genre, artist or decade. The six biggest genres or artists get their own colors, and the rest share one grey wedge. Decades run newest first, and the ones before the sixth share the grey wedge as Older. The list under the record, or beside it on a wider screen, gives each group's name, count and share, so no group is told apart by color alone. The label in the middle shows how many records are counted.
+
+Tap a wedge or its row to select it: the wedge moves out, the others dim, and the label shows its share. Tap it again to clear it. With a mouse, pointing at a wedge or a row shows the same. Wedges and rows can be reached with the keyboard too.
+
+Genres are the ones the collection sorts by. Records with no genre yet are left out of the genre chart, and records with no year are left out of the decade chart. A line under the list says how many, and tapping it lists them, so a tap on one opens it to fill in what's missing. Only the collection is counted, not the wishlist. The chart updates as soon as the collection changes, including changes that arrive through sync.
+
 ## How the missing list works
 
 1. The app finds the artist's studio albums on MusicBrainz with one search and lists them straight away.
@@ -200,6 +209,7 @@ index.html            page markup for every view
 css/styles.css        styles, light and dark
 js/vinyl.js           a disc's look: vinyl color from pressing notes, the label from a disc photo
 js/store.js           records, backups, caching, and the matching logic
+js/stats.js           groups the collection by genre, artist or decade for the Stats tab
 js/xlsx.js            reads the sheets of an Excel file
 js/musicbrainz.js     MusicBrainz and Cover Art Archive client, and the Discogs barcode lookup
 js/scanner.js         camera barcode reading, with a fallback reader from jsDelivr
