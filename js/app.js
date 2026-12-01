@@ -2197,7 +2197,7 @@
     return svg('svg', { class: 'stats-chart', viewBox: `0 0 ${CHART_SIZE} ${CHART_SIZE}`, role: 'group', 'aria-label': `Records by ${result.view}` },
       svg('defs', {}, svg('linearGradient', { id: 'stats-sheen', x1: '0', y1: '0', x2: '1', y2: '1' },
         svg('stop', { offset: '0', 'stop-color': '#fff', 'stop-opacity': '0' }),
-        svg('stop', { offset: '.5', 'stop-color': '#fff', 'stop-opacity': '.07' }),
+        svg('stop', { offset: '.5', 'stop-color': '#fff', 'stop-opacity': '.03' }),
         svg('stop', { offset: '1', 'stop-color': '#fff', 'stop-opacity': '0' }))),
       svg('circle', { class: 'chart-vinyl', cx: c, cy: c, r: CHART_RIM }),
       svg('g', { class: 'slices' }, wedges),
