@@ -2392,7 +2392,7 @@ test('uses Unbounded and Inter, and follows the phone\'s light or dark setting',
         return { record: getComputedStyle(roof).fill, blue: getComputedStyle(beam).fill };
       });
       assert.deepEqual(logoColors, colorScheme === 'dark'
-        ? { record: 'rgb(44, 52, 73)', blue: 'rgb(110, 146, 255)' }
+        ? { record: 'rgb(20, 25, 39)', blue: 'rgb(110, 146, 255)' }
         : { record: 'rgb(26, 31, 44)', blue: 'rgb(91, 133, 255)' });
       assert.equal(await page.locator('#logo-record rect[height="10"]').count(), 4, 'four columns');
       const paints = await page.locator('#logo-record *').evaluateAll((els) => els.flatMap((el) => [getComputedStyle(el).fill, getComputedStyle(el).stroke]));

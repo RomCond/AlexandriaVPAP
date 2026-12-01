@@ -18,7 +18,7 @@ The app used to be called Record Catalog.
 
 The colors are electric blue on cool white, or near-black in dark mode. The app follows the phone's light or dark setting. The name and headings use Unbounded and text uses Inter, both from Google Fonts. Without a connection, they fall back to the system font.
 
-The logo is the Temple: half a vinyl record as the roof of a library front with four columns. The header draws it with the page's colors, so it follows dark mode. The building is a soft blue and the record stays dark, with no white anywhere. The tab icon is the same drawing with its own light and dark colors, and the home-screen icon is the temple on the app's dark background. `node icons/brand-icons.js` draws the tab icon, the home-screen and install icons and the link preview image again from the logo.
+The logo is the Temple: half a vinyl record as the roof of a library front with four columns. The header draws it with the page's colors, so it follows dark mode. The building is a soft blue and the record stays dark, with a faint blue rim along its top edge and no white anywhere. The tab icon is the same drawing with its own light and dark colors, and the home-screen icon is the temple on the app's dark background. `node icons/brand-icons.js` draws the tab icon, the home-screen and install icons and the link preview image again from the logo.
 
 ## Running it
 

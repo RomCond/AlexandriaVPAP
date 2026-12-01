@@ -19,7 +19,7 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 
 // The logo's colors. The building is a soft blue; the record stays dark. There is no white.
-const DARK = { record: '#2c3449', groove: '#414b66', blue: '#6e92ff' };
+const DARK = { record: '#141927', groove: '#262e45', blue: '#6e92ff' };
 const LIGHT = { record: '#1a1f2c', groove: '#2c3244', blue: '#5b85ff' };
 // The tab icon's record is lighter in dark mode so it shows on a dark tab bar at 16px.
 const FAVICON_DARK = { record: '#3b4560', groove: '#55607e', blue: '#6e92ff' };
@@ -28,7 +28,8 @@ const TILE = '#10131c'; // the app's dark surface, behind the home-screen icon
 
 /*
  * The Temple in a 32 x 32 viewBox: half a record with two grooves, a label and a spindle, over a
- * beam, four columns with slim capitals and bases, and a floor. It spans x 2 to 30 and y 2 to 30.
+ * beam, four columns with slim capitals and bases, and a floor. A faint blue rim traces the top
+ * edge of the record so it keeps its shape on a dark background. It spans x 2 to 30 and y 2 to 30.
  * Straight edges fall on whole units, so the tab icon is sharp at 32px and close to it at 16px.
  * `c` maps record, groove and blue to colors, either values or var(...) references.
  */
@@ -46,7 +47,8 @@ function temple(c, { id = 'temple-roof', groupId } = {}) {
     `<g clip-path="url(#${id})" fill="none" ${stroke(c.groove)} stroke-width=".5"><circle cx="16" cy="13" r="6.6"/><circle cx="16" cy="13" r="8.8"/></g>` +
     `<g ${fill(c.blue)}><path d="M12 13A4 4 0 0 1 20 13Z"/>` +
     `<rect x="3" y="14" width="26" height="2" rx=".4"/>${columns}<rect x="2" y="28" width="28" height="2" rx=".4"/></g>` +
-    `<circle cx="16" cy="12.4" r=".6" ${fill(c.record)}/></g>`;
+    `<circle cx="16" cy="12.4" r=".6" ${fill(c.record)}/>` +
+    `<path d="M5.3 13A10.7 10.7 0 0 1 26.7 13" fill="none" ${stroke(c.blue)} stroke-width=".6" stroke-opacity=".45" stroke-linecap="round"/></g>`;
 }
 
 // A square icon: the Temple centred on the dark tile. `side` is the square's width in logo units;
