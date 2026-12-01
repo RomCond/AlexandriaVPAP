@@ -46,7 +46,8 @@
         <a href="#collection">Collection <span class="count" id="nav-count">0</span></a>
         <a href="#add">Add</a>
         <a href="#random">Random</a>
-        <a href="#discography">Discography</a>
+        <a href="#discography"><span class="tab-full">Discography</span><span class="tab-short" aria-hidden="true">Discog.</span></a>
+        <a href="#stats">Stats</a>
       </nav>
       <!-- Sync between devices. Hidden until sync is set up and turned on in js/sync-config.js. -->
       <button type="button" class="sync-button" id="sync-button" aria-haspopup="dialog" aria-controls="sync-dialog" aria-label="Sync" hidden>
@@ -235,6 +236,17 @@
       </div>
     </section>
 
+    <!-- Stats: the collection as a record, split by genre, artist or decade -->
+    <section id="view-stats" class="view" aria-labelledby="stats-heading" hidden>
+      <h1 id="stats-heading" class="view-title">Your shelf</h1>
+      <div class="segmented stats-switch" id="stats-switch" role="group" aria-label="Group records by">
+        <button type="button" data-by="genre">Genre</button>
+        <button type="button" data-by="artist">Artist</button>
+        <button type="button" data-by="decade">Decade</button>
+      </div>
+      <div id="stats-body"></div>
+    </section>
+
     <!-- The colored pressing finder: #colors, from Find colored pressings on the Collection page -->
     <section id="view-colors" class="view" aria-labelledby="colors-heading" hidden>
       <div id="colors-page"></div>
@@ -381,6 +393,7 @@
   <script src="js/xlsx.js"></script>
   <script src="js/vinyl.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/stats.js"></script>
   <script src="js/sync-config.js"></script>
   <script src="js/sync.js"></script>
   <script src="js/musicbrainz.js"></script>

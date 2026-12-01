@@ -36,6 +36,17 @@
   --logo-blue: #5b85ff;
   /* Links and small actions on the record page: the accent, and the pastel blue in dark mode. */
   --accent-text: #1f4dff;
+  /* The Stats chart: six colors in a fixed order, checked for color blindness, and a grey for the rest. */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-other: #8a92a6;
+  --chart-label: #ffffff;
+  --chart-rim: #2a3040;
+  --chart-groove: 0.14;
   color-scheme: light;
 }
 
@@ -64,6 +75,16 @@
     --logo-groove: #414b66;
     --logo-blue: #6e92ff;
     --accent-text: #9cb5ff;
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-3: #00a888;
+    --chart-4: #d28e05;
+    --chart-5: #e24d8b;
+    --chart-6: #0aac23;
+    --chart-other: #4a5168;
+    --chart-label: #1b2030;
+    --chart-rim: #1d2233;
+    --chart-groove: 0.22;
     color-scheme: dark;
   }
 }
@@ -272,9 +293,24 @@ a { color: var(--accent); }
 
 /* On a phone the tabs take their own row, so the sync button moves up beside the name. */
 @media (max-width: 640px) {
-  .tabs { order: 2; width: 100%; margin-left: 0; }
-  .tabs a { padding: 7px 6px; font-size: 0.82rem; }
+  .tabs { order: 2; width: 100%; margin-left: 0; gap: 2px; }
+  .tabs a { padding: 7px 4px; font-size: 0.82rem; }
   .sync-button { order: 1; margin-left: auto; }
+}
+
+/* Five tabs fit a narrow phone with Discography shortened. Screen readers still hear the full name. */
+.tab-short { display: none; }
+
+@media (max-width: 380px) {
+  .tab-short { display: inline; }
+  .tab-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 359px) {
@@ -830,11 +866,25 @@ details.card[open] > summary::before { content: "\2212"; }
   text-decoration: none;
 }
 
-.segmented a[aria-current="page"] {
+.segmented a[aria-current="page"],
+.segmented button[aria-pressed="true"] {
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow);
 }
+
+/* The same switch made of buttons, for choices that stay on one page. */
+.segmented button {
+  flex: 1;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.segmented button:hover { color: var(--ink); }
 
 /* Wishlist and Got it buttons stacked on each missing record */
 .actions {
@@ -2260,4 +2310,172 @@ button.swatch.auto:hover { background: var(--surface-2); }
     transition-duration: 0.01ms !important;
   }
   .disc-spin { animation: none !important; }
+}
+
+/* ---------- Stats ---------- */
+
+/* On a phone the record and its list read as one card; side by side from 760px. */
+.stats-layout {
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.stats-chart-card, .stats-list-card { box-shadow: none; }
+
+.stats-chart-card {
+  margin-bottom: 0;
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.stats-list-card {
+  padding-top: 0;
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.stats-chart-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 10px;
+}
+
+.stats-chart {
+  display: block;
+  width: 100%;
+  max-width: 330px;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-vinyl { fill: var(--vinyl); stroke: var(--chart-rim); stroke-width: 1; }
+.chart-grooves circle { fill: none; stroke: #000; stroke-opacity: var(--chart-groove); stroke-width: 1; }
+.chart-grooves, .chart-sheen, .chart-label { pointer-events: none; }
+.chart-sheen path { fill: url(#stats-sheen); }
+.chart-label circle { fill: var(--chart-label); }
+.chart-label .chart-hole { fill: var(--vinyl); }
+.chart-big { fill: var(--ink); font-family: var(--font-heading); font-size: 27px; font-weight: var(--heading-weight); }
+.chart-small { fill: var(--muted); font-family: var(--font-body); font-size: 13px; }
+
+.slice {
+  fill: var(--slice);
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.slice.on { transform: var(--out); }
+.slice.dim { opacity: 0.45; }
+.slice:focus-visible { stroke: var(--ink); stroke-width: 2.5; }
+
+.stats-tip {
+  margin: 2px 0 6px;
+  text-align: center;
+}
+
+.stats-none { padding: 32px 0 8px; }
+
+.stats-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats-list li + li { border-top: 1px solid var(--line); }
+
+.stats-row {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 9px 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+
+.stats-row:hover { background: transparent; }
+.stats-row.on { background: var(--surface-2); }
+.stats-row.dim .stats-dot, .stats-row.dim .stats-bar i { opacity: 0.45; }
+
+.stats-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--slice);
+}
+
+.stats-name { min-width: 0; overflow-wrap: anywhere; }
+.stats-name .muted { font-size: 0.85rem; }
+.stats-percent { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.stats-bar {
+  grid-column: 2 / 4;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+
+.stats-row.on .stats-bar { background: var(--bg); }
+
+.stats-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--slice);
+}
+
+.stats-missing { margin-top: 6px; text-align: center; }
+.stats-missing .link { color: var(--muted); font-weight: 400; text-decoration: underline; }
+.stats-missing .records { margin: 6px 0 0; padding: 0; list-style: none; text-align: left; }
+
+.stats-facts { display: none; }
+
+@media (min-width: 760px) {
+  .stats-layout {
+    display: grid;
+    box-shadow: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .stats-chart-card, .stats-list-card {
+    margin-bottom: 0;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .stats-chart { max-width: 380px; }
+
+  .stats-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .stats-fact {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .stats-fact b { display: block; font-family: var(--font-heading); font-size: 1.25rem; font-weight: var(--heading-weight); }
+  .stats-fact span { display: block; color: var(--muted); font-size: 0.8rem; }
+}
+
+@media (hover: hover) {
+  .stats-row:hover:not(.on) { background: color-mix(in srgb, var(--surface-2) 50%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slice { transition: none; }
 }
