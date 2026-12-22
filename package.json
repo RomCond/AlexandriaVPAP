@@ -2,7 +2,7 @@
   "name": "alexandria",
   "version": "0.1.0",
   "private": true,
-  "description": "Keep track of the records you own, pick one at random, and see what's missing from an artist's discography.",
+  "description": "Keep track of the records and CDs you own, pick one at random, and see what's missing from an artist's discography.",
   "scripts": {
     "start": "python3 -m http.server 8080",
     "test": "node --test tests/vinyl.test.js tests/store.test.js tests/musicbrainz.test.js tests/sync.test.js tests/stats.test.js",

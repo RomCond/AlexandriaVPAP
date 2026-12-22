@@ -24,7 +24,7 @@ const ROOT = path.join(__dirname, '..');
 const TYPES = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.txt': 'text/plain',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp', '.wasm': 'application/wasm', '.txt': 'text/plain',
 };
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
@@ -3622,6 +3622,152 @@ test('a CD\'s page and edit dialog talk about its edition, and have no vinyl col
     // From one CD's page, the switch goes back to the list
     await pickMedium(page, 'Vinyl');
     await page.locator('#collection-summary', { hasText: '1 record by 1 artist' }).waitFor();
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// Holds the opening still at `ms`, so it can be measured. The first call has to come before it ends.
+const holdCase = (page, ms) => page.evaluate((time) => {
+  window.held = window.held || document.querySelector('.cd').getAnimations({ subtree: true }).filter((animation) => !(animation instanceof CSSTransition));
+  for (const animation of window.held) {
+    animation.pause();
+    animation.currentTime = time;
+  }
+  return window.held.length;
+}, ms);
+const boxOf = (page, selector) => page.locator(`${selector}:visible`).first().evaluate((el) => {
+  const { left, right, top, bottom, width } = el.getBoundingClientRect();
+  return { left, right, top, bottom, width };
+});
+const oneCd = { records: [{ ...bothMedia.records[2], id: 'okc-cd', format: 'CD' }] };
+
+test('a CD on Random opens its case, lets the disc out and keeps it turning, inside the card at every width', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, coverCalls } = await openApp(browser, { viewport: { width: 360, height: 780 }, setup: withCollection(oneCd) });
+    await openTab(page, 'random');
+    for (const width of [360, 320, 1280]) {
+      await page.setViewportSize({ width, height: 780 });
+      await page.evaluate(() => {
+        window.held = null;
+        document.querySelector('#spin-btn').click();
+      });
+      assert.ok(await holdCase(page, 0) > 0, 'it moves');
+      const [card, shut] = [await boxOf(page, '.random-card'), await boxOf(page, '.cd-tray')];
+      const inTray = await boxOf(page, '.cd-disc');
+      assert.ok(inTray.left > shut.left && inTray.right < shut.right, 'the disc starts in the case');
+      let widest = 0;
+      for (let ms = 0; ms <= 2400; ms += 60) {
+        await holdCase(page, ms);
+        for (const part of ['.cd-face', '.cd-face.inside', '.cd-disc', '.cd-tray']) {
+          const box = await boxOf(page, part);
+          assert.ok(box.left >= card.left && box.right <= card.right && box.top >= card.top, `${part} stays inside the card ${ms} ms in at ${width}px`);
+          if (part === '.cd-face') widest = Math.max(widest, (await boxOf(page, '.cd-tray')).left - box.left);
+        }
+      }
+      assert.ok(widest > shut.width * 0.4, `the lid swings open, ${Math.round(widest)}px past the tray`);
+      const [disc, tray] = [await boxOf(page, '.cd-disc'), await boxOf(page, '.cd-tray')];
+      assert.ok(disc.right > tray.right + disc.width * 0.3, 'the disc ends beside the case');
+    }
+    // The disc has the cover printed on it, with no download of its own
+    await page.locator('.cd-turn img.shown').waitFor();
+    assert.deepEqual(coverCalls.filter((url) => url.endsWith('front-500')).length, 1);
+    // Left to run, the disc still turns once the case is shut
+    await page.evaluate(() => document.querySelector('#spin-btn').click());
+    const turn = () => page.locator('.cd-turn').evaluate((el) => getComputedStyle(el).transform);
+    await page.waitForTimeout(2600);
+    const before = await turn();
+    await page.waitForTimeout(150);
+    assert.notEqual(await turn(), before);
+    assert.ok(await page.locator('#spin-sleeve').isHidden() && await page.locator('#spin-disc').isHidden());
+    await shot(page, 'cd-06-random');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('with reduced motion a CD\'s case goes straight to rest, with the disc out and still', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', setup: withCollection(oneCd) });
+    const resting = async (where) => {
+      const [disc, tray] = [await boxOf(page, '.cd-disc'), await boxOf(page, '.cd-tray')];
+      assert.ok(disc.right > tray.right + disc.width * 0.3, `the disc is out at once ${where}`);
+      const turn = () => page.locator('.cd-turn:visible').evaluate((el) => getComputedStyle(el).transform);
+      const before = await turn();
+      await page.waitForTimeout(200);
+      assert.equal(await turn(), before, `and still ${where}`);
+    };
+    await openTab(page, 'random');
+    await page.click('#spin-btn');
+    await resting('on Random');
+    await page.click('#random-details');
+    await page.locator('#record-art .cd').waitFor();
+    await resting('on its page');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a CD\'s page opens the case once while it fills in, and a tap puts the disc away, then shows it alone', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, hold } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection(oneCd) });
+    let release;
+    hold.details = new Promise((resolve) => { release = resolve; });
+    await page.goto(`${PAGE_URL}#record/okc-cd`);
+    const art = page.locator('#record-art');
+    await art.locator('.cd').waitFor();
+    assert.equal(await art.getAttribute('aria-label'), 'Artwork: the case with the disc out. Press to put the disc back in the case.');
+    const opening = () => page.locator('.cd-turn').evaluate((el) => el.getAnimations().map((animation) => Math.round(animation.startTime)));
+    await page.waitForFunction(() => document.querySelector('.cd-turn').getAnimations().length > 0);
+    const started = await opening();
+    release();
+    await page.locator('.record-tracks .loading-note').waitFor({ state: 'detached' });
+    assert.equal(started.length, 2);
+    assert.ok((await opening()).every((time) => started.includes(time)), 'the page drew again without starting the case over');
+
+    // The three states, as a record's artwork has them
+    const places = async () => {
+      await page.waitForTimeout(750);
+      const [stage, disc, tray] = [await boxOf(page, '#record-art'), await boxOf(page, '.cd-disc'), await boxOf(page, '.cd-tray')];
+      return { inside: disc.left >= tray.left && disc.right <= tray.right, centered: Math.abs((disc.left + disc.right) - (stage.left + stage.right)) < 3, gone: tray.top > disc.top + disc.width * 0.5 };
+    };
+    await art.click();
+    assert.deepEqual(await places(), { inside: true, centered: false, gone: false }, 'the disc is in the case');
+    await art.click();
+    assert.deepEqual(await places(), { inside: true, centered: true, gone: true }, 'the case slid away');
+    assert.equal(await art.getAttribute('aria-label'), 'Artwork: the disc. Press to show the case and the disc together.');
+    await art.click();
+    assert.deepEqual(await places(), { inside: false, centered: false, gone: false }, 'both again');
+    await shot(page, 'cd-07-page');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('CDs in the cover grid sit in a case, all from one image', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection(bothMedia) });
+    const cases = page.locator('#collection-list .cd-closed');
+    assert.equal(await cases.count(), 2);
+    assert.equal(await page.locator('#collection-list .cd-closed svg').count(), 0);
+    const images = await cases.evaluateAll((els) => [...new Set(els.map((el) => getComputedStyle(el, '::after').backgroundImage))]);
+    assert.equal(images.length, 1);
+    assert.match(images[0], /icons\/cd\/closed\.webp/);
+    // On All, a case and a sleeve side by side stand on the same line
+    const aja = await page.locator('#collection-list .tile', { hasText: 'Aja' }).evaluateAll((els) => els.map((el) => el.querySelector('.cd-closed, .cover').getBoundingClientRect().bottom));
+    assert.ok(Math.abs(aja[0] - aja[1]) < 1, `${aja}`);
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

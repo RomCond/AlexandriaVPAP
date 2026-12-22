@@ -14,7 +14,7 @@ Written 15 November 2026, before any sync code existed. Prices and limits come f
 | Wishlist | `alexandria.wishlist.v1` | Yes | **Got it** moves a wish into the collection, so the two lists change together. |
 | Vinyl confirmations | `alexandria.confirmed.v2` | Yes | You typed them in, and nothing can rebuild them. Backups already carry them. |
 | Pending lookups | The `pendingLookup` flag on each record, and the `lookup` preference | The flag syncs. The `lookup` preference stays. | The flag is part of the record, so the other device shows the record as still waiting. The `lookup` preference holds this device's import panel, with its progress and the records it could not match. |
-| Preferences | `alexandria.prefs.v1` | No | `collectionView`, `sort`, `addFormat`, `vinylOnly`, `discoTypes` and `smallRecords` set how you browse on one screen. A phone shows covers three across, and a PC may show the list. |
+| Preferences | `alexandria.prefs.v1` | No | `collectionView`, `sort`, `medium`, `lastMedium`, `addFormat`, `addFormatCd`, `vinylOnly`, `discoTypes` and `smallRecords` set how you browse on one screen. A phone shows covers three across, and a PC may show the list. |
 | Discography cache | `alexandria.discographies.v7` | No | It is a copy of public MusicBrainz data. Each device fetches it again when needed, and it expires after a week. It is also the largest item in storage. |
 
 One preference could follow you. `smallRecords`, the **Include 45s and 10" records** setting, says what you collect rather than how you browse. It stays on each device by default, as the section on [two defaults you can change](#two-defaults-you-can-change) explains.
@@ -40,7 +40,7 @@ Saving one device's whole list over the other's loses records. Before iteration 
 The merge follows these rules:
 
 1. Each record and wish carries `updatedAt`, the time it last changed. When both devices hold a copy, the newer copy wins, as a whole record. A record saved before `updatedAt` existed counts from its `addedAt`.
-2. A delete leaves a marker with the id and the time. Removing a wish, getting a wish and taking back a vinyl confirmation leave one too. The marker beats any copy that is not newer than it, so the other device does not bring the record back. An edit made after the delete wins and brings the record back. A delete and an edit at the same moment count as a delete.
+2. A delete leaves a marker with the id and the time. Removing a wish, getting a wish and taking back a confirmation leave one too. The marker beats any copy that is not newer than it, so the other device does not bring the record back. An edit made after the delete wins and brings the record back. A delete and an edit at the same moment count as a delete.
 3. You still keep one copy per album. If both devices add the same album while apart, the merge keeps the copy added first and drops the other. Both devices pick the same copy, so they end up equal. Notes typed on the dropped copy go with it.
 4. A wish for an album you own leaves the wishlist, as it does today.
 5. Vinyl confirmations follow rules 1 and 2. Each one is a key that is on or off, with the time it changed. Confirmations saved before they had times count as older than any change.
@@ -60,7 +60,7 @@ The merge is safe to repeat. Merging the same two copies twice gives the same re
 Iteration 2 built the rules above in `js/store.js`, with no network code.
 
 - `S.mergeSyncStates(mine, theirs)` is the merge. It is a pure function of the two states.
-- `store.syncState()` returns the records, the wishlist, the vinyl confirmations with their times, and the deletion markers.
+- `store.syncState()` returns the records, the wishlist, the vinyl and CD confirmations with their times, and the deletion markers.
 - `store.applySyncState(theirs)` reads another device's state, merges it in, saves the result, and redraws the page only when something changed.
 - `store.reload()` reads the lists again. The app calls it when another tab saves.
 

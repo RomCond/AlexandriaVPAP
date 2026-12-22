@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 1250">
+<!-- A closed case for the cover grid, drawn over the cover: the tray seen through the hinge strip, and the lid. -->
+<defs>
+<linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.85"/><stop offset="0.35" stop-color="#fff" stop-opacity="0.25"/><stop offset="0.7" stop-color="#fff" stop-opacity="0.12"/><stop offset="1" stop-color="#fff" stop-opacity="0.5"/></linearGradient>
+<linearGradient id="glare" x1="0" y1="0" x2="0.72" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.26"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.07"/><stop offset="0.46" stop-color="#fff" stop-opacity="0"/><stop offset="0.78" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0.1"/></linearGradient>
+<linearGradient id="hinge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="0.2" stop-color="#fff" stop-opacity="0.04"/><stop offset="0.72" stop-color="#fff" stop-opacity="0.02"/><stop offset="0.9" stop-color="#fff" stop-opacity="0.2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<pattern id="ribs" y="88" width="150" height="20.8" patternUnits="userSpaceOnUse"><rect x="34" width="78" height="8" rx="4" fill="#fff" fill-opacity=".17"/><rect x="34" y="8" width="78" height="5" fill-opacity=".3"/></pattern>
+</defs>
+<path d="M16 0H179V1250H16A16 16 0 0 1 0 1234V16A16 16 0 0 1 16 0Z" fill="#8c95a6"/>
+<rect width="150" height="1250" fill-opacity=".18"/>
+<rect y="88" width="150" height="1082" fill="url(#ribs)"/>
+<rect x="148" width="5" height="1250" fill-opacity=".5"/>
+<rect x="153" width="4" height="1250" fill="#fff" fill-opacity=".2"/>
+<rect width="158" height="1250" rx="16" fill="url(#hinge)"/>
+<g fill="#fff" fill-opacity=".13" stroke="#fff" stroke-opacity=".4" stroke-width="4"><path transform="translate(480 26)" d="M-58 0A58 50 0 0 0 58 0Z"/><path transform="translate(1080 26)" d="M-58 0A58 50 0 0 0 58 0Z"/><path transform="translate(480 1224) scale(1 -1)" d="M-58 0A58 50 0 0 0 58 0Z"/><path transform="translate(1080 1224) scale(1 -1)" d="M-58 0A58 50 0 0 0 58 0Z"/><path d="M10 10h64v34a22 22 0 0 1-22 22H10Z"/><path d="M10 1240h64v-34a22 22 0 0 0-22-22H10Z"/></g>
+<rect x="5" y="5" width="1410" height="1240" rx="15" fill="url(#glare)" stroke="url(#edge)" stroke-width="10"/>
+<rect x="19" y="19" width="1382" height="1212" rx="8" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="5"/>
+</svg>

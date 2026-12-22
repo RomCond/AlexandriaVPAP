@@ -7,6 +7,7 @@
 
   const S = Alexandria.store;
   const V = Alexandria.vinyl;
+  const CD = Alexandria.cd;
   const mb = Alexandria.mb;
   const scanner = Alexandria.scanner;
   const store = S.createStore(browserStorage());
@@ -507,11 +508,24 @@
           h('span', { class: 'record-meta' }, meta(showArtist && record.artist, record.year, formatText(record))))));
   }
 
+  // A CD's cover in a closed case.
+  function closedCase(record) {
+    const box = h('div', { class: 'cd-closed', 'aria-hidden': 'true' }, cover(record, 'grid'));
+    if (markOf(record)) box.append(h('span', { class: 'medium-mark', 'data-medium': 'cd' }));
+    return box;
+  }
+
+  // Puts a CD's cover on the case that opens, on Random and its page.
+  function paintCase(cd, record) {
+    CD.setArt(cd, cover(record, 'lg'));
+    cd.dataset.cover = coverUrl(record, 500) || '';
+  }
+
   // A record in the cover view: its cover, with the title and artist underneath.
   function recordTile(record) {
     return h('li', {},
       h('button', { type: 'button', class: 'tile', onclick: () => openEditor(record.id) },
-        markedCover(record, 'grid'),
+        S.mediumOf(record) === 'cd' ? closedCase(record) : markedCover(record, 'grid'),
         h('span', { class: 'tile-title' }, record.title),
         h('span', { class: 'tile-artist' }, record.artist),
         markOf(record) && h('span', { class: 'visually-hidden' }, markOf(record))));
@@ -642,10 +656,10 @@
       sections.get(key).push(record);
     }
     const row = wishlistMode ? (r) => wishRow(r, true) : view === 'grid' ? recordTile : (r) => recordRow(r, true);
-    const listClass = wishlistMode ? 'results card' : view === 'grid' ? 'tiles' : 'records compact card';
+    const listClass = (group) => (wishlistMode ? 'results card' : view !== 'grid' ? 'records compact card' : mediaOf(group).length > 1 ? 'tiles mixed' : 'tiles');
     target.replaceChildren(...[...sections].map(([key, group]) => h('section', { class: 'shelf-section', 'data-section': key },
       key ? h('h2', { class: 'section-title' }, key) : null,
-      h('ul', { class: listClass }, group.map(row)))));
+      h('ul', { class: listClass(group) }, group.map(row)))));
     // The letters down the side are for long lists in alphabetical order.
     renderRail(!wishlistMode && list.length > 20 && (sort === 'artist' || sort === 'title') ? [...sections.keys()] : []);
   }
@@ -1343,6 +1357,7 @@
     const records = shown(store.all());
     const current = pickId && store.get(pickId);
     if (current && !shown([current]).length) clearPick();
+    if (!pickId && $('#spin-stage').dataset.medium !== (chosen === 'cd' ? 'cd' : 'vinyl')) showBlank();
     $('#spin-btn').textContent = pickId ? 'Pick another' : `Pick ${wordFor(records) === 'album' ? 'an' : 'a'} ${wordFor(records)}`;
     const select = $('#random-artist');
     const previous = select.value;
@@ -1351,10 +1366,32 @@
     select.value = artists.some((a) => a.key === previous) ? previous : '';
   }
 
+  // The stage holds a sleeve and its record, or a CD's case.
+  function setStage(medium) {
+    const cd = medium === 'cd';
+    $('#spin-stage').dataset.medium = medium;
+    $('#spin-disc').hidden = cd;
+    $('#spin-sleeve').hidden = cd;
+    $('#spin-case').hidden = !cd;
+    if (pickCase) CD.stop(pickCase);
+    pickCase = null;
+    $('#spin-case').replaceChildren();
+  }
+
+  // Before the first pick: a blank sleeve, or a blank case when the switch says CD.
+  function showBlank() {
+    const blank = () => h('span', { class: 'sleeve-empty' }, '?');
+    setStage(chosen === 'cd' ? 'cd' : 'vinyl');
+    $('#spin-sleeve').replaceChildren(blank());
+    if (chosen !== 'cd') return;
+    const cd = CD.draw({});
+    CD.setArt(cd, blank());
+    $('#spin-case').append(cd);
+  }
+
   function clearPick() {
     pickId = null;
     delete $('#spin-sleeve').dataset.cover;
-    $('#spin-sleeve').replaceChildren(h('span', { class: 'sleeve-empty' }, '?'));
     V.renderDisc($('#spin-disc'), V.discLook({}), '');
     $('#view-random .random-card').classList.remove('has-album');
     $('#spin-stage').style.removeProperty('--label');
@@ -1381,10 +1418,16 @@
   }
 
   let pickId = null;
+  let pickCase = null; // the case on the stage, when the pick is a CD
 
   function showPick(record) {
     const stage = $('#spin-stage');
     pickId = record.id;
+    setStage(S.mediumOf(record));
+    if (S.mediumOf(record) === 'cd') {
+      pickCase = CD.draw(record);
+      $('#spin-case').append(pickCase);
+    }
     paintPickDisc();
     fillPressing(record);
     delete $('#spin-sleeve').dataset.cover;
@@ -1392,6 +1435,7 @@
     stage.classList.remove('spinning');
     void stage.offsetWidth; // restart the animation
     stage.classList.add('spinning');
+    if (pickCase) CD.open(pickCase);
     $('#spin-meta').replaceChildren(
       h('h2', { class: 'pick-title' }, record.title),
       h('p', { class: 'pick-artist' }, record.artist),
@@ -1405,7 +1449,7 @@
   // label color, the label takes the cover's color through --label, which showPick sets.
   function paintPickDisc() {
     const record = pickId && store.get(pickId);
-    if (record) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
+    if (record && !pickCase) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
   }
 
   // The pick's sleeve, drawn again when the cover it shows changes, as when its pressing's own front
@@ -1421,7 +1465,8 @@
     const stage = $('#spin-stage');
     stage.style.setProperty('--label', labelColor(record));
     tintWithAlbum($('#view-random .random-card'), record, (color) => stage.style.setProperty('--label', color));
-    sleeve.replaceChildren(cover(record, 'lg'));
+    if (pickCase) paintCase(pickCase, record);
+    else sleeve.replaceChildren(cover(record, 'lg'));
   }
 
   // ---------- Record page ----------
@@ -1457,7 +1502,8 @@
 
   // What the page knows about the record on screen. art is the artwork's state: 'out' (the sleeve
   // with the disc out), 'cover' (the disc back in the sleeve) or 'disc' (the sleeve gone).
-  const detail = { id: null, key: undefined, art: 'out', creditsOpen: false, state: null, controller: null };
+  // caseArt is a CD's artwork button, kept while the page draws again so the case doesn't open twice.
+  const detail = { id: null, key: undefined, art: 'out', caseArt: null, creditsOpen: false, state: null, controller: null };
   const ART_NEXT = { out: 'cover', cover: 'disc', disc: 'out' };
   const artLabel = (record) => {
     const [case_, disc] = S.mediumOf(record) === 'cd' ? ['case', 'disc'] : ['sleeve', 'record'];
@@ -1472,7 +1518,13 @@
     stopDetails();
     detail.id = null;
     detail.key = undefined;
+    dropCase();
     $('#record-glow').hidden = true;
+  }
+
+  function dropCase() {
+    if (detail.caseArt) CD.stop(detail.caseArt);
+    detail.caseArt = null;
   }
 
   function stopDetails() {
@@ -1604,21 +1656,38 @@
   // The artwork: the sleeve with the disc out beside it. A tap puts the disc back in the sleeve, the
   // next one slides the sleeve away and leaves the disc, and the next brings both back.
   function recordArt(record) {
-    const disc = h('div', { class: 'art-disc vinyl-disc' }, h('div', { class: 'disc-spin' }, h('div', { class: 'disc-label' })));
-    V.renderDisc(disc, V.discLook(record), record.id);
-    const art = h('button', {
+    const button = (className, ...children) => h('button', {
       type: 'button',
-      class: 'record-art',
+      class: `record-art${className}`,
       id: 'record-art',
       'data-art': detail.art,
       'aria-label': artLabel(record),
       onclick: (e) => {
         detail.art = ART_NEXT[detail.art];
+        if (detail.caseArt) CD.settle(detail.caseArt);
         e.currentTarget.dataset.art = detail.art;
         e.currentTarget.setAttribute('aria-label', artLabel(record));
       },
-    }, disc, h('div', { class: 'art-sleeve' }, cover(record, 'lg')));
-    return art;
+    }, ...children);
+    if (S.mediumOf(record) === 'cd') return caseArt(record, button);
+    dropCase();
+    const disc = h('div', { class: 'art-disc vinyl-disc' }, h('div', { class: 'disc-spin' }, h('div', { class: 'disc-label' })));
+    V.renderDisc(disc, V.discLook(record), record.id);
+    return button('', disc, h('div', { class: 'art-sleeve' }, cover(record, 'lg')));
+  }
+
+  // A CD's case opens as its page does. The same one stays while the page fills in, and changes its
+  // cover in place when the edition's own is found.
+  function caseArt(record, button) {
+    if (!detail.caseArt) {
+      const cd = CD.draw(record);
+      detail.caseArt = button(' cd-art', cd);
+      paintCase(cd, record);
+      requestAnimationFrame(() => detail.caseArt && detail.caseArt.contains(cd) && CD.open(cd));
+    }
+    const cd = detail.caseArt.firstElementChild;
+    if (cd.dataset.cover !== (coverUrl(record, 500) || '')) paintCase(cd, record);
+    return detail.caseArt;
   }
 
   // The vinyl as you'd describe it: the pressing's note, like "Blue marbled", or the color you picked.
@@ -1845,6 +1914,7 @@
     if (entering || detail.id !== id) {
       detail.id = id;
       detail.art = 'out';
+      dropCase();
       detail.creditsOpen = false;
       detail.key = undefined;
       if (!isWish) fillPressing(record);
@@ -2322,8 +2392,9 @@
 
   /*
    * The collection drawn as a colored record: one wedge per genre, artist or decade, from the label
-   * to the rim, with grooves pressed over them. The list beside it says the same in words, so no
-   * group is told apart by color alone. Tapping a wedge or its row selects it; tapping it again clears.
+   * to the rim, with grooves pressed over them. With only CDs it's a silver disc instead, with the
+   * wedges printed on it. The list beside it says the same in words, so no group is told apart by
+   * color alone. Tapping a wedge or its row selects it; tapping it again clears.
    */
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const CHART_SIZE = 320;
@@ -2373,8 +2444,10 @@
     return name.length > 14 ? `${name.slice(0, 13).trim()}…` : name;
   }
 
-  function statsChart(result) {
+  function statsChart(result, cd) {
     const c = CHART_SIZE / 2;
+    // A CD's print leaves its silver showing at the rim and around the middle.
+    const [inner, outer] = cd ? [CHART_LABEL + 5, CHART_RIM - 7] : [CHART_LABEL, CHART_RIM];
     let angle = 0;
     const wedges = result.groups.map((group, index) => {
       const span = group.share * 2 * Math.PI;
@@ -2384,7 +2457,7 @@
       const out = `translate(${(SLICE_OUT * Math.sin(middle)).toFixed(2)}px, ${(-SLICE_OUT * Math.cos(middle)).toFixed(2)}px)`;
       return svg('path', {
         class: 'slice',
-        d: sector(CHART_LABEL, CHART_RIM, a0, Math.max(a0 + 0.002, a1)),
+        d: sector(inner, outer, a0, Math.max(a0 + 0.002, a1)),
         style: `--slice: ${sliceColor(group, index)}; --out: ${out}`,
         'data-key': group.key,
         tabindex: '0',
@@ -2400,9 +2473,20 @@
         onpointerleave: (e) => hoverGroup(e, null),
       });
     });
+    const label = svg('g', { class: 'chart-label', 'aria-hidden': 'true' },
+      svg('circle', { cx: c, cy: c, r: CHART_LABEL - 2 }),
+      svg('text', { class: 'chart-big', x: c, y: c - 2, 'text-anchor': 'middle' }),
+      svg('text', { class: 'chart-small', x: c, y: c + CHART_SIZE * 0.06, 'text-anchor': 'middle' }),
+      cd ? null : svg('circle', { class: 'chart-hole', cx: c, cy: c + CHART_SIZE * 0.095, r: 2.2 }));
+    const box = { viewBox: `0 0 ${CHART_SIZE} ${CHART_SIZE}`, role: 'group', 'aria-label': `Your ${statsWord}s by ${result.view}` };
+    if (cd) {
+      return h('div', { class: 'stats-cd' },
+        svg('svg', { class: 'stats-chart', ...box }, svg('g', { class: 'slices' }, wedges), label),
+        h('div', { class: 'stats-cd-light', 'aria-hidden': 'true' }));
+    }
     const grooves = [];
     for (let r = CHART_LABEL + 6; r < CHART_RIM - 3; r += 4.2) grooves.push(svg('circle', { cx: c, cy: c, r: r.toFixed(1) }));
-    return svg('svg', { class: 'stats-chart', viewBox: `0 0 ${CHART_SIZE} ${CHART_SIZE}`, role: 'group', 'aria-label': `Your ${statsWord}s by ${result.view}` },
+    return svg('svg', { class: 'stats-chart', ...box },
       svg('defs', {}, svg('linearGradient', { id: 'stats-sheen', x1: '0', y1: '0', x2: '1', y2: '1' },
         svg('stop', { offset: '0', 'stop-color': '#fff', 'stop-opacity': '0' }),
         svg('stop', { offset: '.5', 'stop-color': '#fff', 'stop-opacity': '.03' }),
@@ -2413,11 +2497,7 @@
       svg('g', { class: 'chart-sheen', 'aria-hidden': 'true' },
         svg('path', { d: sector(CHART_LABEL, CHART_RIM, -1.1, -0.35) }),
         svg('path', { d: sector(CHART_LABEL, CHART_RIM, 2.05, 2.8) })),
-      svg('g', { class: 'chart-label', 'aria-hidden': 'true' },
-        svg('circle', { cx: c, cy: c, r: CHART_LABEL - 2 }),
-        svg('text', { class: 'chart-big', x: c, y: c - 2, 'text-anchor': 'middle' }),
-        svg('text', { class: 'chart-small', x: c, y: c + CHART_SIZE * 0.06, 'text-anchor': 'middle' }),
-        svg('circle', { class: 'chart-hole', cx: c, cy: c + CHART_SIZE * 0.095, r: 2.2 })));
+      label);
   }
 
   function statsRow(group, index) {
@@ -2486,7 +2566,7 @@
     const totals = Alexandria.stats.totals(records);
     const fact = (n, word) => h('div', { class: 'stats-fact' }, h('b', {}, n), h('span', {}, word));
     const chart = result.counted
-      ? h('div', { class: 'stats-chart-wrap' }, statsChart(result))
+      ? h('div', { class: 'stats-chart-wrap' }, statsChart(result, chosen === 'cd'))
       : h('p', { class: 'muted center stats-none' }, `None of your ${statsWord}s has a ${by === 'genre' ? 'genre' : 'year'} yet.`);
     body.replaceChildren(h('div', { class: 'stats-layout' },
       h('div', { class: 'card stats-chart-card' },
