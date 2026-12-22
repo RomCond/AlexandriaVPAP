@@ -319,7 +319,7 @@ a { color: var(--accent); }
 
 /* ---------- Layout ---------- */
 
-main {
+main.wrap {
   padding-top: 20px;
   padding-bottom: 96px;
 }
@@ -741,9 +741,6 @@ details.card[open] > summary::before { content: "\2212"; }
 
 .shelf-section .card { margin-bottom: 0; padding: 4px; }
 .shelf-section .results { margin-top: 0; padding: 4px 12px; }
-
-/* With the page heading hidden, the Collection / Wishlist switch needs room under the header. */
-.visually-hidden + .segmented { margin-top: 14px; }
 
 /* Covers, three across on a phone, bigger on wider screens */
 .tiles {
@@ -1759,10 +1756,6 @@ button.swatch.auto:hover { background: var(--surface-2); }
 
 .colors-intro { margin: -6px 0 16px; }
 
-/* The record page's big title shares the class name. */
-.color-find .record-title,
-.shelf-entry .record-title { font-size: 1rem; }
-
 .color-finds {
   margin: 0;
   padding: 0;
@@ -1893,7 +1886,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
     var(--bg) 520px);
 }
 
-.record-top { margin: 16px 0 12px; }
+.record-top { margin-bottom: 12px; }
 
 .back-button {
   gap: 4px;
@@ -1977,7 +1970,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .record-art[data-art="disc"] .art-sleeve { transform: translate(28.125%, 115%); opacity: 0; }
 .record-art[data-art="disc"] .art-disc { transform: translateX(-33.333%) scale(1.08); }
 
-.record-title {
+.record-heading {
   font-size: 2rem;
   overflow-wrap: anywhere;
 }
@@ -2223,14 +2216,14 @@ button.swatch.auto:hover { background: var(--surface-2); }
   }
   .record-art { margin: 0 0 16px; }
   .record-artist { margin-left: -8px; text-align: left; }
-  .record-title { font-size: 1.85rem; }
+  .record-heading { font-size: 1.85rem; }
   .genres { justify-content: flex-start; }
 }
 
 /* On a phone each side is about 150px wide, so a track's length goes under its title, which keeps
    the whole width for the title. */
 @media (max-width: 480px) {
-  .record-title { font-size: 1.7rem; }
+  .record-heading { font-size: 1.7rem; }
   .sides { gap: 14px 14px; }
   .track {
     grid-template-columns: 1.7em minmax(0, 1fr);

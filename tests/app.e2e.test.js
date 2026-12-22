@@ -3270,3 +3270,43 @@ test('Stats shows the collection by genre, artist and decade, and a tap selects 
     await browser.close();
   }
 });
+
+// Forty records, enough for the A to Z and to scroll, and one on the wishlist.
+const longCollection = (context) => context.addInitScript(() => {
+  if (localStorage.getItem('alexandria.records.v1')) return;
+  const saved = (id, artist, title) => ({ id, artist, title, year: 1970, genre: 'Rock', format: 'LP', notes: '', addedAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z' });
+  localStorage.setItem('alexandria.records.v1', JSON.stringify(Array.from({ length: 40 }, (_, i) => saved(`n${i}`, `${'ABCDEFGHJKLMNOPRSTWY'[i % 20]}rtist ${i}`, `Album ${i}`))));
+  localStorage.setItem('alexandria.wishlist.v1', JSON.stringify([saved('w0', 'Portishead', 'Third')]));
+});
+
+test('titles in lists are the size of the text, and page titles keep clear of the header', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const width of [390, 1100]) {
+      const { context, page } = await openApp(browser, { setup: longCollection, viewport: { width, height: 844 } });
+      const size = (selector) => page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      await page.click('#view-switch [data-view="list"]');
+      assert.equal(await size('#collection-list .record-title'), 16, `collection list at ${width}px`);
+      await openTab(page, 'wishlist');
+      assert.equal(await size('#collection-list .record-title'), 16, `wishlist at ${width}px`);
+      await openTab(page, 'add');
+      await page.fill('#search-form [name=q]', 'radiohead');
+      await page.locator('#search-results .record-title').first().waitFor();
+      assert.equal(await size('#search-results .record-title'), 16, `search results at ${width}px`);
+
+      for (const view of ['add', 'random', 'discography', 'stats']) {
+        await openTab(page, view);
+        const gap = await page.evaluate((v) => document.querySelector(`#view-${v} .view-title`).getBoundingClientRect().top - document.querySelector('.app-header').getBoundingClientRect().bottom, view);
+        assert.ok(gap >= 16, `${view}'s title is ${gap}px under the header at ${width}px`);
+      }
+
+      // A record's own page keeps its big title.
+      await page.goto(`${PAGE_URL}#record/n0`);
+      await page.locator('#record-title').waitFor();
+      assert.ok(await size('#record-title') >= 27, `the record page's title at ${width}px`);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
