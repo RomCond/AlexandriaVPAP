@@ -3788,9 +3788,106 @@ test('CDs in the cover grid sit in a case, all from one image', { skip: !chromiu
     const images = await cases.evaluateAll((els) => [...new Set(els.map((el) => getComputedStyle(el, '::after').backgroundImage))]);
     assert.equal(images.length, 1);
     assert.match(images[0], /icons\/cd\/closed\.webp/);
-    // On All, a case and a sleeve side by side stand on the same line
-    const aja = await page.locator('#collection-list .tile', { hasText: 'Aja' }).evaluateAll((els) => els.map((el) => el.querySelector('.cd-closed, .cover').getBoundingClientRect().bottom));
-    assert.ok(Math.abs(aja[0] - aja[1]) < 1, `${aja}`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('with both on All, records show their disc in its color, as tall as a case, and nowhere else', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const [aja, ajaCd, okc, tape, dummyCd] = bothMedia.records;
+    const records = [aja, ajaCd, { ...okc, vinyl: { color: '#c8102e', pattern: 'solid' } }, tape, dummyCd,
+      { ...aja, id: 'split', artist: 'Can', title: 'Ege Bamyasi', vinyl: { color: '#1f5fbf', color2: '#f5d000', pattern: 'split' } }];
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 320, height: 700 }, setup: withCollection({ records, wishlist: bothMedia.wishlist }) });
+    const discs = () => page.locator('#collection-list .tile').evaluateAll((tiles) => Object.fromEntries(tiles.flatMap((tile) => {
+      const box = tile.querySelector('.peek');
+      const disc = box && getComputedStyle(box, '::before');
+      return disc && disc.display !== 'none' ? [[tile.querySelector('.tile-title').textContent, `${disc.backgroundImage} ${disc.backgroundColor}`]] : [];
+    })));
+    const shownDiscs = await discs();
+    assert.deepEqual(Object.keys(shownDiscs).sort(), ['Aja', 'Ege Bamyasi', 'OK Computer'], 'every record, and no cassette');
+    assert.match(shownDiscs['OK Computer'], /rgb\(200, 16, 46\)$/);
+    assert.match(shownDiscs['Ege Bamyasi'], /rgb\(31, 95, 191\).*rgb\(245, 208, 0\)/);
+
+    for (const width of [320, 412, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      const heights = await page.locator('#collection-list').evaluate((list) => [...list.querySelectorAll('.peek .cover, .cd-closed')].map((el) => Math.round(el.getBoundingClientRect().height)));
+      assert.equal(new Set(heights).size, 1, `sleeves and cases are the same height at ${width}px: ${heights}`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `nothing scrolls sideways at ${width}px`);
+    }
+    await shot(page, 'cd-08-peek');
+
+    // A new color shows at once
+    await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).click();
+    await page.locator('#vinyl-swatches').getByRole('button', { name: 'Green' }).click();
+    await page.click('#edit-form button[value=save]');
+    await page.locator('#toast.show', { hasText: 'Saved' }).waitFor();
+    assert.match((await discs())['OK Computer'], /rgb\(46, 139, 58\)$/);
+
+    // The filter hides the CDs, and the records stay as they were
+    await page.click('#filter-btn');
+    await page.selectOption('#filter-format', 'LP');
+    assert.equal(await page.locator('.cd-closed').count(), 0);
+    assert.equal(Object.keys(await discs()).length, 2);
+    await page.selectOption('#filter-format', '');
+
+    await pickMedium(page, 'Vinyl');
+    assert.deepEqual(await discs(), {});
+    await pickMedium(page, 'All');
+    await openTab(page, 'wishlist');
+    assert.equal(await page.locator('.peek').count(), 0);
+    assert.deepEqual(errors, []);
+    await context.close();
+
+    const vinylOnly = await openApp(browser, { setup: withCollection({ records: records.filter((r) => !r.format.includes('CD')), wishlist: bothMedia.wishlist }) });
+    assert.equal(await vinylOnly.page.locator('#collection-list .tile').count(), 4);
+    assert.equal(await vinylOnly.page.locator('.peek').count(), 0, 'a wish for a CD puts none in the grid');
+    await vinylOnly.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Discography opened from an album shows that album\'s medium, and All comes back after', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { setup: withCollection({ records: [...bothMedia.records, { ...bothMedia.records[2], id: 'okc-cd', format: 'CD' }] }) });
+    await pickMedium(page, 'Vinyl');
+    await pickMedium(page, 'All');
+
+    // From a CD's page, with vinyl picked last
+    await page.goto(`${PAGE_URL}#record/okc-cd`);
+    await page.click('#record-discography');
+    await discoReady(page);
+    assert.equal(await switchShows(page), 'Vinyl [CD]');
+    assert.match(await text(page, '#disco-owned'), /You have: CD$/);
+    assert.match(await text(page, '#disco-filters'), /^CD only/);
+    await openTab(page, 'collection');
+    assert.equal(await switchShows(page), '[All] Vinyl CD');
+    await page.goBack();
+    await page.locator('#disco-owned').waitFor();
+    assert.equal(await switchShows(page), 'Vinyl [CD]', 'Back finds it as it was');
+    await openTab(page, 'add');
+    assert.equal(await switchShows(page), '[Vinyl] CD', 'the last one picked, for anything else');
+
+    // From a record's edit dialog, with CD picked last
+    await openTab(page, 'collection');
+    await pickMedium(page, 'CD');
+    await pickMedium(page, 'All');
+    await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).filter({ hasText: 'Vinyl' }).click();
+    await page.click('#edit-discography');
+    await discoReady(page);
+    assert.equal(await switchShows(page), '[Vinyl] CD');
+    assert.match(await text(page, '#disco-owned'), /You have: Double LP$/);
+
+    // A tap there is a choice like any other
+    await pickMedium(page, 'CD');
+    assert.match(await text(page, '#disco-owned'), /You have: CD$/);
+    await openTab(page, 'collection');
+    assert.equal(await switchShows(page), 'All Vinyl [CD]');
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

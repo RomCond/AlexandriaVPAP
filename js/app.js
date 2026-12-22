@@ -70,8 +70,12 @@
   };
   let lastMedium = saved('lastMedium', S.MEDIA, 'vinyl');
   let chosen = saved('medium', CHOICES, CHOICES.includes('all') ? 'all' : lastMedium);
-  // The medium Add and Discography work on.
-  const oneMedium = () => (chosen === 'all' ? lastMedium : chosen);
+  // The medium Add and Discography work on. Opened from an album, the screen starts on that album's
+  // medium, which its history entry keeps, so Back finds it again.
+  const oneMedium = () => {
+    const opened = ONE_MEDIUM_VIEWS.includes(currentView()) && (history.state || {}).medium;
+    return opened || (chosen === 'all' ? lastMedium : chosen);
+  };
   const shown = (items) => (chosen === 'all' ? items : ofMedium(items, chosen));
 
   // What an empty screen is about: CDs when the switch says so, and otherwise vinyl.
@@ -443,6 +447,7 @@
     }
     if (view !== 'record') leaveRecordPage();
     renderSwitch();
+    if (ONE_MEDIUM_VIEWS.includes(view)) drawOneMedium();
     if (view === 'collection') renderCollection();
     if (view === 'random') renderRandom();
     if (view === 'discography') renderDiscoArtists();
@@ -466,7 +471,7 @@
   // One record's page and the colored pressing finder aren't lists the switch can change, so from them
   // it goes to the list behind.
   function choose(next) {
-    const before = oneMedium();
+    if ((history.state || {}).medium) history.replaceState({ ...history.state, medium: null }, '');
     chosen = next;
     store.setPref('medium', next);
     if (next !== 'all') {
@@ -476,12 +481,25 @@
     if (currentView() === 'record') location.hash = recordFrom();
     else if (currentView() === 'colors') location.hash = 'collection';
     renderSwitch();
-    if (oneMedium() !== before) {
-      renderAdd();
-      searchAgain();
-    }
+    drawOneMedium();
     renderAll();
     loadAllGroups();
+  }
+
+  // Add and Discography, for the medium they work on now.
+  function drawOneMedium() {
+    fillFormatSelects();
+    renderAdd();
+    if (currentView() === 'add') searchAgain();
+    renderDiscography();
+  }
+
+  // Opens Discography from an album, on that album's medium. The switch's own choice stays as it is.
+  function openDiscography(medium) {
+    location.hash = 'discography';
+    history.replaceState({ ...history.state, medium }, '');
+    renderSwitch();
+    drawOneMedium();
   }
 
   // ---------- Collection and wishlist ----------
@@ -520,11 +538,27 @@
     cd.dataset.cover = coverUrl(record, 500) || '';
   }
 
-  // A record in the cover view: its cover, with the title and artist underneath.
-  function recordTile(record) {
+  // A record's sleeve with its disc peeking out, in its vinyl's color, in a box the size of a CD's
+  // case. The disc is drawn in the CSS, which has its own black for plain black vinyl.
+  function peekingSleeve(record) {
+    const { color, color2, pattern } = V.discLook(record).vinyl;
+    const box = h('div', { class: `peek${mediumName(record) ? '' : ' no-disc'}`, 'aria-hidden': 'true' }, cover(record, 'grid'));
+    if (V.TWO_COLOR.includes(pattern)) {
+      const stops = pattern === 'split' ? `${color} 50%, ${color2} 50%` : `${color} 25%, ${color2} 55%, ${color} 85%`;
+      box.style.setProperty('--peek-vinyl', `linear-gradient(${stops})`);
+    } else if (pattern === 'clear') {
+      box.style.setProperty('--peek-vinyl', `${color}70`);
+    } else if (color !== V.COLORS.black) {
+      box.style.setProperty('--peek-vinyl', color);
+    }
+    return box;
+  }
+
+  // A record in the cover view: its cover, with the title and artist underneath. `peek` shows the disc too.
+  function recordTile(record, peek) {
     return h('li', {},
       h('button', { type: 'button', class: 'tile', onclick: () => openEditor(record.id) },
-        S.mediumOf(record) === 'cd' ? closedCase(record) : cover(record, 'grid'),
+        S.mediumOf(record) === 'cd' ? closedCase(record) : peek ? peekingSleeve(record) : cover(record, 'grid'),
         h('span', { class: 'tile-title' }, record.title),
         h('span', { class: 'tile-artist' }, record.artist),
         mediumName(record) && h('span', { class: 'visually-hidden' }, mediumName(record))));
@@ -654,11 +688,13 @@
       if (!sections.has(key)) sections.set(key, []);
       sections.get(key).push(record);
     }
-    const row = wishlistMode ? (r) => wishRow(r, true) : view === 'grid' ? recordTile : (r) => recordRow(r, true);
-    const listClass = (group) => (wishlistMode ? 'results card' : view !== 'grid' ? 'records compact card' : mediaOf(group).length > 1 ? 'tiles mixed' : 'tiles');
+    // With vinyl and CDs together, every record in the grid shows its disc, whatever the filter leaves.
+    const peek = mediaOf(records).length > 1;
+    const row = wishlistMode ? (r) => wishRow(r, true) : view === 'grid' ? (r) => recordTile(r, peek) : (r) => recordRow(r, true);
+    const listClass = wishlistMode ? 'results card' : view === 'grid' ? 'tiles' : 'records compact card';
     target.replaceChildren(...[...sections].map(([key, group]) => h('section', { class: 'shelf-section', 'data-section': key },
       key ? h('h2', { class: 'section-title' }, key) : null,
-      h('ul', { class: listClass(group) }, group.map(row)))));
+      h('ul', { class: listClass }, group.map((r) => row(r))))));
     // The letters down the side are for long lists in alphabetical order.
     renderRail(!wishlistMode && list.length > 20 && (sort === 'artist' || sort === 'title') ? [...sections.keys()] : []);
   }
@@ -1139,6 +1175,7 @@
   let searchTimer = null;
   let searchController = null;
   let lastQuery = '';
+  let searchedMedium = null; // what lastQuery looked for
 
   function searchText() {
     return $('#search-form').elements.q.value.trim();
@@ -1175,6 +1212,7 @@
     const controller = new AbortController();
     searchController = controller;
     const medium = oneMedium();
+    searchedMedium = medium;
     // The previous results stay up until the new ones arrive, so the list doesn't flicker while typing.
     setStatus('#search-status', mb.looksLikeBarcode(text) ? 'Looking up that barcode…' : 'Searching…', 'busy');
     try {
@@ -1217,7 +1255,7 @@
         type: 'button',
         class: 'artist-link',
         onclick: () => {
-          location.hash = 'discography';
+          openDiscography(oneMedium());
           loadDiscography(artist);
         },
       },
@@ -1251,12 +1289,13 @@
         : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, result.medium === oneMedium() ? 'Add' : `Add as ${WORDS[result.medium].noun}`));
   }
 
-  // Runs the search on the page again when what it looks for changes, like the medium. Results for
-  // the last one go straight away, since they'd be added as the wrong thing.
+  // Runs the search on the page again when it was for the other medium. Its results go straight away,
+  // since they'd be added as the wrong thing.
   function searchAgain() {
     const text = searchText();
-    if (!text || !lastQuery) return;
+    if (!text || !lastQuery || searchedMedium === oneMedium()) return;
     results = [];
+    renderResults();
     lastQuery = '';
     if (readyToSearch(text)) runSearch(text);
   }
@@ -1887,10 +1926,10 @@
   function openArtist(record) {
     const inCollection = S.collectionArtists(store.all()).some((a) => a.key === S.normArtist(record.artist));
     if (inCollection || !record.artistId) {
-      goToDiscography(record.artist);
+      goToDiscography(record);
       return;
     }
-    location.hash = 'discography';
+    openDiscography(S.mediumOf(record));
     loadDiscography({ id: record.artistId, name: record.artist });
   }
 
@@ -2079,9 +2118,9 @@
     select.disabled = !artists.length;
   }
 
-  function goToDiscography(name) {
-    location.hash = 'discography';
-    openCollectionArtist(name);
+  function goToDiscography(record) {
+    openDiscography(S.mediumOf(record));
+    openCollectionArtist(record.artist);
   }
 
   function mostCommon(values) {
@@ -3669,7 +3708,7 @@
   $('#edit-discography').addEventListener('click', () => {
     const record = store.get(editingId);
     $('#edit-dialog').close('discography');
-    if (record) goToDiscography(record.artist);
+    if (record) goToDiscography(record);
   });
 
   $('#search-form').addEventListener('submit', onSearchSubmit);

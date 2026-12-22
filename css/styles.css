@@ -20,6 +20,8 @@
   --danger-soft: #fbe1e1;
   --vinyl: #11141c;
   --vinyl-groove: #20242f;
+  /* Plain black vinyl peeking out of a sleeve in the cover grid, light enough to show in dark mode. */
+  --peek-black: #17191f;
   --shadow: 0 1px 2px rgb(15 20 50 / 0.06), 0 6px 20px rgb(15 20 50 / 0.08);
   --radius: 14px;
   --radius-sm: 9px;
@@ -72,6 +74,7 @@
     --danger-soft: #3b1618;
     --vinyl: #030407;
     --vinyl-groove: #151924;
+    --peek-black: #2a2e39;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.5);
     --album-strong: 55%;
     --album-soft: 25%;
@@ -2575,8 +2578,39 @@ button.swatch.auto:hover { background: var(--surface-2); }
 }
 
 .tile:hover .cd-closed { box-shadow: 0 0 0 2px var(--accent); }
-/* A case is lower than a sleeve, so on All it stands on the same line. */
-.tiles.mixed .cd-closed { margin-top: 11.97%; }
+
+/* With CDs beside them on All, records show their disc peeking out of the sleeve, in its vinyl's
+   color. The box is the size of a CD's case, so sleeves and cases are the same height. */
+.peek {
+  position: relative;
+  aspect-ratio: 1420 / 1250;
+  margin-bottom: 5px;
+}
+
+.peek::before {
+  content: "";
+  position: absolute;
+  top: 3%;
+  right: 0.4%;
+  height: 94%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 62deg, transparent 0 3%, rgb(255 255 255 / 0.34) 8%, transparent 14% 100%),
+    repeating-radial-gradient(circle closest-side, transparent 0 2.2%, rgb(0 0 0 / 0.3) 2.7% 3.1%, transparent 3.6%),
+    var(--peek-vinyl, var(--peek-black));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3), 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.peek.no-disc::before { display: none; }
+
+.tile .peek .cover {
+  width: 88.03%;
+  margin: 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3), 1px 0 3px rgb(0 0 0 / 0.45);
+}
+
+.tile:hover .peek .cover { box-shadow: 0 0 0 2px var(--accent); }
 
 /* On Random, the case has the whole stage. */
 .stage[data-medium="cd"] { aspect-ratio: auto; }

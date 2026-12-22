@@ -24,9 +24,9 @@ On a phone, the five tabs are a bar along the bottom of the screen. On a wider s
 
 You can own the same album on vinyl and on CD, one copy of each, and wish for one while you own the other. A record's format decides which it is: **CD**, **Double CD**, **CD single** and **CD box set** are CDs, and every other format counts as vinyl. That includes older records saved as Cassette, so nothing disappears.
 
-The switch next to the name shows **All**, **Vinyl** or **CD**, and the collection, wishlist, Random and Stats follow it. It starts on All, and each device remembers its own choice. On All, CDs show in their cases, each row of the list says which it is once you have or want a CD, and the app counts "albums" when both are there.
+The switch next to the name shows **All**, **Vinyl** or **CD**, and the collection, wishlist, Random and Stats follow it. It starts on All, and each device remembers its own choice. On All, CDs show in their cases and records with the disc peeking out of the sleeve in its vinyl's color, each row of the list says which it is once you have or want a CD, and the app counts "albums" when both are there.
 
-**Add** and **Discography** work on one of the two at a time, so there the switch offers only Vinyl and CD. Coming from All, they start with the one you picked last, or Vinyl if you never picked one. If you leave the switch alone, All comes back when you return to the collection. Tapping one there changes the switch everywhere.
+**Add** and **Discography** work on one of the two at a time, so there the switch offers only Vinyl and CD. Coming from All, they start with the one you picked last, or Vinyl if you never picked one. Discography opened from an album starts on what that album is. If you leave the switch alone, All comes back when you return to the collection. Tapping one there changes the switch everywhere.
 
 On CD, search looks up CD releases, a CD's page and edit screen say "edition" where a record's say "pressing", and there is no vinyl color. **Find colored pressings** and **Scan my shelf** are about vinyl, so they don't show. On a record's page, the switch takes you back to the list.
 
