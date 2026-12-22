@@ -85,11 +85,17 @@
   // "14 records", "13 CDs", or "27 albums" when both are counted.
   const countOf = (items) => plural(items.length, wordFor(items));
 
-  // On All, what a record is on, for its mark and its row. Null when the switch says it already, and
-  // for older formats that are neither, like a cassette.
-  const markOf = (record) => (chosen === 'all' && S.FORMATS[S.mediumOf(record)].includes(record.format) ? WORDS[S.mediumOf(record)].name : null);
+  // Whether the collection or the wishlist has a CD, so All has two kinds to tell apart. Worked out
+  // once each time they change, not for every record.
+  let hasCds = false;
+  const checkForCds = () => {
+    hasCds = [...store.all(), ...store.wishlist()].some((record) => S.mediumOf(record) === 'cd');
+  };
+  // On All, what a record is on, in words. Null when there's nothing to tell apart, and for older
+  // formats that are neither, like a cassette.
+  const mediumName = (record) => (chosen === 'all' && hasCds && S.FORMATS[S.mediumOf(record)].includes(record.format) ? WORDS[S.mediumOf(record)].name : null);
   // A record's format, as "Vinyl · LP" on All. "Double CD" says it already.
-  const formatText = (record) => meta(!record.format.includes('CD') && markOf(record), record.format);
+  const formatText = (record) => meta(!record.format.includes('CD') && mediumName(record), record.format);
 
   const compare = (a, b) => a.localeCompare(b);
   const byYear = (a, b) => (a.year ?? 9999) - (b.year ?? 9999);
@@ -495,28 +501,18 @@
     return compare(S.fold(x), S.fold(y));
   }
 
-  // A record's cover, with a small record or CD in the corner on All.
-  function markedCover(record, size) {
-    const box = cover(record, size);
-    if (markOf(record)) box.append(h('span', { class: 'medium-mark', 'data-medium': S.mediumOf(record) }));
-    return box;
-  }
 
   function recordRow(record, showArtist) {
     return h('li', {},
       h('button', { type: 'button', class: 'record', onclick: () => openEditor(record.id) },
-        markedCover(record, 'sm'),
+        cover(record, 'sm'),
         h('span', { class: 'record-text' },
           h('span', { class: 'record-title' }, record.title),
           h('span', { class: 'record-meta' }, meta(showArtist && record.artist, record.year, formatText(record))))));
   }
 
   // A CD's cover in a closed case.
-  function closedCase(record) {
-    const box = h('div', { class: 'cd-closed', 'aria-hidden': 'true' }, cover(record, 'grid'));
-    if (markOf(record)) box.append(h('span', { class: 'medium-mark', 'data-medium': 'cd' }));
-    return box;
-  }
+  const closedCase = (record) => h('div', { class: 'cd-closed', 'aria-hidden': 'true' }, cover(record, 'grid'));
 
   // Puts a CD's cover on the case that opens, on Random and its page.
   function paintCase(cd, record) {
@@ -528,18 +524,18 @@
   function recordTile(record) {
     return h('li', {},
       h('button', { type: 'button', class: 'tile', onclick: () => openEditor(record.id) },
-        S.mediumOf(record) === 'cd' ? closedCase(record) : markedCover(record, 'grid'),
+        S.mediumOf(record) === 'cd' ? closedCase(record) : cover(record, 'grid'),
         h('span', { class: 'tile-title' }, record.title),
         h('span', { class: 'tile-artist' }, record.artist),
-        markOf(record) && h('span', { class: 'visually-hidden' }, markOf(record))));
+        mediumName(record) && h('span', { class: 'visually-hidden' }, mediumName(record))));
   }
 
   function wishRow(wish, showArtist) {
     return h('li', { class: 'result' },
-      markedCover(wish, 'sm'),
+      cover(wish, 'sm'),
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, wish.title),
-        h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year, markOf(wish))),
+        h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year, mediumName(wish))),
         h('span', { class: 'row-links' },
           h('button', { type: 'button', class: 'link small inline-link', onclick: () => openRecord(wish.id) }, 'Details'),
           h('button', { type: 'button', class: 'link small inline-link', onclick: () => unwishWithUndo(wish) }, 'Remove'))),
@@ -3613,6 +3609,7 @@
   $('#media-switch').append(...CHOICES.map((name) => h('button', {
     type: 'button', 'data-medium': name, onclick: () => choose(name),
   }, name === 'all' ? 'All' : WORDS[name].name)));
+  checkForCds();
   fillFormatSelects();
   renderAdd();
   $('#small-records').checked = smallRecords();
@@ -3708,6 +3705,7 @@
 
   // Draws what's on screen again, after the collection or the switch changes.
   function renderAll() {
+    checkForCds();
     fillFormatSelects();
     renderCollection();
     renderResults();

@@ -779,7 +779,7 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.click('#filter-btn');
     // The list view, which the app remembers
     await page.click('#view-switch [data-view=list]');
-    assert.match(await text(page, '#collection-list'), /Kid A\nRadiohead · 2000 · Vinyl · Double LP/);
+    assert.match(await text(page, '#collection-list'), /Kid A\nRadiohead · 2000 · Double LP/);
     await page.reload();
     assert.equal(await page.locator('#view-switch [data-view=list]').getAttribute('aria-pressed'), 'true');
     await shot(page, '03-collection-list');
@@ -3408,7 +3408,7 @@ test('the switch shows vinyl, CDs or both on the collection, the wishlist, Rando
     assert.equal(await switchShows(page), '[All] Vinyl CD');
     assert.equal(await text(page, '#collection-summary'), '5 albums by 4 artists');
     assert.deepEqual(await tiles(), ['1999 / Prince', 'Aja / Steely Dan / CD', 'Aja / Steely Dan / Vinyl', 'Dummy / Portishead / CD', 'OK Computer / Radiohead / Vinyl'], 'each says what it is on, and a cassette is neither');
-    assert.equal(await page.locator('.medium-mark').count(), 4);
+
     await page.click('#view-switch [data-view=list]');
     assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · Vinyl · LP\nAja\nSteely Dan · 1977 · CD/);
     await page.click('#view-switch [data-view=grid]');
@@ -3419,7 +3419,7 @@ test('the switch shows vinyl, CDs or both on the collection, the wishlist, Rando
     assert.equal(await switchShows(page), 'All Vinyl [CD]');
     assert.equal(await text(page, '#collection-summary'), '2 CDs by 2 artists');
     assert.deepEqual(await tiles(), ['Aja / Steely Dan', 'Dummy / Portishead']);
-    assert.equal(await page.locator('.medium-mark').count(), 0, 'no marks when they are all the same');
+
     assert.deepEqual(await page.locator('#filter-format option').allTextContents(), ['All formats', 'CD', 'Double CD', 'CD single', 'CD box set']);
     assert.ok(await page.locator('#colors-btn').isHidden() && await page.locator('#shelf-btn').isHidden(), 'the vinyl tools are gone');
     assert.deepEqual([await text(page, '#count-collection'), await text(page, '#count-wishlist')], ['2', '1']);
@@ -3477,6 +3477,18 @@ test('with no CDs, All still says records, and CD says how to start', { skip: !c
     const { context, page, errors } = await openApp(browser, { setup: withCollection({ records: bothMedia.records.filter((r) => !r.format.includes('CD')) }) });
     assert.equal(await text(page, '#collection-summary'), '3 records by 3 artists');
     assert.equal(await page.locator('#filter-format optgroup').count(), 0);
+    // Rows name the medium only once there are two kinds to tell apart, a wish for a CD included
+    const names = () => page.locator('#collection-list .tile .visually-hidden').allTextContents();
+    assert.deepEqual(await names(), []);
+    await page.click('#view-switch [data-view=list]');
+    assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · LP/);
+    await page.evaluate((wish) => {
+      localStorage.setItem('alexandria.wishlist.v1', JSON.stringify([wish]));
+      window.dispatchEvent(new Event('storage'));
+    }, bothMedia.wishlist[1]);
+    assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · Vinyl · LP/);
+    await page.click('#view-switch [data-view=grid]');
+    assert.deepEqual(await names(), ['Vinyl', 'Vinyl'], 'and a cassette is neither');
     await openTab(page, 'stats');
     assert.match(await page.locator('.chart-label').textContent(), /3records/);
     await openTab(page, 'random');

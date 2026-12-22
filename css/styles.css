@@ -1251,29 +1251,6 @@ button.wished {
 .cover-md { width: 72px; }
 .cover-lg { width: 100%; border-radius: 0; }
 
-/* On All, a small record or CD in a cover's corner. */
-.medium-mark {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px 1px rgb(0 0 0 / 0.5);
-}
-
-.medium-mark[data-medium="vinyl"] {
-  background: radial-gradient(circle, #fff 0 6%, #ff8a3d 8% 33%, #11141c 36% 52%, #3a4152 54% 57%, #11141c 59%);
-}
-
-.medium-mark[data-medium="cd"] {
-  background:
-    radial-gradient(circle, #5b6478 0 13%, #fff 16% 24%, transparent 27%),
-    conic-gradient(from 30deg, #b9c2d2, #fff 12%, #a8d8f5 20%, #b4bccb 32%, #fff 50%, #f3c4dd 62%, #aeb7c7 74%, #e8ecf3 88%, #b9c2d2);
-}
-
-.cover-sm .medium-mark { right: 2px; bottom: 2px; width: 16px; height: 16px; }
-
 .cover-ph {
   position: absolute;
   inset: 0;
@@ -2597,7 +2574,6 @@ button.swatch.auto:hover { background: var(--surface-2); }
   background: url("../icons/cd/closed.webp") center / 100% 100%;
 }
 
-.cd-closed .medium-mark { z-index: 1; }
 .tile:hover .cd-closed { box-shadow: 0 0 0 2px var(--accent); }
 /* A case is lower than a sleeve, so on All it stands on the same line. */
 .tiles.mixed .cd-closed { margin-top: 11.97%; }
