@@ -148,6 +148,7 @@ const FRONT_COVERS = { 'rel-bl-alt': '777' };
 
 // Record pages: the full release lookups, the releases of an album with no pressing chosen, and the
 // Cover Art Archive's photos of a release.
+const CD = require('../js/cd.js');
 const releaseLookups = require('./fixtures/release-lookups.js');
 const DETAILS = { 'rel-rumours': releaseLookups.rumours('rel-rumours'), 'rel-ram': releaseLookups.randomAccessMemories('rel-ram') };
 LOOKUPS['rel-rumours'] = DETAILS['rel-rumours'];
@@ -3668,11 +3669,13 @@ test('a CD on Random opens its case, lets the disc out and keeps it turning, ins
         document.querySelector('#spin-btn').click();
       });
       assert.ok(await holdCase(page, 0) > 0, 'it moves');
+      // Two on one part would leave the graphics thread, and stutter whenever the page is busy
+      assert.ok(await page.evaluate(() => new Set(window.held.map((animation) => animation.effect.target)).size === window.held.length), 'each part has one animation');
       const [card, shut] = [await boxOf(page, '.random-card'), await boxOf(page, '.cd-tray')];
       const inTray = await boxOf(page, '.cd-disc');
       assert.ok(inTray.left > shut.left && inTray.right < shut.right, 'the disc starts in the case');
       let widest = 0;
-      for (let ms = 0; ms <= 2400; ms += 60) {
+      for (let ms = 0; ms <= CD.LENGTH * 1000; ms += 50) {
         await holdCase(page, ms);
         for (const part of ['.cd-face', '.cd-face.inside', '.cd-disc', '.cd-tray']) {
           const box = await boxOf(page, part);
@@ -3689,8 +3692,8 @@ test('a CD on Random opens its case, lets the disc out and keeps it turning, ins
     assert.deepEqual(coverCalls.filter((url) => url.endsWith('front-500')).length, 1);
     // Left to run, the disc still turns once the case is shut
     await page.evaluate(() => document.querySelector('#spin-btn').click());
-    const turn = () => page.locator('.cd-turn').evaluate((el) => getComputedStyle(el).transform);
-    await page.waitForTimeout(2600);
+    const turn = () => page.locator('.cd-turn .cd-print').evaluate((el) => getComputedStyle(el).transform);
+    await page.waitForTimeout(CD.LENGTH * 1000 + 200);
     const before = await turn();
     await page.waitForTimeout(150);
     assert.notEqual(await turn(), before);
@@ -3721,7 +3724,7 @@ test('with reduced motion a CD\'s case goes straight to rest, with the disc out 
     const resting = async (where) => {
       const [disc, tray] = [await boxOf(page, '.cd-disc'), await boxOf(page, '.cd-tray')];
       assert.ok(disc.right > tray.right + disc.width * 0.3, `the disc is out at once ${where}`);
-      const turn = () => page.locator('.cd-turn:visible').evaluate((el) => getComputedStyle(el).transform);
+      const turn = () => page.locator('.cd-turn').evaluateAll((els) => els.flatMap((el) => [el, el.firstElementChild]).map((el) => getComputedStyle(el).transform).join());
       const before = await turn();
       await page.waitForTimeout(200);
       assert.equal(await turn(), before, `and still ${where}`);
@@ -3749,7 +3752,7 @@ test('a CD\'s page opens the case once while it fills in, and a tap puts the dis
     const art = page.locator('#record-art');
     await art.locator('.cd').waitFor();
     assert.equal(await art.getAttribute('aria-label'), 'Artwork: the case with the disc out. Press to put the disc back in the case.');
-    const opening = () => page.locator('.cd-turn').evaluate((el) => el.getAnimations().map((animation) => Math.round(animation.startTime)));
+    const opening = () => page.locator('.cd-turn').evaluate((el) => [el, el.firstElementChild].flatMap((part) => part.getAnimations()).map((animation) => Math.round(animation.startTime)));
     await page.waitForFunction(() => document.querySelector('.cd-turn').getAnimations().length > 0);
     const started = await opening();
     release();

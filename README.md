@@ -30,7 +30,7 @@ The switch next to the name shows **All**, **Vinyl** or **CD**, and the collecti
 
 On CD, search looks up CD releases, a CD's page and edit screen say "edition" where a record's say "pressing", and there is no vinyl color. **Find colored pressings** and **Scan my shelf** are about vinyl, so they don't show. On a record's page, the switch takes you back to the list.
 
-CDs show in a clear jewel case. On Random and on a CD's page the case opens, the disc slides out and keeps turning, and the case closes behind it, in 2.4 seconds. If your device is set to reduce motion, the case goes straight to that last picture and the disc stays still.
+CDs show in a clear jewel case. On Random and on a CD's page the case opens, the disc slides out and keeps turning, and the case closes behind it, in 1.7 seconds. If your device is set to reduce motion, the case goes straight to that last picture and the disc stays still.
 
 The colors are electric blue on cool white, or near-black in dark mode. The app follows the phone's light or dark setting. The name and headings use Unbounded and text uses Inter, both from Google Fonts. Without a connection, they fall back to the system font.
 

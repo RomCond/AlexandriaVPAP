@@ -2470,8 +2470,11 @@ button.swatch.auto:hover { background: var(--surface-2); }
   overflow: hidden;
   -webkit-mask: radial-gradient(circle closest-side, transparent 38.6%, #000 39.2%);
   mask: radial-gradient(circle closest-side, transparent 38.6%, #000 39.2%);
-  transform: rotate(134deg);
+  transform: rotate(92deg);
 }
+
+/* Turns on its own once the case is shut (js/cd.js). */
+.cd-turn .cd-print { position: absolute; inset: 0; }
 
 /* The light stays still while the print turns under it. */
 .cd-light {
