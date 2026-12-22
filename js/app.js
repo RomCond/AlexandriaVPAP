@@ -42,6 +42,17 @@
   }
 
   const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
+
+  // What the app calls things on each medium.
+  const WORDS = {
+    vinyl: { name: 'Vinyl', item: 'record' },
+    cd: { name: 'CD', item: 'CD' },
+  };
+  const ofMedium = (items, medium) => items.filter((item) => S.mediumOf(item) === medium);
+  // The media some records are on.
+  const mediaOf = (items) => S.MEDIA.filter((medium) => items.some((item) => S.mediumOf(item) === medium));
+  // "14 records and 13 CDs", or just the one there is.
+  const countEach = (items) => mediaOf(items).map((medium) => plural(ofMedium(items, medium).length, WORDS[medium].item)).join(' and ') || plural(0, 'record');
   const compare = (a, b) => a.localeCompare(b);
   const byYear = (a, b) => (a.year ?? 9999) - (b.year ?? 9999);
   const typeLabel = (item) => [item.primaryType, ...(item.secondaryTypes || [])].filter(Boolean).join(' + ');
@@ -197,27 +208,30 @@
 
   // 45s and 10" records are left out unless the person turns them on, on the Add page or in the discography.
   const smallRecords = () => store.getPref('smallRecords', false);
-  const offeredFormats = () => S.FORMATS.filter((format) => smallRecords() || !S.SMALL_FORMATS.includes(format));
+  const offeredFormats = (medium) => S.FORMATS[medium].filter((format) => smallRecords() || !S.SMALL_FORMATS.includes(format));
 
-  // Fills a format menu and keeps its current choice. Filter menus (the ones with an "any" option)
-  // also list formats already used in the collection, like an older CD, so those can still be found.
-  function fillFormatSelect(select, anyLabel) {
+  // Fills a format menu with the formats of some media, grouped when there's more than one, and keeps
+  // its current choice. Filter menus (the ones with an "any" option) also list formats already used in
+  // the collection, like an older cassette, so those can still be found.
+  function fillFormatSelect(select, media, anyLabel) {
     const previous = select.value;
-    let formats = offeredFormats();
-    if (anyLabel) formats = [...new Set([...formats, ...store.all().map((record) => record.format).filter(Boolean)])];
-    const options = formats.map((format) => h('option', { value: format }, format));
-    if (anyLabel) options.unshift(h('option', { value: '' }, anyLabel));
-    select.replaceChildren(...options);
-    if (formats.includes(previous)) select.value = previous;
+    const groups = media.map((medium) => {
+      const used = anyLabel ? ofMedium(store.all(), medium).map((record) => record.format) : [];
+      const formats = [...new Set([...offeredFormats(medium), ...used])].map((format) => h('option', { value: format }, format));
+      return media.length > 1 ? h('optgroup', { label: WORDS[medium].name }, formats) : formats;
+    }).flat();
+    select.replaceChildren(...(anyLabel ? [h('option', { value: '' }, anyLabel)] : []), ...groups);
+    if ([...select.options].some((option) => option.value === previous)) select.value = previous;
   }
 
   function fillFormatSelects() {
-    fillFormatSelect($('#filter-format'), 'All formats');
-    fillFormatSelect($('#random-format'), 'Any format');
-    fillFormatSelect($('#add-format'));
-    fillFormatSelect($('#import-format'));
-    fillFormatSelect($('#manual-form').elements.format);
-    fillFormatSelect($('#edit-form').elements.format);
+    const owned = mediaOf(store.all());
+    fillFormatSelect($('#filter-format'), owned.length ? owned : ['vinyl'], 'All formats');
+    fillFormatSelect($('#random-format'), owned.length ? owned : ['vinyl'], 'Any format');
+    fillFormatSelect($('#add-format'), ['vinyl']);
+    fillFormatSelect($('#import-format'), S.MEDIA);
+    fillFormatSelect($('#manual-form').elements.format, ['vinyl']);
+    fillFormatSelect($('#edit-form').elements.format, S.MEDIA);
   }
 
   function ensureOption(select, value) {
@@ -296,13 +310,13 @@
       return h('span', { class: 'vinyl-note' }, h('span', {}, 'Vinyl confirmed by you'),
         h('button', { type: 'button', class: 'link small', onclick: () => setVinylConfirmed(key, title, false) }, 'Undo'));
     }
-    if (store.isVinylConfirmed(key)) return null;
+    if (store.isConfirmed(key)) return null;
     return h('span', { class: 'vinyl-note' }, h('span', {}, label),
       h('button', { type: 'button', class: 'link small', onclick: () => setVinylConfirmed(key, title, true) }, 'Confirm'));
   }
 
   function setVinylConfirmed(key, title, on) {
-    const change = (yes) => (yes ? store.confirmVinyl(key) : store.unconfirmVinyl(key));
+    const change = (yes) => (yes ? store.confirm(key) : store.unconfirm(key));
     change(on);
     toast(on ? `Confirmed ${title} on vinyl` : `Removed your vinyl confirmation for ${title}`, { label: 'Undo', run: () => change(!on) });
   }
@@ -1064,7 +1078,7 @@
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, result.title),
         h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media, store.findWish(result) && 'On your wishlist')),
-        result.vinyl === false ? vinylNote(S.vinylKey(result.releaseGroupId, result.deluxe), result.title) : null),
+        result.vinyl === false ? vinylNote(S.releaseKey(result.releaseGroupId, result.deluxe), result.title) : null),
       store.findCopy(result)
         ? h('button', { type: 'button', disabled: true }, 'In collection')
         : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, 'Add'))));
@@ -2003,8 +2017,8 @@
     // A release you've confirmed, or own on vinyl, counts as having one. Until every release has
     // been checked, no line says "Vinyl not confirmed".
     const small = smallRecords();
-    const listedOnVinyl = (item) => item.vinyl || (small && item.small);
-    const onVinyl = (item) => listedOnVinyl(item) || store.isVinylConfirmed(item.key);
+    const listedOnVinyl = (item) => item.listed || (small && item.small);
+    const onVinyl = (item) => listedOnVinyl(item) || store.isConfirmed(item.key);
     const studioAlbum = (item) => item.edition === 'standard' && S.categoryOf(item.group) === 'album';
     const eligible = items.filter((item) => !vinylOnly || item.records.length || onVinyl(item) || studioAlbum(item));
     const countIn = (key) => eligible.filter((item) => S.categoryOf(item.group) === key).length;
@@ -2612,7 +2626,7 @@
     $('#import-format-field').hidden = Boolean(next) && next.kind === 'backup'; // a backup's records keep their own formats
     $('#import-summary').replaceChildren(...summary);
     $('#import-submit').disabled = !next;
-    $('#import-submit').textContent = !next ? 'Add records' : next.kind === 'backup' ? 'Import backup' : `Add ${plural(next.items.length, 'record')}`;
+    $('#import-submit').textContent = !next ? 'Add records' : next.kind === 'backup' ? 'Import backup' : `Add ${countEach(next.items)}`;
   }
 
   // Says what the import will do, as text is typed, pasted or loaded from a file.
@@ -2621,9 +2635,11 @@
       showImport(null, [importProblem(h('p', {}, chosenFile.problem))]);
       return;
     }
+    // Records whose format the import doesn't name get this one.
+    const format = $('#import-format').value;
     let read;
     try {
-      read = S.readImport(chosenFile ? chosenFile.content : $('#import-form').elements.text.value);
+      read = S.readImport(chosenFile ? chosenFile.content : $('#import-form').elements.text.value, S.mediumOf({ format }));
     } catch (e) {
       showImport(null, [importProblem(h('p', {}, e.message))]);
       return;
@@ -2631,33 +2647,34 @@
     if (read.kind === 'backup') {
       const wishes = read.wishlist.length ? ` and ${read.wishlist.length} on your wishlist` : '';
       showImport(read.records.length || read.wishlist.length ? read : null, [
-        h('p', { class: 'import-count' }, `An Alexandria backup with ${plural(read.records.length, 'record')}${wishes}.`),
+        h('p', { class: 'import-count' }, `An Alexandria backup with ${countEach(read.records)}${wishes}.`),
         h('p', { class: 'muted small' }, 'Albums you already have are skipped.'),
       ]);
       return;
     }
 
     const unit = read.kind === 'table' ? 'row' : 'line';
-    const items = store.notInCollection(read.items);
-    const owned = read.items.length - items.length;
+    const named = read.items.map((item) => ({ ...item, format: item.format || format }));
+    const items = store.notInCollection(named);
+    const owned = named.filter((item) => !items.includes(item));
     const notes = [];
     if (read.kind === 'table') {
       const from = read.app ? ` of this ${read.app} export` : '';
       notes.push(`Read the ${columnNames(read.columns)}${from}${read.ignored.length ? ` and left out the ${columnNames(read.ignored)}` : ''}.`);
     }
-    if (owned) notes.push(`${plural(owned, 'record')} already in your collection ${owned === 1 ? 'is' : 'are'} skipped.`);
-    if (read.merged) notes.push(`${plural(read.merged, unit)} named an album already on the list, so ${read.merged === 1 ? 'it was' : 'they were'} combined into one record with a note like "2 copies".`);
+    if (owned.length) notes.push(`${countEach(owned)} already in your collection ${owned.length === 1 ? 'is' : 'are'} skipped.`);
+    if (read.merged) notes.push(`${plural(read.merged, unit)} named an album already on the list, so ${read.merged === 1 ? 'it was' : 'they were'} combined into one with a note like "2 copies".`);
     const summary = [];
-    if (items.length) summary.push(h('p', { class: 'import-count' }, `${plural(items.length, 'record')} to add.`));
+    if (items.length) summary.push(h('p', { class: 'import-count' }, `${countEach(items)} to add.`));
     if (notes.length) summary.push(h('p', { class: 'muted small' }, notes.join(' ')));
     const rowList = (className, message, rows) => h('div', { class: className },
       h('p', {}, message),
       h('ul', {}, rows.slice(0, 5).map((row) => h('li', {}, row))),
       rows.length > 5 ? h('p', { class: 'small' }, `and ${rows.length - 5} more`) : null);
     const leftOut = (n) => `so ${n === 1 ? "it's" : "they're"} left out.`;
-    if (read.kind === 'table' && read.notVinyl.length) {
-      const n = read.notVinyl.length;
-      summary.push(rowList('import-note', `${plural(n, 'row')} ${n === 1 ? 'is a CD or cassette' : 'are CDs or cassettes'}, ${leftOut(n)}`, read.notVinyl));
+    if (read.kind === 'table' && read.cassettes.length) {
+      const n = read.cassettes.length;
+      summary.push(rowList('import-note', `${plural(n, 'row')} ${n === 1 ? 'is a cassette' : 'are cassettes'}, ${leftOut(n)}`, read.cassettes));
     }
     if (read.unreadable.length) {
       const n = read.unreadable.length;
@@ -2695,8 +2712,9 @@
   }
 
   function importBackup(backup) {
-    const { added, skipped, wishes } = store.importBackup(backup);
-    let message = `Imported ${plural(added, 'record')}`;
+    const before = new Set(store.all().map((record) => record.id));
+    const { skipped, wishes } = store.importBackup(backup);
+    let message = `Imported ${countEach(store.all().filter((record) => !before.has(record.id)))}`;
     if (wishes) message += ` and ${wishes} for your wishlist`;
     if (skipped) message += `. Skipped ${skipped} already here or incomplete.`;
     toast(message);
@@ -2704,8 +2722,7 @@
 
   // Adds the records straight away, then looks each one up on MusicBrainz in the background.
   function importRecords(items) {
-    const format = $('#import-format').value;
-    const inputs = items.map((item) => ({ ...item, format: item.format || format, pendingLookup: true }));
+    const inputs = items.map((item) => ({ ...item, pendingLookup: true }));
     const wishesBefore = store.wishlist();
     const { added } = store.addMany(inputs);
     if (!added.length) {
@@ -2718,7 +2735,7 @@
     for (const record of added) if (!lookupSession.ids.includes(record.id)) lookupSession.ids.push(record.id);
     saveLookupSession();
     if (currentRoute() !== 'collection') location.hash = '#collection';
-    toast(`Added ${plural(added.length, 'record')}`, {
+    toast(`Added ${countEach(added)}`, {
       label: 'Undo',
       run: () => {
         store.removeMany(added.map((record) => record.id));
@@ -2857,7 +2874,6 @@
       list);
   }
 
-  // Turns 45s and 10" records on or off everywhere: format menus, search and the discography.
   // ---------- Filling in genres ----------
 
   /*
@@ -2913,6 +2929,7 @@
     renderCollection();
   }
 
+  // Turns 45s and 10" records on or off everywhere: format menus, search and the discography.
   function setSmallRecords(on) {
     store.setPref('smallRecords', on);
     $('#small-records').checked = on;
@@ -3304,7 +3321,7 @@
 
   fillFormatSelects();
   const savedAddFormat = store.getPref('addFormat', 'LP');
-  if (offeredFormats().includes(savedAddFormat)) $('#add-format').value = savedAddFormat;
+  if (offeredFormats('vinyl').includes(savedAddFormat)) $('#add-format').value = savedAddFormat;
   $('#small-records').checked = smallRecords();
   $('#small-records').addEventListener('change', (e) => setSmallRecords(e.target.checked));
 
@@ -3336,6 +3353,7 @@
   });
   for (const button of document.querySelectorAll('.import-open')) button.addEventListener('click', openImport);
   $('#import-form').elements.text.addEventListener('input', previewImport);
+  $('#import-format').addEventListener('change', previewImport);
   $('#import-file-btn').addEventListener('click', () => $('#import-file').click());
   $('#import-file').addEventListener('change', loadImportFile);
   $('#import-paste-btn').addEventListener('click', pasteInstead);

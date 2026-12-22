@@ -983,7 +983,7 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
       const saved = JSON.parse(localStorage.getItem(key));
       saved['a-radiohead'].fetchedAt -= 10 * 24 * 60 * 60 * 1000;
       localStorage.setItem(key, JSON.stringify(saved));
-    }, 'alexandria.discographies.v6');
+    }, 'alexandria.discographies.v7');
     await page.selectOption('#disco-artist', { label: 'Portishead (1)' });
     await discoReady(page);
     let letRefreshThrough;
@@ -2026,8 +2026,9 @@ test('imports spreadsheets saved as Excel or CSV, and says what to do with a Num
 
     // An .xlsx file, unzipped by the browser itself
     await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures', 'records-xlsxwriter.xlsx'));
-    await page.locator('#import-summary', { hasText: '5 records to add.' }).waitFor();
-    assert.match(await text(page, '#import-summary'), /Read the Artist, Album, Year, Format, Label and Notes columns\.[\s\S]*1 row is a CD or cassette/);
+    await page.locator('#import-summary', { hasText: '5 records and 1 CD to add.' }).waitFor();
+    assert.match(await text(page, '#import-summary'), /Read the Artist, Album, Year, Format, Label and Notes columns\./);
+    assert.equal(await text(page, '#import-submit'), 'Add 5 records and 1 CD');
     await shot(page, 'import-05-excel');
 
     // Excel on Windows saves CSV in Windows-1252, where ö and ’ are single bytes.
@@ -2048,8 +2049,10 @@ test('imports spreadsheets saved as Excel or CSV, and says what to do with a Num
     assert.match(summary, /Read the Artist, Album, Year, Format and Label columns and left out the Price column\./);
     assert.match(summary, /1 record already in your collection is skipped/);
     assert.match(summary, /1 row couldn't be read[\s\S]*Each row needs an artist and a title\.[\s\S]*Didn’t Say, 1999, LP/);
-    assert.match(summary, /1 row is a CD or cassette, so it's left out\.[\s\S]*Prince, Purple Rain, 1984, Cassette, Warner Bros\./);
+    assert.match(summary, /1 row is a cassette, so it's left out\.[\s\S]*Prince, Purple Rain, 1984, Cassette, Warner Bros\./);
     assert.ok(await page.locator('#import-format-field').isVisible());
+    await page.selectOption('#import-format', 'CD');
+    assert.match(await text(page, '#import-summary'), /2 records and 1 CD to add\./, 'the row with no format counts as what Add as says');
     await page.selectOption('#import-format', 'Double LP');
     await shot(page, 'import-04-spreadsheet');
     await page.click('#import-submit');

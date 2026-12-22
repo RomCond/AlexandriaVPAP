@@ -15,7 +15,7 @@ Written 15 November 2026, before any sync code existed. Prices and limits come f
 | Vinyl confirmations | `alexandria.confirmed.v2` | Yes | You typed them in, and nothing can rebuild them. Backups already carry them. |
 | Pending lookups | The `pendingLookup` flag on each record, and the `lookup` preference | The flag syncs. The `lookup` preference stays. | The flag is part of the record, so the other device shows the record as still waiting. The `lookup` preference holds this device's import panel, with its progress and the records it could not match. |
 | Preferences | `alexandria.prefs.v1` | No | `collectionView`, `sort`, `addFormat`, `vinylOnly`, `discoTypes` and `smallRecords` set how you browse on one screen. A phone shows covers three across, and a PC may show the list. |
-| Discography cache | `alexandria.discographies.v6` | No | It is a copy of public MusicBrainz data. Each device fetches it again when needed, and it expires after a week. It is also the largest item in storage. |
+| Discography cache | `alexandria.discographies.v7` | No | It is a copy of public MusicBrainz data. Each device fetches it again when needed, and it expires after a week. It is also the largest item in storage. |
 
 One preference could follow you. `smallRecords`, the **Include 45s and 10" records** setting, says what you collect rather than how you browse. It stays on each device by default, as the section on [two defaults you can change](#two-defaults-you-can-change) explains.
 

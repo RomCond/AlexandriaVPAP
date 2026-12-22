@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const S = require('../js/store.js');
 const Sync = require('../js/sync.js');
+const { execFileSync } = require('node:child_process');
 
 const OWNER = { id: 'account-1', name: 'Site Owner', email: 'owner@example.com' };
 const ANA = { id: 'account-2', name: 'Ana', email: 'ana@example.com' };
@@ -228,10 +229,10 @@ test('a sync state split into buckets and put back together is the same state', 
   store.addMany(Array.from({ length: 3000 }, (_, i) => ({ id: `r${i}`, artist: `Artist ${i % 400}`, title: `Album ${i}`, notes: 'Signed; 2 copies', releaseGroupId: `rg-${i}` })));
   store.addToWishlist({ artist: 'Can', title: 'Tago Mago' });
   store.addToWishlist({ id: '__proto__', artist: 'Can', title: 'Future Days' });
-  store.confirmVinyl('__proto__');
-  store.confirmVinyl('rg-a');
-  store.confirmVinyl('rg-b');
-  store.unconfirmVinyl('rg-b');
+  store.confirm('__proto__');
+  store.confirm('rg-a');
+  store.confirm('rg-b');
+  store.unconfirm('rg-b');
   store.remove('r1');
   const state = store.syncState();
 
@@ -600,6 +601,104 @@ test('another device writing during a sync makes it run again with what that dev
   await phone.sync();
   assert.deepEqual(titles(pc.store), ['Ege Bamyasi', 'Soon Over Babaluma']);
   assert.equal(stateOf(pc.store), stateOf(phone.store));
+});
+
+/*
+ * The last version from before CDs, as it was published. It keeps one copy per album whatever the
+ * format, and a tab running it can stay open for weeks beside newer ones. Read from the repository's
+ * history, so these tests are skipped in a copy without it.
+ */
+const BEFORE_CDS = '80df2b24df22';
+const loadBeforeCds = () => {
+  const loaded = {};
+  const load = (name) => {
+    if (loaded[name]) return loaded[name];
+    const source = execFileSync('git', ['show', `${BEFORE_CDS}:js/${name}.js`], { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const module = { exports: {} };
+    new Function('module', 'require', source)(module, (file) => load(file.replace(/^\.\/|\.js$/g, '')));
+    loaded[name] = module.exports;
+    return loaded[name];
+  };
+  return { S: load('store'), Sync: load('sync') };
+};
+let beforeCds = null;
+try {
+  beforeCds = loadBeforeCds();
+} catch (e) {}
+const withoutHistory = !beforeCds && 'the repository history is not here';
+
+// An old device and a new one of OWNER that share a server. `storage` gives both the same browser.
+function oldAndNew(storage = null) {
+  const server = memoryServer();
+  const make = (code) => {
+    const store = code.S.createStore(storage || code.S.memoryStorage());
+    const service = Object.assign(memoryService({ server }), { user: OWNER });
+    return { store, service, sync: () => code.Sync.syncOnce(store, service, OWNER.id) };
+  };
+  return { server, old: make(beforeCds), now: make({ S, Sync }) };
+}
+// Syncs both a few more times, and neither writes anything again.
+async function assertSettled(...devices) {
+  const before = devices.map((device) => device.service.writes.length);
+  for (let i = 0; i < 5; i++) for (const device of devices) await device.sync();
+  assert.deepEqual(devices.flatMap((device, i) => device.service.writes.slice(before[i]).flat()), [], 'buckets written after the devices settled');
+}
+const formats = (store) => store.all().map((record) => `${record.title}: ${record.format}`).sort();
+const AJA = { artist: 'Steely Dan', title: 'Aja', releaseGroupId: 'rg-aja' };
+
+for (const [name, first, second, link] of [['vinyl first', 'LP', 'CD', {}], ['CD first', 'CD', 'LP', {}], ['typed in by hand', 'LP', 'CD', { releaseGroupId: null }]]) {
+  test(`a device still on the version before CDs keeps an album you have on both, and the two settle (${name})`, { skip: withoutHistory }, async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-04-01T00:00:00Z') });
+    const { server, old, now } = oldAndNew();
+    now.store.add({ ...AJA, ...link, format: first });
+    now.store.addToWishlist({ artist: 'Steely Dan', title: 'Gaucho', format: 'CD' });
+    t.mock.timers.setTime(Date.parse('2026-04-02T00:00:00Z'));
+    now.store.add({ ...AJA, ...link, format: second });
+    now.store.add({ artist: 'Steely Dan', title: 'Gaucho', format: 'LP' });
+    await now.sync();
+    await old.sync();
+    await now.sync();
+    await assertSettled(old, now);
+    assert.equal(old.store.all().length, 3);
+    assert.deepEqual(formats(now.store), ['Aja: CD', 'Aja: LP', 'Gaucho: LP']);
+    assert.deepEqual(now.store.wishlist().map((wish) => wish.title), ['Gaucho']);
+    const third = S.createStore(S.memoryStorage());
+    await Sync.syncOnce(third, Object.assign(memoryService({ server }), { user: OWNER }), OWNER.id);
+    assert.deepEqual(formats(third), formats(now.store), 'a new device gets both');
+  });
+}
+
+test('an old tab open in the same browser leaves the CD of an album on both alone', { skip: withoutHistory }, async () => {
+  const storage = S.memoryStorage();
+  const { old, now } = oldAndNew(storage);
+  now.store.add({ ...AJA, format: 'LP' });
+  now.store.add({ ...AJA, format: 'CD' });
+  old.store.reload(); // as the browser tells it about the change
+  await old.sync();
+  old.store.add({ artist: 'Can', title: 'Tago Mago' });
+  now.store.reload();
+  assert.deepEqual(formats(now.store), ['Aja: CD', 'Aja: LP', 'Tago Mago: LP']);
+});
+
+test('a CD saved by the version before CDs settles too, and an edit made there comes over', { skip: withoutHistory }, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-04-01T00:00:00Z') });
+  const { old, now } = oldAndNew();
+  const cd = old.store.add({ ...AJA, format: 'CD' });
+  await old.sync();
+  await now.sync();
+  now.store.add({ ...AJA, format: 'LP' });
+  for (let i = 0; i < 3; i++) {
+    await now.sync();
+    await old.sync();
+  }
+  await assertSettled(old, now);
+  t.mock.timers.setTime(Date.parse('2026-04-02T00:00:00Z'));
+  old.store.update(cd.id, { notes: 'Signed' });
+  await old.sync();
+  await now.sync();
+  assert.deepEqual(formats(now.store), ['Aja: CD', 'Aja: LP']);
+  assert.equal(now.store.get(cd.id).notes, 'Signed');
+  assert.equal(now.store.get(cd.id).releaseGroupId, 'rg-aja');
 });
 
 test('a collection synced before counters existed is read in full, and its version document made', async (t) => {
