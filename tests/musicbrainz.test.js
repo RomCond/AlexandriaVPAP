@@ -628,9 +628,12 @@ test('findReleaseArt finds a release\'s disc photo and its own front cover in th
     'https://coverartarchive.org/release/broken': jsonResponse(null, 502),
   };
   t.mock.method(globalThis, 'fetch', async (url) => answers[url]);
-  assert.deepEqual(await mb.findReleaseArt('with'), { disc: '44145879720', front: '1' });
-  assert.deepEqual(await mb.findReleaseArt('without'), { disc: null, front: null });
-  assert.deepEqual(await mb.findReleaseArt('none'), { disc: null, front: null });
+  assert.deepEqual(await mb.findReleaseArt('with'), { disc: '44145879720', front: '1', discs: ['44145879720'] });
+  assert.deepEqual(await mb.findReleaseArt('without'), { disc: null, front: null, discs: [] });
+  assert.deepEqual(await mb.findReleaseArt('none'), { disc: null, front: null, discs: [] });
+  const image = (id, comment) => ({ id, types: ['Medium'], comment });
+  answers['https://coverartarchive.org/release/set'] = jsonResponse({ images: [image(5, 'Disc 2'), image(6, 'CD two'), image(7, 'Disc 1'), image(8, '')] });
+  assert.deepEqual((await mb.findReleaseArt('set')).discs, ['7', '8', '5', '6'], 'a set\'s later discs come last');
   await assert.rejects(mb.findReleaseArt('broken'));
 });
 
@@ -749,13 +752,23 @@ test('pickAlbumRelease takes the earliest vinyl release, and counts the vinyl pr
     'release-count': 5,
     releases: [release('cd', '1977-01-01', 'CD'), release('lp-2', '1980', '12" Vinyl'), release('boot', '1976', '12" Vinyl', 'Bootleg'), release('lp-1', '1977-02-04', '12" Vinyl'), release('nodate', '', 'Vinyl')],
   }));
-  assert.deepEqual(await mb.pickAlbumRelease('rg'), { releaseId: 'lp-1', pressings: 3, total: 5 });
+  const { editions, ...picked } = await mb.pickAlbumRelease('rg');
+  assert.deepEqual(picked, { releaseId: 'lp-1', pressings: 3, total: 5 });
+  assert.deepEqual(editions.map((item) => item.id), ['lp-2', 'lp-1', 'nodate']);
   t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [release('cd2', '2001', 'CD'), release('cd1', '1999', 'CD')] }));
   assert.equal((await mb.pickAlbumRelease('rg')).releaseId, 'cd1', 'the earliest release when none is on vinyl');
   t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [{ id: 'box', date: '2007-12-03', status: 'Official', media: [{ format: '12" Vinyl' }, { format: 'CD' }] }, release('lp', '2008-01-01', '12" Vinyl')] }));
   assert.equal((await mb.pickAlbumRelease('rg')).releaseId, 'lp', 'a plain LP over an earlier box set with a CD');
   t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [release('lp', '1977', '12" Vinyl'), release('cd', '1984', 'CD'), release('sacd', '2003', 'Hybrid SACD')] }));
-  assert.deepEqual(await mb.pickAlbumRelease('rg', { medium: 'cd' }), { releaseId: 'cd', pressings: 2, total: 3 });
+  const onCd = await mb.pickAlbumRelease('rg', { medium: 'cd' });
+  assert.deepEqual([onCd.releaseId, onCd.pressings, onCd.editions.map((item) => item.id)], ['cd', 2, ['cd', 'sacd']]);
+});
+
+test('editionsWithPhotos starts at your edition, then goes by year and country', () => {
+  const edition = (id, date, country, extraArt = true) => ({ id, date, country, extraArt });
+  const editions = [edition('far', '2016', 'GB'), edition('covers', '1997', 'GB', false), edition('abroad', '1997', 'US'), edition('near', '1998', 'GB'), edition('mine', '1997', 'GB'), edition('nodate', '', 'GB')];
+  assert.deepEqual(mb.editionsWithPhotos(editions, 'mine'), ['mine', 'abroad', 'near', 'far', 'nodate']);
+  assert.deepEqual(mb.editionsWithPhotos(editions, 'covers'), ['mine', 'abroad', 'near', 'far', 'nodate'], 'like an edition with no photos of its own');
 });
 
 test('getCoverArtList trims the archive\'s list of photos', async (t) => {

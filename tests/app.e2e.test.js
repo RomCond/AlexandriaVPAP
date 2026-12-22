@@ -143,6 +143,20 @@ PRESSINGS['rg-bleachers'] = [
 const LOOKUPS = { 'rel-kida': labelled('rel-kida', '2000-10-02', 'GB', 'Parlophone', 'KIDA 1', ['12" Vinyl', '12" Vinyl'], { title: 'Kid A' }) };
 for (const list of Object.values(PRESSINGS)) for (const release of list) LOOKUPS[release.id] = release;
 const DISC_PHOTOS = { 'rel-okc-16': '222' };
+// Photos of CDs, drawn: a disc, which the page can cut out, and a square it can't. rg-discs' first
+// edition has only covers, the second a photo of its back, and the third one of its disc.
+const CD_PHOTO = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#fff"/><circle cx="150" cy="150" r="145" fill="#205080"/><circle cx="150" cy="150" r="44" fill="#ddd"/></svg>';
+const NOT_A_DISC = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#205080"/><rect x="40" y="30" width="120" height="90" fill="#fc0"/></svg>';
+const CD_PHOTOS = { 'rel-disc-back': ['801', NOT_A_DISC], 'rel-disc-good': ['802', CD_PHOTO], 'rel-disc-own': ['803', CD_PHOTO] };
+const photographed = { title: 'Discs', 'cover-art-archive': { count: 4, front: true, back: true } };
+PRESSINGS['rg-discs'] = [
+  labelled('rel-disc-plain', '1997-01-01', 'GB', 'Label', 'D1', ['CD'], { title: 'Discs' }),
+  labelled('rel-disc-lp', '1997-01-01', 'GB', 'Label', 'D0', ['12" Vinyl'], photographed),
+  labelled('rel-disc-back', '1998-01-01', 'GB', 'Label', 'D2', ['CD'], photographed),
+  labelled('rel-disc-good', '2001-01-01', 'GB', 'Label', 'D3', ['CD'], photographed),
+  labelled('rel-disc-own', '2016-01-01', 'GB', 'Label', 'D4', ['CD'], photographed),
+];
+PRESSINGS['rg-undisc'] = [labelled('rel-disc-back', '1998-01-01', 'GB', 'Label', 'D2', ['CD'], photographed)];
 // Pressings with their own front cover in the Cover Art Archive, by release: the image id.
 const FRONT_COVERS = { 'rel-bl-alt': '777' };
 
@@ -375,6 +389,13 @@ async function openApp(browser, { setup, ...options } = {}) {
       if (release[2] !== image && release[2] !== 'front') return route.fulfill({ status: 404, body: '' });
       return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(release[1]), headers });
     }
+    if (release && CD_PHOTOS[release[1]]) {
+      if (hold.failArchive) return route.fulfill({ status: 502, body: '' });
+      const [image, body] = CD_PHOTOS[release[1]];
+      const headers = { 'Access-Control-Allow-Origin': '*' };
+      if (release[2]) return route.fulfill({ status: release[2] === image ? 200 : 404, contentType: 'image/svg+xml', body, headers });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Medium'] }] }), headers });
+    }
     if (release && PHOTO_LISTS[release[1]]) {
       const headers = { 'Access-Control-Allow-Origin': '*' };
       const images = PHOTO_LISTS[release[1]];
@@ -391,7 +412,7 @@ async function openApp(browser, { setup, ...options } = {}) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Medium'] }] }), headers });
     }
     const id = route.request().url().split('/release-group/')[1].split('/')[0];
-    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram', 'rg-bleachers'].includes(id)) {
+    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram', 'rg-bleachers', 'rg-discs', 'rg-undisc'].includes(id)) {
       route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(id), headers: { 'Access-Control-Allow-Origin': '*' } });
     } else {
       route.fulfill({ status: 404, body: '' });
@@ -3687,8 +3708,8 @@ test('a CD on Random opens its case, lets the disc out and keeps it turning, ins
       const [disc, tray] = [await boxOf(page, '.cd-disc'), await boxOf(page, '.cd-tray')];
       assert.ok(disc.right > tray.right + disc.width * 0.3, 'the disc ends beside the case');
     }
-    // The disc has the cover printed on it, with no download of its own
-    await page.locator('.cd-turn img.shown').waitFor();
+    // No photo of this disc, so it's plain silver, and the cover is only on the front
+    assert.equal(await page.locator('.cd-print img').count(), 0);
     assert.deepEqual(coverCalls.filter((url) => url.endsWith('front-500')).length, 1);
     // Left to run, the disc still turns once the case is shut
     await page.evaluate(() => document.querySelector('#spin-btn').click());
@@ -3891,6 +3912,86 @@ test('Discography opened from an album shows that album\'s medium, and All comes
     assert.match(await text(page, '#disco-owned'), /You have: CD$/);
     await openTab(page, 'collection');
     assert.equal(await switchShows(page), 'All Vinyl [CD]');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a CD shows a photo of its disc, from your edition or one like it, and plain silver without one', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const cd = (id, group, extra = {}) => ({ ...bothMedia.records[2], id, artist: 'Discs', title: id, format: 'CD', releaseGroupId: group, artistId: null, ...extra });
+    const setup = withCollection({ records: [cd('any', 'rg-discs'), cd('own', 'rg-discs', { releaseId: 'rel-disc-own' }), cd('none', 'rg-undisc')] });
+    const { context, page, errors, coverCalls, mbCalls, hold } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup });
+    // Requests for photos of CDs, as release or release/image.
+    const asked = () => coverCalls.map((url) => /\/release\/(rel-disc-\w+)(?:\/(\d+)-)?/.exec(url)).filter(Boolean).map((m) => (m[2] ? `${m[1]}/${m[2]}` : m[1]));
+    const photos = () => asked().filter((what) => what.includes('/'));
+    const openCd = async (id) => {
+      await page.goto(`${PAGE_URL}#record/${id}`);
+      await page.reload();
+      await page.locator('#record-art .cd').waitFor();
+    };
+    const cached = (key) => page.waitForFunction((k) => JSON.parse(localStorage.getItem('alexandria.details.v1') || '{}')[k], key).then((found) => found.jsonValue());
+    const coverOnCase = () => page.locator('#record-art .cd').evaluate((el) => [...el.querySelectorAll('.cd-tray img, .cd-disc img')].filter((img) => img.src.includes('/release-group/')).length);
+
+    // The grid asks for nothing
+    await page.locator('#collection-list .cd-closed img.shown').first().waitFor();
+    await page.waitForTimeout(500);
+    assert.deepEqual(asked(), []);
+
+    // With no edition chosen, the nearest one with a photo of a disc, after the case has opened
+    await openCd('any');
+    assert.equal(await page.locator('.has-photo').count(), 0, 'silver at first');
+    const shownDisc = page.locator('#record-art .has-photo .cd-print img.shown');
+    await shownDisc.waitFor();
+    assert.match(await shownDisc.getAttribute('src'), /\/rel-disc-good\/802-500\.jpg$/);
+    assert.deepEqual([...new Set(photos())], ['rel-disc-back/801', 'rel-disc-good/802'], 'no LP, no edition with only covers, and none after the first that works');
+    assert.equal(await coverOnCase(), 0);
+    await shot(page, 'cd-09-disc');
+
+    // The second visit has it at once and looks nothing up
+    await cached('group:rg-discs:cd');
+    const [before, mbBefore] = [asked().length, mbCalls.length];
+    await openCd('any');
+    await shownDisc.waitFor();
+    await page.waitForTimeout(2200);
+    assert.deepEqual(asked().slice(before).filter((what) => what !== 'rel-disc-good/802'), []);
+    assert.equal(mbCalls.length, mbBefore);
+
+    // Your own edition's photo comes first, and changing the edition changes the disc
+    await openCd('own');
+    await shownDisc.waitFor();
+    assert.match(await shownDisc.getAttribute('src'), /\/rel-disc-own\/803-500\.jpg$/);
+    await page.click('#record-change-pressing');
+    await page.locator('.pressing-row', { hasText: '2001-01-01' }).getByRole('button', { name: 'This one' }).click();
+    await page.click('#edit-form button[value=save]');
+    await page.locator('#record-art .cd-print img.shown[src*="/rel-disc-good/802-"]').waitFor();
+
+    // A photo that isn't clearly a disc leaves it silver, and that is remembered too
+    await openCd('none');
+    assert.equal((await cached('disc:group:rg-undisc:cd')).photo, null);
+    assert.equal(await page.locator('#record-art .cd-print img').count(), 0);
+    const count = photos().length;
+    await openCd('none');
+    await page.waitForTimeout(2200);
+    assert.equal(photos().length, count);
+
+    // The archive not answering isn't remembered, so the next visit tries again
+    await page.evaluate(() => localStorage.removeItem('alexandria.details.v1'));
+    hold.failArchive = true;
+    await openCd('any');
+    await page.waitForTimeout(3500);
+    assert.ok(asked().length > count);
+    assert.equal(await page.locator('#record-art .cd-print img').count(), 0);
+    assert.equal(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('alexandria.details.v1') || '{}')).some((key) => key.startsWith('disc:'))), false);
+    hold.failArchive = false;
+    await openCd('any');
+    await shownDisc.waitFor();
+
+    // Nothing about the photo is on the records, which sync
+    assert.doesNotMatch(await page.evaluate(() => localStorage.getItem('alexandria.records.v1')), /80[12]/);
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

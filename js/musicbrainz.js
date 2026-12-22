@@ -779,17 +779,22 @@
 
   /*
    * A release's images in the Cover Art Archive that the app keeps with a pressing: the id of its first
-   * photo of the disc ("Medium") and of its own front cover, each null when it has none. The archive
-   * has no rate limit like MusicBrainz's, so this doesn't wait in its queue.
+   * photo of the disc ("Medium") and of its own front cover, each null when it has none. discs are all
+   * its disc photos, with a set's later discs last. The archive has no rate limit like MusicBrainz's,
+   * so this doesn't wait in its queue.
    */
+  const LATER_DISC = /\b(?:dis[ck]|cd)\s*(?:[2-9]|1\d|two|three|four)\b/i;
   async function findReleaseArt(releaseId, { signal } = {}) {
     const res = await fetch(`${CAA_RELEASES}${releaseId}`, { signal });
-    if (res.status === 404) return { disc: null, front: null };
+    if (res.status === 404) return { disc: null, front: null, discs: [] };
     if (!res.ok) throw new Error(`The Cover Art Archive returned an error (${res.status}).`);
     const images = (await res.json()).images || [];
     const idOf = (image) => (image ? String(image.id) : null);
+    const discs = images.filter((img) => (img.types || []).includes('Medium'));
+    const later = (img) => Number(LATER_DISC.test(img.comment || ''));
     return {
-      disc: idOf(images.find((img) => (img.types || []).includes('Medium'))),
+      disc: idOf(discs[0]),
+      discs: discs.slice().sort((a, b) => later(a) - later(b)).map(idOf),
       front: idOf(images.find((img) => img.front === true) || images.find((img) => (img.types || []).includes('Front'))),
     };
   }
@@ -1043,8 +1048,8 @@
 
   // The release whose tracklist stands for an album when you haven't said which pressing you have:
   // the earliest release on your medium alone, then the earliest with anything on it, then the earliest
-  // of all. Also says how many pressings on that medium MusicBrainz lists. One request, of up to 100
-  // releases.
+  // of all. Also says how many pressings on that medium MusicBrainz lists, and gives them as editions.
+  // One request, of up to 100 releases.
   async function pickAlbumRelease(releaseGroupId, { signal, medium = 'vinyl' } = {}) {
     const data = await get('release', { 'release-group': releaseGroupId, inc: PRESSING_INC, limit: 100 }, signal);
     const releases = (data.releases || []).filter((release) => !SKIPPED_STATUSES.includes(release.status));
@@ -1053,7 +1058,15 @@
     const plain = pressings.filter((release) => formatsOf(release).every((format) => ON_MEDIUM[medium].format.test(format)));
     const byDate = (a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.status === 'Official' ? -1 : 0) - (b.status === 'Official' ? -1 : 0);
     const pick = (plain.length ? plain : pressings.length ? pressings : releases).slice().sort(byDate)[0];
-    return { releaseId: pick ? pick.id : null, pressings: pressings.length, total: data['release-count'] || releases.length };
+    return { releaseId: pick ? pick.id : null, pressings: pressings.length, total: data['release-count'] || releases.length, editions: pressings.map(pressingFromRelease) };
+  }
+
+  // The ids of the editions with more photos in the Cover Art Archive than their covers, so maybe one of
+  // the disc: the release given first, then the ones most like it, by year and then by country.
+  function editionsWithPhotos(editions, releaseId) {
+    const like = editions.find((item) => item.id === releaseId) || {};
+    const apart = (item) => (item.id === releaseId ? -1 : Math.abs((yearOf(item.date) || 9999) - (yearOf(like.date) || 9999)) + (item.country === like.country ? 0 : 0.5));
+    return editions.filter((item) => item.extraArt).sort((a, b) => apart(a) - apart(b)).map((item) => item.id);
   }
 
   // The Cover Art Archive's images of a release, trimmed to { id, types, comment }: the front and back
@@ -1101,6 +1114,7 @@
     findReleaseArt,
     getReleaseDetails,
     pickAlbumRelease,
+    editionsWithPhotos,
     getCoverArtList,
     releaseImageUrl,
     releaseFrontUrl,

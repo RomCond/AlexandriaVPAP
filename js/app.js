@@ -538,6 +538,92 @@
     cd.dataset.cover = coverUrl(record, 500) || '';
   }
 
+  /*
+   * A CD's disc shows a photo of the real one from the Cover Art Archive, or plain silver without one.
+   * Your edition's photo comes first. Editions of an album nearly always share their disc's design, so
+   * without one it's another CD edition's: the one the page's tracklist is from, then the ones most
+   * like it. Which photo it is, or that there is none, is kept with the page's details on this device,
+   * under "disc:". It isn't on the record, where versions of the app that don't know it would drop it
+   * and sync the record back and forth. Nothing is looked up for the cover grid.
+   */
+  const DISC_TRIES = 5;
+
+  async function showDisc(cd, record) {
+    const key = detailsKey(record) && `disc:${detailsKey(record)}`;
+    if (cd.dataset.disc === String(key)) return;
+    cd.dataset.disc = key;
+    CD.setDisc(cd, null);
+    if (!key) return;
+    const asked = () => cd.dataset.disc === key;
+    let found = store.getDetails(key);
+    if (!found) {
+      // Reading a photo takes a moment, so it waits for the case to finish opening. A case that has
+      // gone by then, as when picking again and again, asks for nothing.
+      await pause(CD.LENGTH * 1000);
+      const wanted = () => asked() && cd.getClientRects().length > 0;
+      found = wanted() ? await findDiscPhoto(record, wanted) : null;
+      if (found) store.saveDetails(key, found);
+      else if (asked() && !wanted()) delete cd.dataset.disc; // looked for again when the case is back on screen
+    }
+    const { photo } = found || {};
+    if (photo && asked()) CD.setDisc(cd, { url: mb.releaseImageUrl(photo.release, photo.image, 500), crop: photo.crop });
+  }
+
+  // { photo: { release, image, crop } }, with photo null when no edition has a photo to use. Null when
+  // that isn't known, because the archive didn't answer or the case left the screen.
+  async function findDiscPhoto(record, wanted) {
+    let tries = 0;
+    let failed = false;
+    async function tryRelease(release) {
+      const { discs } = await releaseArt(release);
+      for (const image of discs) {
+        if (tries >= DISC_TRIES || !wanted()) return null;
+        tries += 1;
+        const pixels = pixelsOf(await loadImage(mb.releaseImageUrl(release, image, 500)));
+        const crop = pixels && CD.findDisc(pixels);
+        if (crop) return { release, image, crop };
+      }
+      return null;
+    }
+    const tried = new Set();
+    async function firstOf(releases) {
+      for (const release of releases) {
+        if (tries >= DISC_TRIES || tried.size >= DISC_TRIES || !wanted()) return null;
+        if (tried.has(release)) continue;
+        tried.add(release);
+        try {
+          const photo = await tryRelease(release);
+          if (photo) return photo;
+        } catch (e) {
+          failed = true;
+        }
+      }
+      return null;
+    }
+    try {
+      let photo = record.releaseId ? await firstOf([record.releaseId]) : null;
+      if (!photo && record.releaseGroupId && wanted()) {
+        const { editions, releaseId } = await cdEditions(record.releaseGroupId);
+        photo = await firstOf(mb.editionsWithPhotos(editions, record.releaseId || releaseId));
+      }
+      return photo || (wanted() && !failed) ? { photo } : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // An album's CD editions, asked for once while the app is open: a CD's page wants them for its
+  // tracklist and for its disc.
+  const cdEditionLists = new Map();
+  function cdEditions(releaseGroupId) {
+    if (!cdEditionLists.has(releaseGroupId)) {
+      const list = mb.pickAlbumRelease(releaseGroupId, { medium: 'cd' });
+      cdEditionLists.set(releaseGroupId, list);
+      list.catch(() => cdEditionLists.delete(releaseGroupId));
+    }
+    return cdEditionLists.get(releaseGroupId);
+  }
+
   // A record's sleeve with its disc peeking out, in its vinyl's color, in a box the size of a CD's
   // case. The disc is drawn in the CSS, which has its own black for plain black vinyl.
   function peekingSleeve(record) {
@@ -1396,6 +1482,7 @@
     const current = pickId && store.get(pickId);
     if (current && !shown([current]).length) clearPick();
     else if (current && Boolean(pickCase) !== (S.mediumOf(current) === 'cd')) showPick(current); // its format changed
+    if (pickCase && currentView() === 'random') showDisc(pickCase, current);
     if (!pickId && $('#spin-stage').dataset.medium !== emptyMedium()) showBlank();
     $('#spin-btn').textContent = pickId ? 'Pick another' : `Pick ${wordFor(records) === 'album' ? 'an' : 'a'} ${wordFor(records)}`;
     const select = $('#random-artist');
@@ -1474,7 +1561,10 @@
     stage.classList.remove('spinning');
     void stage.offsetWidth; // restart the animation
     stage.classList.add('spinning');
-    if (pickCase) CD.open(pickCase);
+    if (pickCase) {
+      showDisc(pickCase, record);
+      CD.open(pickCase);
+    }
     $('#spin-meta').replaceChildren(
       h('h2', { class: 'pick-title' }, record.title),
       h('p', { class: 'pick-artist' }, record.artist),
@@ -1604,7 +1694,8 @@
       let releaseId = record.releaseId;
       let pressings = null;
       if (!releaseId) {
-        const picked = await mb.pickAlbumRelease(record.releaseGroupId, { signal, medium: S.mediumOf(record) });
+        const picked = await (S.mediumOf(record) === 'cd' ? cdEditions(record.releaseGroupId) : mb.pickAlbumRelease(record.releaseGroupId, { signal }));
+        if (signal.aborted) return;
         releaseId = picked.releaseId;
         pressings = picked.pressings;
       }
@@ -1726,6 +1817,7 @@
     }
     const cd = detail.caseArt.firstElementChild;
     if (cd.dataset.cover !== (coverUrl(record, 500) || '')) paintCase(cd, record);
+    showDisc(cd, record);
     return detail.caseArt;
   }
 
@@ -2042,17 +2134,23 @@
   async function readLabel(releaseId, vinylColor) {
     const image = (await releaseArt(releaseId)).disc;
     if (!image) return { image: null, crop: null, color: null };
-    const img = await loadImage(V.labelPhotoUrl(releaseId, image));
+    const pixels = pixelsOf(await loadImage(V.labelPhotoUrl(releaseId, image)));
+    if (!pixels) return { image, crop: null, color: null };
+    const found = V.analyzeLabelPhoto(pixels, { vinylColor });
+    return { image, crop: found.crop, color: found.color };
+  }
+
+  // A loaded image's pixels, or null when the browser won't let the page read them.
+  function pixelsOf(img) {
     try {
       const canvas = document.createElement('canvas');
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0);
-      const found = V.analyzeLabelPhoto(ctx.getImageData(0, 0, canvas.width, canvas.height), { vinylColor });
-      return { image, crop: found.crop, color: found.color };
+      return ctx.getImageData(0, 0, canvas.width, canvas.height);
     } catch (e) {
-      return { image, crop: null, color: null };
+      return null;
     }
   }
 

@@ -2392,23 +2392,11 @@ button.swatch.auto:hover { background: var(--surface-2); }
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 26px rgb(0 0 0 / 0.4);
 }
 
-.cd-print img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  transition: opacity 0.25s;
-}
-
-.cd-print img.shown { opacity: 1; }
-
-/* The back cover, seen through the clear tray. */
+/* The back cover through the clear tray, as a tint of the cover's color. */
 .cd-inlay {
   position: absolute;
   inset: 0 0 0 10.6%;
-  filter: blur(0.6px) saturate(0.8) brightness(0.7);
+  background: color-mix(in oklab, var(--label, #46516b) 45%, #aab3c4);
 }
 
 .cd-tray::before,
@@ -2435,7 +2423,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
 /* The same teeth again, up through the hole of a disc in the tray. */
 .cd-hub.over { opacity: 0; transform: translate3d(-50%, -50%, 3px); }
 
-/* The disc: silver, with the cover printed on it from 23 mm out, and clear plastic around the hole. */
+/* The disc: silver, with clear plastic around the hole, and a photo of the real one over it if there is one. */
 .cd-disc {
   position: absolute;
   top: 2%;
@@ -2465,25 +2453,39 @@ button.swatch.auto:hover { background: var(--surface-2); }
 
 .cd-disc > .cd-shadow { inset: 1%; box-shadow: 0 3px 9px rgb(0 0 0 / 0.5); }
 
+/* The photo leaves the hole open, and lets the clear plastic around it through. */
 .cd-disc > .cd-turn {
-  inset: 1.6%;
   overflow: hidden;
-  -webkit-mask: radial-gradient(circle closest-side, transparent 38.6%, #000 39.2%);
-  mask: radial-gradient(circle closest-side, transparent 38.6%, #000 39.2%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 12.8%, rgb(0 0 0 / 0.42) 13.4% 28.5%, #000 30.5% 99%, transparent 100%);
+  mask: radial-gradient(circle closest-side, transparent 12.8%, rgb(0 0 0 / 0.42) 13.4% 28.5%, #000 30.5% 99%, transparent 100%);
   transform: rotate(92deg);
 }
 
 /* Turns on its own once the case is shut (js/cd.js). */
-.cd-turn .cd-print { position: absolute; inset: 0; }
+.cd-print { position: absolute; inset: 0; }
+
+.cd-print img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.cd-print img.shown { opacity: 1; }
 
 /* The light stays still while the print turns under it. */
 .cd-light {
   z-index: 1;
+  transition: opacity 0.4s ease;
   mix-blend-mode: screen;
   background: conic-gradient(from 20deg, transparent 0 4%, rgb(255 255 255 / 0.1) 6%, rgb(120 210 255 / 0.2) 9%, rgb(255 255 255 / 0.34) 12%, rgb(255 190 230 / 0.18) 15%, rgb(255 255 255 / 0.06) 19%, transparent 24% 52%, rgb(255 255 255 / 0.08) 56%, rgb(255 230 170 / 0.14) 59%, rgb(255 255 255 / 0.26) 62%, rgb(150 200 255 / 0.14) 65%, transparent 73%);
   -webkit-mask: radial-gradient(circle closest-side, transparent 13%, #000 13.6%);
   mask: radial-gradient(circle closest-side, transparent 13%, #000 13.6%);
 }
+
+/* A photo has light of its own. */
+.has-photo .cd-light { opacity: 0.55; }
 
 .cd-lid {
   transform-origin: 1% 50%;
