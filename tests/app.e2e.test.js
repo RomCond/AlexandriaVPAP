@@ -707,11 +707,11 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.locator('#search-results .result').getByRole('button', { name: 'Add' }).click();
     assert.equal(mbCalls.at(-1).searchParams.get('query'), 'barcode:0724352775324');
 
-    // The catalog is vinyl only: a CD's barcode is turned away, and CD and Cassette aren't formats
+    // A CD's barcode says so, and adds it as a CD in one tap
     await searchBox.fill('0724384260927');
     await searchBox.press('Enter');
-    await page.locator('#search-status', { hasText: 'That barcode is for a CD or cassette, not a vinyl record.' }).waitFor();
-    assert.equal(await page.locator('#search-results .result').count(), 0);
+    await page.locator('#search-status', { hasText: 'That barcode is for a CD. You can add it as a CD.' }).waitFor();
+    assert.deepEqual(await page.locator('#search-results .result button').allTextContents(), ['Add as CD']);
     assert.deepEqual(await page.locator('#add-format option').allTextContents(), ['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']);
     assert.deepEqual(await page.locator('#filter-format option').allTextContents(), ['All formats', ...['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']]);
 
@@ -2186,9 +2186,12 @@ test('a barcode MusicBrainz lacks is looked up on Discogs', { skip: !chromium &&
     await manual.locator('button[type=submit]').click();
     await page.locator('#toast.show', { hasText: 'Added Basement Tapes' }).waitFor();
 
-    // Discogs has it only on CD
-    await lookUp('0602455237989', "Discogs lists that barcode as Unreal Unearth by Hozier, but not on vinyl. Check the numbers, or search by name. Data from Discogs.");
-    assert.equal(await page.locator('#search-results .result').count(), 0);
+    // Discogs has it only on CD: one tap adds it as that, beside the vinyl
+    await lookUp('0602455237989', 'Discogs lists that barcode as Unreal Unearth by Hozier, on CD. You can add it as a CD. Data from Discogs.');
+    await page.locator('#search-results .result').getByRole('button', { name: 'Add as CD' }).click();
+    await page.locator('#toast.show', { hasText: 'Added Unreal Unearth' }).waitFor();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((r) => r.artist === 'Hozier').map((r) => r.format)), ['LP', 'CD']);
+    assert.equal(await page.locator('#search-results .result').getByRole('button').textContent(), 'In collection');
 
     // Nobody knows it
     await lookUp('5000000000999', 'Neither MusicBrainz nor Discogs knows this barcode. Check the numbers under the bars, or type the artist and album instead.');

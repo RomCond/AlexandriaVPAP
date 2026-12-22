@@ -29,23 +29,31 @@
   // so an album's best score gets this times the natural log of its pressings on top.
   const PRESSINGS_WEIGHT = 5;
 
-  // The vinyl formats that count. Flexi-disc and VinylDisc (a CD/vinyl hybrid) don't. LPs and 12"
-  // records always count; 45s (7") and 10" records are "small" and count only when turned on.
-  // MusicBrainz's search index stores each format as a single squashed, lowercase word
-  // ('12" Vinyl' becomes "12vinyl"), so searching for plain "vinyl" would miss most pressings.
-  const LARGE_FORMATS = ['vinyl', '12vinyl'];
-  const SMALL_FORMATS = ['7vinyl', '10vinyl'];
+  // The formats that count for each medium, and the words the search index has for them: MusicBrainz
+  // stores each format there as a single squashed, lowercase word ('12" Vinyl' becomes "12vinyl"), so
+  // searching for plain "vinyl" would miss most pressings. For vinyl, Flexi-disc and VinylDisc (a
+  // CD/vinyl hybrid) don't count. LPs and 12" records always count; 45s (7") and 10" records are
+  // "small" and count only when turned on. Every kind of audio CD counts, like "SHM-CD" and "Hybrid
+  // SACD", but video CDs (VCD, CDV) don't.
+  const ON_MEDIUM = {
+    vinyl: { format: /^((7|10|12)" )?Vinyl$/i, words: ['vinyl', '12vinyl'], smallWords: ['7vinyl', '10vinyl'] },
+    cd: { format: /^(?!VinylDisc)(?:.*[^V])?CD(?!V)/i, words: ['cd', '8cmcd', 'cdr', 'enhancedcd', 'copycontrolcd', 'hdcd', 'hqcd', 'shmcd', 'bluspeccd', 'sacd', 'hybridsacd', 'shmsacd'], smallWords: [] },
+  };
   const LARGE_VINYL = /^(12" )?Vinyl$/i;
   const SMALL_VINYL = /^(7|10)" Vinyl$/i;
-  const ANY_VINYL = /^((7|10|12)" )?Vinyl$/i;
 
-  function vinylQuery(small) {
-    return `format:(${[...LARGE_FORMATS, ...(small ? SMALL_FORMATS : [])].join(' OR ')})`;
+  function formatQuery(medium, small) {
+    const { words, smallWords } = ON_MEDIUM[medium];
+    return `format:(${[...words, ...(small ? smallWords : [])].join(' OR ')})`;
   }
 
-  function allowedVinyl(format, small) {
-    return LARGE_VINYL.test(format) || (small && SMALL_VINYL.test(format));
-  }
+  // The medium of a release, from its formats: vinyl when any of it is, so an LP with a CD in the
+  // sleeve is vinyl, else CD, or null for anything else.
+  const mediumOf = (formats) => Object.keys(ON_MEDIUM).find((medium) => formats.some((format) => ON_MEDIUM[medium].format.test(format))) || null;
+
+  // Whether a release counts for a medium, leaving out 45s and 10" records unless `small` is on.
+  const countsFor = (medium, formats, small) => mediumOf(formats) === medium
+    && (medium !== 'vinyl' || formats.some((format) => LARGE_VINYL.test(format) || (small && SMALL_VINYL.test(format))));
   const SKIPPED_STATUSES = ['Bootleg', 'Pseudo-Release'];
 
   // Deluxe and expanded editions add songs, so they get their own line next to the original.
@@ -205,10 +213,16 @@
     return match ? Number(match[1]) : null;
   }
 
+  // The app's format for a release, or null when it mixes media and can't be told.
   function formatFromMedia(media, primaryType) {
     if (!media.length) return null;
     const every = (pattern) => media.every((format) => pattern.test(format));
-    if (!every(ANY_VINYL)) return null;
+    if (every(ON_MEDIUM.cd.format)) {
+      if (media.length >= 3) return 'CD box set';
+      if (media.length === 2) return 'Double CD';
+      return primaryType === 'Single' ? 'CD single' : 'CD';
+    }
+    if (!every(ON_MEDIUM.vinyl.format)) return null;
     if (media.length >= 3) return 'Box set';
     if (media.length === 2) return 'Double LP';
     if (every(/^7"/)) return '45';
@@ -304,23 +318,24 @@
 
   /*
    * Free text matched against release titles and artist names, so any part of either works.
-   * Searches vinyl pressings plus studio albums' releases (bootlegs left out), then groups them back
+   * Searches a medium's releases plus studio albums' releases (bootlegs left out), then groups them back
    * into albums: each album or single shows once however many pressings match, and a deluxe or
    * expanded edition gets its own line, like in the discography.
-   * Anything needs a vinyl pressing to show, except studio albums: MusicBrainz is often missing the
-   * vinyl pressings of albums that have them, so those show anyway with vinyl: false
-   * ("Vinyl not confirmed"). The year is the earliest vinyl pressing, or the earliest release when
-   * there's none. 45s and 10" records count only when small is on.
+   * Anything needs a release on the medium to show, except studio albums: MusicBrainz is often missing
+   * pressings of albums that have them, so those show anyway with listed: false ("Vinyl not
+   * confirmed"). The year is the earliest vinyl pressing, or the earliest release when there's none.
+   * On CD it is always the earliest release, since albums from before CDs came out on them years
+   * later. 45s and 10" records count only when small is on.
    * Resolves to { results, artist }, where artist is the one artistInResults names, or null.
    */
-  async function searchReleaseGroups(text, signal, small) {
+  async function searchReleaseGroups(text, signal, small, medium = 'vinyl') {
     // Results matching every word, in the title, the artist or a release note like "blue album", rank
     // well above those matching only some.
     const words = `${field('release', text, true)} OR ${field('artist', text, true)} OR ${everyWord(['release', 'artist', 'comment'], text)}^4`;
-    const query = `(${words}) AND (${vinylQuery(small)} OR primarytype:album)`;
+    const query = `(${words}) AND (${formatQuery(medium, small)} OR primarytype:album)`;
     const data = await get('release', { query, limit: 100 }, signal);
 
-    // Every pressing counts here, CDs too, as a sign of how well known the album is.
+    // Every release counts here, on any medium, as a sign of how well known the album is.
     const pressings = new Map();
     const albums = new Map();
     for (const release of data.releases || []) {
@@ -328,28 +343,28 @@
       if (!group.id || SKIPPED_STATUSES.includes(release.status)) continue;
       const seen = pressings.get(group.id) || { count: 0, score: 0 };
       pressings.set(group.id, { count: seen.count + 1, score: Math.max(seen.score, release.score || 0) });
-      const vinyl = formatsOf(release).some((format) => allowedVinyl(format, small));
+      const listed = countsFor(medium, formatsOf(release), small);
       const studio = group['primary-type'] === 'Album' && !(group['secondary-types'] || []).length;
 
       const groupTitle = group.title || release.title;
       const words = `${release.title || ''} ${release.disambiguation || ''}`;
       const edition = DELUXE_WORDS.test(words) && !DELUXE_WORDS.test(groupTitle) ? (/\bdeluxe\b/i.test(words) ? 'Deluxe' : 'Expanded') : null;
-      if (!vinyl && (edition || !studio)) continue;
+      if (!listed && (edition || !studio)) continue;
 
       const key = edition ? `${group.id}:deluxe` : group.id;
-      const album = albums.get(key) || { group, groupTitle, edition, credit: release['artist-credit'], score: 0, vinyl: false, vinylDate: '', anyDate: '' };
+      const album = albums.get(key) || { group, groupTitle, edition, credit: release['artist-credit'], score: 0, listed: false, listedDate: '', anyDate: '' };
       if (edition === 'Deluxe') album.edition = 'Deluxe';
       album.score = Math.max(album.score, release.score || 0);
       const earlier = (date, than) => date && (!than || date < than);
       if (earlier(release.date, album.anyDate)) album.anyDate = release.date;
-      if (vinyl) {
-        album.vinyl = true;
-        if (earlier(release.date, album.vinylDate)) album.vinylDate = release.date;
+      if (listed) {
+        album.listed = true;
+        if (earlier(release.date, album.listedDate)) album.listedDate = release.date;
       }
       albums.set(key, album);
     }
 
-    const dateOf = (album) => (album.vinyl ? album.vinylDate : album.anyDate) || '';
+    const dateOf = (album) => (album.listed && medium === 'vinyl' ? album.listedDate : album.anyDate) || '';
     const rank = (album) => {
       const { count, score } = pressings.get(album.group.id);
       return score + PRESSINGS_WEIGHT * Math.log(count);
@@ -357,7 +372,7 @@
     const results = [...albums.values()]
       .sort((a, b) => rank(b) - rank(a)
         || b.score - a.score
-        || Number(b.vinyl) - Number(a.vinyl)
+        || Number(b.listed) - Number(a.listed)
         || typeRank(a.group) - typeRank(b.group)
         || (dateOf(a) || '9999').localeCompare(dateOf(b) || '9999'))
       .map((album) => ({
@@ -370,25 +385,28 @@
         year: yearOf(dateOf(album)),
         primaryType: album.group['primary-type'] || null,
         secondaryTypes: album.group['secondary-types'] || [],
-        vinyl: album.vinyl,
+        medium,
+        listed: album.listed,
         formatHint: null,
         media: '',
       }));
     return { results, artist: artistInResults(data.releases || [], text) };
   }
 
-  // Only vinyl pressings come back (45s and 10" only when small is on). hiddenNonVinyl counts the
-  // CD and cassette matches left out, and hiddenSmall the 45s and 10" records left out.
-  async function searchBarcode(barcode, signal, small) {
+  // The releases with a barcode on the medium asked for (45s and 10" only when small is on). A release
+  // that names no format counts. When there are none, the releases on the other medium come back
+  // instead, and each result says its medium. hiddenOther counts the matches on neither, like
+  // cassettes, and hiddenSmall the 45s and 10" records left out.
+  async function searchBarcode(barcode, signal, small, medium = 'vinyl') {
     const data = await get('release', { query: `barcode:${barcode}`, limit: 10 }, signal);
-    const all = data.releases || [];
-    const matches = (release, test) => {
-      const media = formatsOf(release);
-      return !media.length || media.some(test);
-    };
-    const isVinyl = (release) => matches(release, (format) => ANY_VINYL.test(format));
-    const allowed = (release) => matches(release, (format) => allowedVinyl(format, small));
-    const results = all.filter(allowed).map((release) => {
+    const all = (data.releases || []).map((release) => {
+      const formats = formatsOf(release);
+      return { release, formats, medium: formats.length ? mediumOf(formats) : medium };
+    });
+    const asked = all.filter((found) => found.medium === medium);
+    const allowed = asked.filter(({ formats }) => !formats.length || countsFor(medium, formats, small));
+    const shown = asked.length ? allowed : all.filter((found) => found.medium);
+    const results = shown.map(({ release, medium: on }) => {
       const group = release['release-group'] || {};
       const media = formatsOf(release);
       // Keep "deluxe edition" and the like in the title so the record shows which version it is.
@@ -403,30 +421,36 @@
         year: yearOf(release.date),
         primaryType: group['primary-type'] || null,
         secondaryTypes: group['secondary-types'] || [],
-        vinyl: true,
+        medium: on,
+        listed: true,
         formatHint: formatFromMedia(media, group['primary-type']),
         media: mediaLabel(media),
       };
     });
     return {
       results,
-      hiddenNonVinyl: all.filter((release) => !isVinyl(release)).length,
-      hiddenSmall: all.filter((release) => isVinyl(release) && !allowed(release)).length,
+      hiddenOther: all.filter((found) => !found.medium).length,
+      hiddenSmall: asked.length - allowed.length,
     };
   }
 
+  // What Discogs calls the formats that count as CDs.
+  const DISCOGS_CD = ['CD', 'CDr', 'SACD'];
+  const discogsMedium = (formats) => (formats.includes('Vinyl') ? 'vinyl' : formats.some((format) => DISCOGS_CD.includes(format)) ? 'cd' : null);
+
   /*
    * What Discogs lists under a barcode, for when MusicBrainz has none. Resolves to { record }, where
-   * record is { artist, title, year, vinyl, formats, discogsId }, or null when Discogs has nothing under it.
+   * record is { artist, title, year, medium, formats, discogsId }, or null when Discogs has nothing
+   * under it. medium is 'vinyl', 'cd', or null for anything else.
    * Resolves to null when Discogs wasn't asked or didn't answer: it refused, failed or took over 5
    * seconds, or this page already asked it 25 times in the last minute. The caller then shows a plain
-   * not-found message. A vinyl pressing wins over a CD, and a regular one over a mispress, whose
-   * title is often odd. Discogs adds a number to tell artists with the same name apart, "Nirvana (2)",
+   * not-found message. The medium asked for wins over the other one, and a regular pressing over a
+   * mispress, whose title is often odd. Discogs adds a number to tell artists with the same name apart, "Nirvana (2)",
    * and a star to a name as credited; both go. Only the digits leave the page: no cookies, no
    * referrer, no extra headers.
    */
   const discogsCalls = [];
-  async function discogsBarcode(barcode, signal) {
+  async function discogsBarcode(barcode, signal, medium = 'vinyl') {
     const digits = String(barcode).replace(/\D/g, '');
     if (!/^\d{8,14}$/.test(digits)) return null;
     const now = Date.now();
@@ -454,8 +478,11 @@
     if (!data || !Array.isArray(data.results)) return null;
     const results = data.results.filter((r) => typeof r.title === 'string' && r.title.includes(' - '));
     const formats = (r) => (Array.isArray(r.format) ? r.format : []);
-    const best = results.find((r) => formats(r).includes('Vinyl') && !formats(r).includes('Mispress'))
-      || results.find((r) => formats(r).includes('Vinyl')) || results[0];
+    const rank = (r) => {
+      const on = discogsMedium(formats(r));
+      return (on === medium ? 0 : on ? 2 : 4) + Number(formats(r).includes('Mispress'));
+    };
+    const best = results.slice().sort((a, b) => rank(a) - rank(b))[0];
     if (!best) return { record: null };
     const [artist, ...title] = best.title.split(' - ');
     return {
@@ -463,7 +490,7 @@
         artist: artist.replace(/\s*\(\d+\)$/, '').replace(/\*$/, '').trim(),
         title: title.join(' - ').trim(),
         year: Number(best.year) || null,
-        vinyl: formats(best).includes('Vinyl'),
+        medium: discogsMedium(formats(best)),
         // The format, its descriptions and its free text, like ["Vinyl", "LP", "Limited Edition",
         // "Purple, Alternative Artwork"]. The text often names the vinyl's color.
         formats: [...formats(best), ...(Array.isArray(best.formats) ? best.formats : []).map((format) => format && format.text)]
@@ -497,33 +524,34 @@
     return Boolean(titleOk && artistOk);
   }
 
-  // What the single search box on the Add page calls. Pass { small: true } to include 45s and 10"
-  // records. Resolves to { results, artist, hiddenNonVinyl, hiddenSmall, discogs, discogsAnswered };
-  // artist is null for a barcode. When MusicBrainz has no release at all with a barcode, the app asks
-  // Discogs: discogsAnswered says whether it answered, and discogs is the record it named, or null.
-  // For a vinyl record, the results are then the app's text search for its artist and title.
-  async function search(text, signal, { small = false } = {}) {
+  // What the single search box on the Add page calls, for the medium you're adding. Pass { small: true }
+  // to include 45s and 10" records. Resolves to { results, artist, hiddenOther, hiddenSmall, discogs,
+  // discogsAnswered }; artist is null for a barcode. A barcode that is only on the other medium gives
+  // results on that one, by their medium. When MusicBrainz has no release at all with a barcode, the
+  // app asks Discogs: discogsAnswered says whether it answered, and discogs is the record it named, or
+  // null. For a record or a CD, the results are then the app's text search for its artist and title.
+  async function search(text, signal, { small = false, medium = 'vinyl' } = {}) {
     if (looksLikeBarcode(text)) {
       const barcode = text.replace(/\D/g, '');
-      const found = await searchBarcode(barcode, signal, small);
+      const found = await searchBarcode(barcode, signal, small, medium);
       const none = { artist: null, discogs: null, discogsAnswered: false };
-      if (found.results.length || found.hiddenNonVinyl || found.hiddenSmall) return { ...found, ...none };
-      const answer = await discogsBarcode(barcode, signal);
+      if (found.results.length || found.hiddenOther || found.hiddenSmall) return { ...found, ...none };
+      const answer = await discogsBarcode(barcode, signal, medium);
       if (!answer) return { ...found, ...none };
       const discogs = answer.record;
-      if (!discogs || !discogs.vinyl) return { ...found, ...none, discogs, discogsAnswered: true };
+      if (!discogs || !discogs.medium) return { ...found, ...none, discogs, discogsAnswered: true };
       // The text search matches loosely, so it keeps only albums that are what Discogs named. With
       // none, or if MusicBrainz can't be searched just now, Discogs' name fills in Add it by hand.
       let named = [];
       try {
-        named = (await searchReleaseGroups(`${discogs.artist} ${discogs.title}`, signal, small)).results
+        named = (await searchReleaseGroups(`${discogs.artist} ${discogs.title}`, signal, small, discogs.medium)).results
           .filter((result) => sameRecord(result, discogs));
       } catch (e) {
         if (e.name === 'AbortError') throw e;
       }
       return { ...found, results: named, artist: null, discogs, discogsAnswered: true };
     }
-    return { ...(await searchReleaseGroups(text, signal, small)), hiddenNonVinyl: 0, hiddenSmall: 0, discogs: null, discogsAnswered: false };
+    return { ...(await searchReleaseGroups(text, signal, small, medium)), hiddenOther: 0, hiddenSmall: 0, discogs: null, discogsAnswered: false };
   }
 
   /*
@@ -578,13 +606,14 @@
       secondaryTypes: group['secondary-types'] || [],
       vinyl: false,
       small: false,
+      cd: false,
       deluxe: null,
     };
   }
 
   /*
    * Folds one release into its release group: an LP or 12" pressing sets vinyl, a 45 or 10" one
-   * small. A release that says deluxe or expanded, when its album's own title doesn't, goes into the
+   * small, and a CD cd. A release that says deluxe or expanded, when its album's own title doesn't, goes into the
    * group's deluxe entry instead, which every such release of the album shares. The entry is named
    * "Deluxe" if any of them says so.
    */
@@ -594,19 +623,20 @@
     if (!byId.has(found.id)) byId.set(found.id, newGroup(found));
     const group = byId.get(found.id);
     const formats = formatsOf(release);
-    const large = formats.some((format) => LARGE_VINYL.test(format));
-    const small = formats.some((format) => SMALL_VINYL.test(format));
+    const mark = (entry) => {
+      if (formats.some((format) => LARGE_VINYL.test(format))) entry.vinyl = true;
+      if (formats.some((format) => SMALL_VINYL.test(format))) entry.small = true;
+      if (mediumOf(formats) === 'cd') entry.cd = true;
+    };
     const words = `${release.title || ''} ${release.disambiguation || ''}`;
     if (!DELUXE_WORDS.test(words) || DELUXE_WORDS.test(group.title)) {
-      if (large) group.vinyl = true;
-      if (small) group.small = true;
+      mark(group);
       return;
     }
-    const entry = group.deluxe || (group.deluxe = { title: `${group.title} (Expanded Edition)`, date: '', vinyl: false, small: false, releaseIds: [] });
+    const entry = group.deluxe || (group.deluxe = { title: `${group.title} (Expanded Edition)`, date: '', vinyl: false, small: false, cd: false, releaseIds: [] });
     entry.releaseIds.push(release.id);
     if (/\bdeluxe\b/i.test(words)) entry.title = `${group.title} (Deluxe Edition)`;
-    if (large) entry.vinyl = true;
-    if (small) entry.small = true;
+    mark(entry);
     if (release.date && (!entry.date || release.date < entry.date)) entry.date = release.date;
   }
 
@@ -628,8 +658,9 @@
 
   /*
    * An artist's albums, EPs and singles. Each says whether the original has an LP or 12" pressing
-   * (vinyl) and a 45 or 10" one (small), and carries a `deluxe` entry, with the same two flags, when
-   * MusicBrainz has a deluxe or expanded edition filed under it.
+   * (vinyl), a 45 or 10" one (small) and a CD (cd), and carries a `deluxe` entry, with the same flags,
+   * when MusicBrainz has a deluxe or expanded edition filed under it. One browse gives the flags for
+   * both media, so switching between them asks for nothing.
    *
    * Studio albums come first, from one search, so they can show at once. Then the artist's official
    * and promotional releases are browsed 100 at a time with their formats. Browsing pages through the
@@ -638,7 +669,7 @@
    * Bootlegs, pseudo-releases and releases with no status don't count.
    *
    * Release groups with no official or promotional release, mostly bootlegs, are left out. They only
-   * show with Vinyl only off, and addAllReleaseGroups fetches them then. An artist with more studio
+   * show with Vinyl only or CD only off, and addAllReleaseGroups fetches them then. An artist with more studio
    * albums than one search page holds gets every group up front instead (allGroups).
    *
    * onProgress gets { step, loaded, total, discography } after each request, with what's known so far.
@@ -646,7 +677,7 @@
    */
   async function getDiscography(artistId, onProgress, { signal } = {}) {
     const byId = new Map();
-    const state = { total: 0, truncated: false, vinylComplete: true, allGroups: false };
+    const state = { total: 0, truncated: false, releasesComplete: true, allGroups: false };
     // A copy, since later pages keep changing the groups.
     const copy = (group) => ({ ...group, deluxe: group.deluxe && { ...group.deluxe, releaseIds: [...group.deluxe.releaseIds] } });
     const snapshot = () => ({ ...state, groups: [...byId.values()].map(copy), total: state.allGroups ? state.total : byId.size });
@@ -672,10 +703,10 @@
       const batch = data.releases || [];
       for (const release of batch) addRelease(byId, release);
       loaded += batch.length;
-      report('vinyl')(loaded, total);
+      report('releases')(loaded, total);
       if (!batch.length || loaded >= total) break;
     }
-    state.vinylComplete = loaded >= total;
+    state.releasesComplete = loaded >= total;
     return snapshot();
   }
 
@@ -722,17 +753,17 @@
   }
 
   const PRESSING_INC = 'media+annotation+labels';
-  const isVinylRelease = (release) => formatsOf(release).some((format) => ANY_VINYL.test(format)) && release.status !== 'Pseudo-Release';
+  const isPressing = (release, medium) => mediumOf(formatsOf(release)) === medium && release.status !== 'Pseudo-Release';
 
-  // An album's vinyl pressings, 100 releases at a time. onPage gets the pressings found so far, and
-  // how many of the album's releases have been read out of how many.
-  async function getPressings(releaseGroupId, onPage, { signal } = {}) {
+  // An album's pressings on a medium, 100 releases at a time. onPage gets the pressings found so far,
+  // and how many of the album's releases have been read out of how many.
+  async function getPressings(releaseGroupId, onPage, { signal, medium = 'vinyl' } = {}) {
     const found = [];
     let loaded = 0;
     for (let page = 0; page < MAX_RELEASE_PAGES; page++) {
       const data = await get('release', { 'release-group': releaseGroupId, inc: PRESSING_INC, limit: 100, offset: loaded }, signal);
       const batch = data.releases || [];
-      found.push(...batch.filter(isVinylRelease).map(pressingFromRelease));
+      found.push(...batch.filter((release) => isPressing(release, medium)).map(pressingFromRelease));
       loaded += batch.length;
       const total = data['release-count'] || loaded;
       if (onPage) onPage(found.slice(), { loaded, total });
@@ -1011,17 +1042,18 @@
   }
 
   // The release whose tracklist stands for an album when you haven't said which pressing you have:
-  // the earliest release on vinyl alone, then the earliest with any vinyl, then the earliest of all. Also says how
-  // many vinyl pressings MusicBrainz lists. One request, of up to 100 releases.
-  async function pickAlbumRelease(releaseGroupId, { signal } = {}) {
+  // the earliest release on your medium alone, then the earliest with anything on it, then the earliest
+  // of all. Also says how many pressings on that medium MusicBrainz lists. One request, of up to 100
+  // releases.
+  async function pickAlbumRelease(releaseGroupId, { signal, medium = 'vinyl' } = {}) {
     const data = await get('release', { 'release-group': releaseGroupId, inc: PRESSING_INC, limit: 100 }, signal);
     const releases = (data.releases || []).filter((release) => !SKIPPED_STATUSES.includes(release.status));
-    const vinyl = releases.filter(isVinylRelease);
+    const pressings = releases.filter((release) => isPressing(release, medium));
     // A plain vinyl pressing stands for the album better than a box set that adds CDs.
-    const vinylOnly = vinyl.filter((release) => formatsOf(release).every((format) => ANY_VINYL.test(format)));
+    const plain = pressings.filter((release) => formatsOf(release).every((format) => ON_MEDIUM[medium].format.test(format)));
     const byDate = (a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.status === 'Official' ? -1 : 0) - (b.status === 'Official' ? -1 : 0);
-    const pick = (vinylOnly.length ? vinylOnly : vinyl.length ? vinyl : releases).slice().sort(byDate)[0];
-    return { releaseId: pick ? pick.id : null, vinylCount: vinyl.length, total: data['release-count'] || releases.length };
+    const pick = (plain.length ? plain : pressings.length ? pressings : releases).slice().sort(byDate)[0];
+    return { releaseId: pick ? pick.id : null, pressings: pressings.length, total: data['release-count'] || releases.length };
   }
 
   // The Cover Art Archive's images of a release, trimmed to { id, types, comment }: the front and back

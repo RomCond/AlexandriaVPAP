@@ -34,8 +34,12 @@ test('formatFromMedia maps MusicBrainz media to collection formats', () => {
   assert.equal(formatFromMedia(['10" Vinyl'], 'Album'), '10"');
   assert.equal(formatFromMedia(['12" Vinyl'], 'Single'), '12" single');
   assert.equal(formatFromMedia(['12" Vinyl'], 'EP'), 'EP');
-  assert.equal(formatFromMedia(['CD', 'Enhanced CD'], 'Album'), null, 'CDs are not a collection format');
-  assert.equal(formatFromMedia(['Cassette'], 'Album'), null, 'nor are cassettes');
+  assert.equal(formatFromMedia(['CD', 'Enhanced CD'], 'Album'), 'Double CD');
+  assert.equal(formatFromMedia(['Hybrid SACD'], 'Album'), 'CD');
+  assert.equal(formatFromMedia(['CD'], 'Single'), 'CD single');
+  assert.equal(formatFromMedia(['CD', 'CD', 'CD'], 'Album'), 'CD box set');
+  assert.equal(formatFromMedia(['CD', 'DVD'], 'Album'), null);
+  assert.equal(formatFromMedia(['Cassette'], 'Album'), null, 'cassettes are not a collection format');
   assert.equal(formatFromMedia(['CD', '12" Vinyl'], 'Album'), null);
   assert.equal(formatFromMedia(['VinylDisc'], 'Album'), null);
   assert.equal(formatFromMedia(['Flexi-disc'], 'Single'), null);
@@ -82,7 +86,8 @@ test('search looks for vinyl pressings and studio albums by title or artist name
     year: 1997,
     primaryType: 'Album',
     secondaryTypes: [],
-    vinyl: true,
+    medium: 'vinyl',
+    listed: true,
     formatHint: null,
     media: '',
   });
@@ -182,7 +187,7 @@ test('search shows each vinyl album or single once, and leaves out what never ca
     ],
   }));
   const { results } = await mb.search('radiohead');
-  assert.deepEqual(results.map((r) => [r.title, r.year, r.vinyl]), [
+  assert.deepEqual(results.map((r) => [r.title, r.year, r.listed]), [
     ['OK Computer', 1997, true],
     ['The Bends (Deluxe Edition)', 2009, true],
     ['The Bends', 1995, true],
@@ -232,13 +237,46 @@ test('a barcode in the search box looks up vinyl pressings only', async (t) => {
       ],
     });
   });
-  const { results, hiddenNonVinyl, hiddenSmall } = await mb.search('0 724352 775324');
+  const { results, hiddenOther, hiddenSmall } = await mb.search('0 724352 775324');
   assert.equal(calls[0].pathname, '/ws/2/release');
   assert.equal(calls[0].searchParams.get('query'), 'barcode:0724352775324');
   assert.deepEqual(results.map((r) => r.releaseId), ['r1', 'r4'], 'the CD and the cassette are left out');
-  assert.equal(hiddenNonVinyl, 2);
+  assert.equal(hiddenOther, 1);
   assert.equal(hiddenSmall, 1, 'the 45 is left out unless 45s and 10" records are on');
   assert.deepEqual(results.map((r) => r.title), ['Pinkerton (deluxe edition)', 'Pinkerton'], 'only deluxe notes go in the title');
+  const cds = await mb.search('0 724352 775324', undefined, { medium: 'cd' });
+  assert.deepEqual(cds.results.map((r) => [r.releaseId, r.medium, r.formatHint]), [['r2', 'cd', 'CD']], 'an LP with a CD in the sleeve is vinyl');
+});
+
+test('a barcode that is only on the other medium comes back as that', async (t) => {
+  let formats;
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({
+    releases: [{ id: 'r1', title: 'Pinkerton', 'release-group': { id: 'g1', 'primary-type': 'Album' }, media: formats.map((format) => ({ format })) }],
+  }));
+  const find = async (medium, ...media) => {
+    formats = media;
+    const out = await mb.search('0724352775324', undefined, { medium });
+    return [...out.results.map((r) => [r.medium, r.formatHint]), out.hiddenOther];
+  };
+  assert.deepEqual(await find('vinyl', 'SHM-CD', 'CD'), [['cd', 'Double CD'], 0]);
+  assert.deepEqual(await find('cd', '7" Vinyl'), [['vinyl', '45'], 0]);
+  assert.deepEqual(await find('cd', 'Cassette'), [1]);
+  assert.deepEqual(await find('vinyl', 'VCD'), [1], 'a video CD is not a CD');
+});
+
+test('search on CD looks up CD releases, and gives the year the album first came out', async (t) => {
+  const calls = [];
+  const group = (id, title, secondary = []) => ({ id, title, 'primary-type': 'Album', 'secondary-types': secondary });
+  const release = (id, of, date, format) => ({ id, status: 'Official', score: 100, title: of.title, date, 'release-group': of, 'artist-credit': [{ name: 'Steely Dan', artist: { id: 'sd', name: 'Steely Dan' } }], media: [{ format }] });
+  const [aja, only, live] = [group('aja', 'Aja'), group('only', 'Vinyl Only'), group('live', 'Live', ['Live'])];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(new URL(url));
+    return jsonResponse({ releases: [release('r1', aja, '1977', '12" Vinyl'), release('r2', aja, '1984', 'CD'), release('r3', only, '1975', '12" Vinyl'), release('r4', live, '1995', '12" Vinyl')] });
+  });
+  const { results } = await mb.search('steely dan', undefined, { medium: 'cd' });
+  assert.match(calls[0].searchParams.get('query'), /AND \(format:\(cd OR [a-z0-9 OR]*sacd[a-z0-9 OR]*\) OR primarytype:album\)$/);
+  assert.deepEqual(results.map((r) => [r.title, r.year, r.medium, r.listed]), [['Aja', 1977, 'cd', true], ['Vinyl Only', 1975, 'cd', false]],
+    'a studio album shows unconfirmed, and anything else needs a CD');
 });
 
 test('a cancelled search never reaches MusicBrainz', async (t) => {
@@ -344,7 +382,7 @@ test('getDiscography shows studio albums first, then marks vinyl and finds delux
     ['a1', 'album|ep|single', 'official|promotion', 'media+release-groups'], 'every size, so the 45s and 10" setting needs no reload');
 
   assert.deepEqual(progress.map(({ step, loaded, total }) => [step, loaded, total]),
-    [['studio', 9, 9], ['vinyl', 5, 11], ['vinyl', 10, 11], ['vinyl', 11, 11]]);
+    [['studio', 9, 9], ['releases', 5, 11], ['releases', 10, 11], ['releases', 11, 11]]);
   const first = progress[0].discography;
   assert.deepEqual(first.groups.map((group) => group.id), ['g0', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9'], 'the studio albums, before any vinyl is known');
   assert.ok(first.groups.every((group) => !group.vinyl && !group.small && !group.deluxe));
@@ -353,12 +391,13 @@ test('getDiscography shows studio albums first, then marks vinyl and finds delux
   const flags = (key) => ['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9'].map((id) => Boolean(byId.get(id) && byId.get(id)[key]));
   assert.deepEqual(flags('vinyl'), [true, false, false, false, false, true, true, false, false, false], 'LP or 12" pressings');
   assert.deepEqual(flags('small'), [true, false, false, false, false, false, false, false, true, false], '45 or 10" pressings');
+  assert.deepEqual(flags('cd'), [false, false, true, false, false, false, false, false, false, false], 'CDs, from the same browse');
   assert.equal(byId.has('g1'), false, 'a group with only bootlegs waits for Vinyl only to be turned off');
-  assert.deepEqual(byId.get('g7').deluxe, { title: 'Title 7 (Deluxe Edition)', date: '2010-11-01', vinyl: true, small: false, releaseIds: ['r9', 'r10'] });
-  assert.deepEqual(byId.get('g8').deluxe, { title: 'Title 8 (Expanded Edition)', date: '2004', vinyl: false, small: false, releaseIds: ['r11'] });
+  assert.deepEqual(byId.get('g7').deluxe, { title: 'Title 7 (Deluxe Edition)', date: '2010-11-01', vinyl: true, small: false, cd: true, releaseIds: ['r9', 'r10'] });
+  assert.deepEqual(byId.get('g8').deluxe, { title: 'Title 8 (Expanded Edition)', date: '2004', vinyl: false, small: false, cd: true, releaseIds: ['r11'] });
   assert.equal(byId.get('g6').deluxe, null, 'an album that is already a deluxe edition gets no second deluxe line');
   assert.equal(byId.get('g9').deluxe, null, 'bootleg deluxe editions do not count');
-  assert.deepEqual([result.total, result.truncated, result.vinylComplete, result.allGroups], [9, false, true, false]);
+  assert.deepEqual([result.total, result.truncated, result.releasesComplete, result.allGroups], [9, false, true, false]);
 });
 
 // Searching for vinyl and paging through the results used to lose about a fifth of the pressings,
@@ -383,7 +422,7 @@ test('an artist with more studio albums than one search page holds gets every gr
   const result = await mb.getDiscography('a1', (p) => progress.push([p.step, p.loaded, p.total]));
   assert.deepEqual(fake.calls.map((u) => `${u.pathname}@${u.searchParams.get('offset') || 0}`),
     ['/ws/2/release-group@0', '/ws/2/release-group@0', '/ws/2/release-group@100', '/ws/2/release@0']);
-  assert.deepEqual(progress, [['groups', 100, 150], ['groups', 150, 150], ['vinyl', 1, 1]]);
+  assert.deepEqual(progress, [['groups', 100, 150], ['groups', 150, 150], ['releases', 1, 1]]);
   assert.equal(result.groups.length, 150);
   assert.equal(result.groups[149].vinyl, true);
   assert.deepEqual([result.total, result.truncated, result.allGroups], [150, false, true]);
@@ -394,11 +433,11 @@ test('addAllReleaseGroups adds the groups with no official release and keeps wha
   const fake = fakeDiscographyServer({ groups, releases: [] });
   t.mock.method(globalThis, 'fetch', fake.fetch);
   skipTheWait(t);
-  const before = { groups: [{ id: 'g0', title: 'Title 0', vinyl: true, small: false, deluxe: null }], total: 1, truncated: false, vinylComplete: true, allGroups: false };
+  const before = { groups: [{ id: 'g0', title: 'Title 0', vinyl: true, small: false, deluxe: null }], total: 1, truncated: false, releasesComplete: true, allGroups: false };
   const progress = [];
   const after = await mb.addAllReleaseGroups(before, 'a1', (p) => progress.push(p));
   assert.deepEqual(after.groups.map((group) => [group.id, group.vinyl]), [['g0', true], ['g1', false], ['g2', false]]);
-  assert.deepEqual([after.total, after.truncated, after.vinylComplete, after.allGroups], [3, false, true, true]);
+  assert.deepEqual([after.total, after.truncated, after.releasesComplete, after.allGroups], [3, false, true, true]);
   assert.deepEqual(progress, [{ step: 'groups', loaded: 3, total: 3 }]);
   assert.equal(before.groups.length, 1, 'the discography passed in is left as it was');
 });
@@ -451,7 +490,7 @@ test('a long discography load rides out 503s and dropped connections', async (t)
   const waits = skipTheWait(t);
   const result = await mb.getDiscography('a1');
   assert.equal(result.groups.filter((group) => group.small).length, 250);
-  assert.equal(result.vinylComplete, true);
+  assert.equal(result.releasesComplete, true);
   assert.deepEqual(retryWaits(waits), [2, 4, 8, 2]);
 });
 
@@ -577,6 +616,8 @@ test('getPressings lists an album\'s vinyl pressings, 100 releases at a time, wi
   assert.equal(found[1].extraArt, false, 'only a front and a back');
   assert.equal(found[1].labels, 'Columbia / Legacy KLP-893');
   assert.equal(found[3].disambiguation, 'blue marbled');
+  const cds = await mb.getPressings('rg-kob', null, { medium: 'cd' });
+  assert.deepEqual([cds.length, cds.every((item) => item.media === 'CD')], [61, true], 'the CDs, when asked for');
 });
 
 test('findReleaseArt finds a release\'s disc photo and its own front cover in the Cover Art Archive', async (t) => {
@@ -708,11 +749,13 @@ test('pickAlbumRelease takes the earliest vinyl release, and counts the vinyl pr
     'release-count': 5,
     releases: [release('cd', '1977-01-01', 'CD'), release('lp-2', '1980', '12" Vinyl'), release('boot', '1976', '12" Vinyl', 'Bootleg'), release('lp-1', '1977-02-04', '12" Vinyl'), release('nodate', '', 'Vinyl')],
   }));
-  assert.deepEqual(await mb.pickAlbumRelease('rg'), { releaseId: 'lp-1', vinylCount: 3, total: 5 });
+  assert.deepEqual(await mb.pickAlbumRelease('rg'), { releaseId: 'lp-1', pressings: 3, total: 5 });
   t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [release('cd2', '2001', 'CD'), release('cd1', '1999', 'CD')] }));
   assert.equal((await mb.pickAlbumRelease('rg')).releaseId, 'cd1', 'the earliest release when none is on vinyl');
   t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [{ id: 'box', date: '2007-12-03', status: 'Official', media: [{ format: '12" Vinyl' }, { format: 'CD' }] }, release('lp', '2008-01-01', '12" Vinyl')] }));
   assert.equal((await mb.pickAlbumRelease('rg')).releaseId, 'lp', 'a plain LP over an earlier box set with a CD');
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [release('lp', '1977', '12" Vinyl'), release('cd', '1984', 'CD'), release('sacd', '2003', 'Hybrid SACD')] }));
+  assert.deepEqual(await mb.pickAlbumRelease('rg', { medium: 'cd' }), { releaseId: 'cd', pressings: 2, total: 3 });
 });
 
 test('getCoverArtList trims the archive\'s list of photos', async (t) => {
@@ -826,10 +869,10 @@ test('a barcode MusicBrainz lacks is looked up on Discogs, then searched by its 
   assert.equal(asked.options.credentials, 'omit');
   assert.equal(asked.options.referrerPolicy, 'no-referrer');
   assert.equal(asked.options.headers, undefined);
-  assert.deepEqual(out.discogs, { artist: 'Hozier', title: 'Unreal Unearth', year: 2023, vinyl: true, formats: ['Vinyl', 'LP', 'Album'], discogsId: 28053432 }, 'a regular pressing wins over a mispress');
+  assert.deepEqual(out.discogs, { artist: 'Hozier', title: 'Unreal Unearth', year: 2023, medium: 'vinyl', formats: ['Vinyl', 'LP', 'Album'], discogsId: 28053432 }, 'a regular pressing wins over a mispress');
   assert.equal(out.discogsAnswered, true);
   assert.match(calls.mb[1].searchParams.get('query'), /hozier unreal unearth/);
-  assert.deepEqual(out.results.map((r) => [r.title, r.artist, r.vinyl]), [['Unreal Unearth', 'Hozier', false]], 'the studio album shows as Vinyl not confirmed');
+  assert.deepEqual(out.results.map((r) => [r.title, r.artist, r.listed]), [['Unreal Unearth', 'Hozier', false]], 'the studio album shows as Vinyl not confirmed');
 });
 
 test('a Discogs record keeps its format\'s free text, which often names the vinyl\'s color', async (t) => {
@@ -844,7 +887,7 @@ test('a Discogs record MusicBrainz has nothing for comes back with no results', 
   const calls = fakeServices(t, { discogs: { results: [discogsResult('Obscure Band (2) - Basement Tapes', ['Vinyl', 'LP'], { year: '2019' })] } });
   const out = await mb.search('5012345678900');
   assert.deepEqual(out.results, []);
-  assert.deepEqual(out.discogs, { artist: 'Obscure Band', title: 'Basement Tapes', year: 2019, vinyl: true, formats: ['Vinyl', 'LP'], discogsId: 28053432 }, 'Discogs\' "(2)" goes');
+  assert.deepEqual(out.discogs, { artist: 'Obscure Band', title: 'Basement Tapes', year: 2019, medium: 'vinyl', formats: ['Vinyl', 'LP'], discogsId: 28053432 }, 'Discogs\' "(2)" goes');
   assert.equal(calls.mb.length, 2);
 });
 
@@ -871,13 +914,28 @@ test('an album counts as the one Discogs named only when artist and title both m
   assert.equal(sameRecord(named('Various Artists', 'Now 100'), named('Various', 'Now 100')), true, 'Discogs\' "Various" matches any compilation credit');
 });
 
-test('a barcode Discogs lists only on CD is not searched by name', async (t) => {
-  const calls = fakeServices(t, { discogs: { results: [discogsResult('Hozier - Unreal Unearth', ['CD', 'Album'])] } });
+test('a barcode Discogs lists only on the other medium is searched by name as that', async (t) => {
+  const calls = fakeServices(t, { discogs: { results: [discogsResult('Hozier - Unreal Unearth', ['CD', 'Album'])] }, byName: [unrealUnearth('rel-uu-cd', 'CD')] });
   const out = await mb.search('602455237989');
-  assert.equal(out.discogs.vinyl, false);
+  assert.equal(out.discogs.medium, 'cd');
+  assert.deepEqual(out.results.map((r) => [r.title, r.medium, r.listed]), [['Unreal Unearth', 'cd', true]]);
+  assert.match(calls.mb[1].searchParams.get('query'), /format:\(cd OR/);
+});
+
+test('Discogs\' answer on the medium you are adding wins over the other one', async (t) => {
+  const both = [discogsResult('Hozier - Unreal Unearth', ['Vinyl', 'LP']), discogsResult('Hozier - Unreal Unearth', ['CD', 'Album'])];
+  fakeServices(t, { discogs: { results: both } });
+  assert.equal((await mb.search('602455237989', undefined, { medium: 'cd' })).discogs.medium, 'cd');
+  assert.equal((await mb.search('602455237989')).discogs.medium, 'vinyl');
+});
+
+test('a barcode Discogs lists on neither vinyl nor CD is not searched by name', async (t) => {
+  const calls = fakeServices(t, { discogs: { results: [discogsResult('Hozier - Unreal Unearth', ['Cassette', 'Album'])] } });
+  const out = await mb.search('602455237989');
+  assert.equal(out.discogs.medium, null);
   assert.equal(out.discogsAnswered, true);
   assert.deepEqual(out.results, []);
-  assert.equal(calls.mb.length, 1, 'no text search for a CD');
+  assert.equal(calls.mb.length, 1);
 });
 
 test('a barcode Discogs doesn\'t know either says so', async (t) => {
@@ -928,6 +986,6 @@ test('a barcode MusicBrainz has never goes to Discogs', async (t) => {
   });
   const out = await mb.search('0724352775324');
   assert.equal(calls.discogs, 0);
-  assert.equal(out.hiddenNonVinyl, 1);
+  assert.equal(out.results[0].medium, 'cd');
   assert.equal(out.discogsAnswered, false);
 });

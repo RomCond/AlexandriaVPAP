@@ -1030,22 +1030,27 @@
     // The previous results stay up until the new ones arrive, so the list doesn't flicker while typing.
     setStatus('#search-status', mb.looksLikeBarcode(text) ? 'Looking up that barcode…' : 'Searching…', 'busy');
     try {
-      const { results: found, artist, hiddenNonVinyl, hiddenSmall, discogs, discogsAnswered } = await mb.search(text, controller.signal, { small: smallRecords() });
+      const { results: found, artist, hiddenOther, hiddenSmall, discogs, discogsAnswered } = await mb.search(text, controller.signal, { small: smallRecords() });
       if (controller !== searchController) return;
-      results = found;
+      // Discogs can name something MusicBrainz has nothing under. On the medium you're adding, it goes
+      // in Add it by hand. On the other one it's a result, to add in one tap.
+      const otherMedium = discogs && discogs.medium === 'cd';
+      results = otherMedium && !found.length ? [{ ...discogs, listed: true }] : found;
       resultArtist = artist;
       const barcode = mb.looksLikeBarcode(text);
       const named = discogs && `${discogs.title} by ${discogs.artist}`;
       let note = '';
       if (!found.length && hiddenSmall) note = 'That barcode is for a 45 or a 10" record. Turn on "Include 45s and 10" records" to add it.';
-      else if (!found.length && hiddenNonVinyl) note = 'That barcode is for a CD or cassette, not a vinyl record.';
-      else if (discogs && !discogs.vinyl) note = `Discogs lists that barcode as ${named}, but not on vinyl. Check the numbers, or search by name. Data from Discogs.`;
+      else if (!found.length && hiddenOther) note = "That barcode is for a cassette or another format the app doesn't keep.";
+      else if (otherMedium) note = `Discogs lists that barcode as ${named}, on CD. You can add it as a CD. Data from Discogs.`;
+      else if (barcode && found.length && found[0].medium === 'cd') note = 'That barcode is for a CD. You can add it as a CD.';
+      else if (discogs && !discogs.medium) note = `Discogs lists that barcode as ${named}, but not on vinyl or CD. Check the numbers, or search by name. Data from Discogs.`;
       else if (discogs && found.length) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}, so here are matches for that. Data from Discogs.`;
       else if (discogs) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}, so it's filled in below to add by hand. Data from Discogs.`;
       else if (barcode && discogsAnswered) note = 'Neither MusicBrainz nor Discogs knows this barcode. Check the numbers under the bars, or type the artist and album instead.';
       else if (barcode && !found.length) note = "MusicBrainz doesn't know this barcode. Check the numbers under the bars, or type the artist and album instead.";
       else if (!found.length) note = 'No vinyl records found. Try fewer words, check the spelling, or add it by hand below.';
-      if (discogs && discogs.vinyl && !found.length) prefillManual(discogs);
+      if (discogs && discogs.medium === 'vinyl' && !found.length) prefillManual(discogs);
       setStatus('#search-status', note);
       renderResults();
     } catch (e) {
@@ -1072,28 +1077,37 @@
       h('span', { class: 'artist-action' }, 'See all albums')));
   }
 
-  function renderResults() {
-    $('#search-results').replaceChildren(...(resultArtist ? [artistRow(resultArtist)] : []), ...results.map((result) => h('li', { class: 'result' },
-      cover(withOwnCover(result, store.findCopy(result)), 'sm'),
+  // A search result as a record to add.
+  const resultInput = (result) => ({
+    artist: result.artist,
+    title: result.title,
+    year: result.year,
+    format: result.formatHint || (result.medium === 'cd' ? 'CD' : $('#add-format').value),
+    artistId: result.artistId,
+    releaseGroupId: result.releaseGroupId,
+    releaseId: result.releaseId,
+  });
+
+  function resultRow(result) {
+    const input = resultInput(result);
+    const copy = store.findCopy(input);
+    return h('li', { class: 'result' },
+      cover(withOwnCover(result, copy), 'sm'),
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, result.title),
-        h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media, store.findWish(result) && 'On your wishlist')),
-        result.vinyl === false ? vinylNote(S.releaseKey(result.releaseGroupId, result.deluxe), result.title) : null),
-      store.findCopy(result)
+        h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media, store.findWish(input) && 'On your wishlist')),
+        result.listed ? null : vinylNote(S.releaseKey(result.releaseGroupId, result.deluxe, result.medium), result.title)),
+      copy
         ? h('button', { type: 'button', disabled: true }, 'In collection')
-        : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, 'Add'))));
+        : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, result.medium === 'cd' ? 'Add as CD' : 'Add'));
+  }
+
+  function renderResults() {
+    $('#search-results').replaceChildren(...(resultArtist ? [artistRow(resultArtist)] : []), ...results.map(resultRow));
   }
 
   function addFromResult(result) {
-    const record = addWithUndo({
-      artist: result.artist,
-      title: result.title,
-      year: result.year,
-      format: result.formatHint || $('#add-format').value,
-      artistId: result.artistId,
-      releaseGroupId: result.releaseGroupId,
-      releaseId: result.releaseId,
-    });
+    const record = addWithUndo(resultInput(result));
     // A barcode names the exact pressing, so its colors can be looked up straight away.
     if (record) fillPressing(record);
   }
@@ -1335,7 +1349,7 @@
       if (!releaseId) {
         const picked = await mb.pickAlbumRelease(record.releaseGroupId, { signal });
         releaseId = picked.releaseId;
-        pressings = picked.vinylCount;
+        pressings = picked.pressings;
       }
       const release = releaseId ? await mb.getReleaseDetails(releaseId, { signal }) : null;
       let photos = [];
@@ -1794,8 +1808,8 @@
 
   // ---------- Discography ----------
 
-  // { artist: { id, name }, groups, total, truncated, vinylComplete, allGroups, fetchedAt, loading }.
-  // loading is true until every release has been checked for vinyl.
+  // { artist: { id, name }, groups, total, truncated, releasesComplete, allGroups, fetchedAt, loading }.
+  // loading is true until every release has been checked for its formats.
   let disco = null;
   let discoToken = 0;
   let discoLoad = null; // stops the requests under way for the artist on screen
@@ -2059,7 +2073,7 @@
     $('#disco-updated').textContent = meta(
       !disco.loading && `Updated ${ago(disco.fetchedAt)}`,
       disco.truncated && `Showing the first ${disco.groups.length} of ${disco.total} releases`,
-      disco.vinylComplete === false && 'This artist has a huge number of releases, so a few may be missed');
+      disco.releasesComplete === false && 'This artist has a huge number of releases, so a few may be missed');
 
     const itemCover = (item) => cover(withOwnCover({ releaseGroupId: item.group.id, artist: disco.artist.name, title: item.title }, item.records[0]), 'sm');
 
@@ -3199,7 +3213,8 @@
 
   const lookUpShelfBarcode = (entry, signal) => shelfStep(entry, signal, async () => {
     const found = await mb.search(entry.barcode, signal, { small: true });
-    const matches = S.scanMatches(store.all(), found, mb.internals.sameRecord);
+    if (scannedMedium(found) === 'cd') return shelfFoundCd(entry, found);
+    const matches = S.scanMatches(ofMedium(store.all(), 'vinyl'), found, mb.internals.sameRecord);
     if (matches.length === 1) return applyShelfMatch(entry, found, matches[0], signal);
     if (matches.length > 1) {
       return setEntry(entry, entry.barcode, 'More than one of your records fits. Which is it?', matches.map((match) => ({
@@ -3209,6 +3224,18 @@
     }
     shelfNotFound(entry, found);
   });
+
+  // The medium of what a barcode turned out to be, or null when it's on neither.
+  const scannedMedium = ({ results: [result], discogs }) => (result || discogs || { medium: null }).medium;
+
+  // A CD has no vinyl to set, so a scan of one offers to add it.
+  function shelfFoundCd(entry, found) {
+    const what = found.results[0] || found.discogs;
+    const from = found.discogs ? ' Data from Discogs.' : '';
+    const owned = store.findCopy({ ...what, format: 'CD' });
+    setEntry(entry, what.title, owned ? `${what.artist}. A CD, already in your collection.${from}` : `${what.artist}. This is a CD, not a vinyl record.${from}`,
+      owned ? [] : [{ label: 'Add as CD', run: () => addScanned(entry, found) }]);
+  }
 
   // The vinyl color Discogs' format names, like "Red" in ["Vinyl", "LP", "Red"], as a choice of your own, or null.
   function discogsVinyl(discogs) {
@@ -3268,23 +3295,20 @@
   function shelfNotFound(entry, found) {
     const discogs = found.discogs;
     const result = found.results[0];
-    if (result || (discogs && discogs.vinyl)) {
+    if (scannedMedium(found)) {
       const what = result || discogs;
       const from = result && result.releaseId ? '' : ' Data from Discogs.';
       return setEntry(entry, what.title, `${what.artist}. Not in your collection.${from}`, [{ label: 'Add to collection', run: () => addScanned(entry, found) }]);
     }
-    if (found.hiddenNonVinyl || found.hiddenSmall) return setEntry(entry, entry.barcode, "MusicBrainz lists this barcode, but not as a vinyl record.");
-    if (discogs) return setEntry(entry, discogs.title, `${discogs.artist}. Discogs lists this barcode, but not on vinyl. Data from Discogs.`);
+    if (found.hiddenOther) return setEntry(entry, entry.barcode, "MusicBrainz lists this barcode, but not as a vinyl record or a CD.");
+    if (discogs) return setEntry(entry, discogs.title, `${discogs.artist}. Discogs lists this barcode, but not on vinyl or CD. Data from Discogs.`);
     if (found.discogsAnswered) return setEntry(entry, entry.barcode, 'Neither MusicBrainz nor Discogs knows this barcode.');
     setEntry(entry, entry.barcode, "MusicBrainz doesn't know this barcode.");
   }
 
   function addScanned(entry, found) {
-    const result = found.results[0];
-    const color = discogsVinyl(found.discogs);
-    const input = result
-      ? { artist: result.artist, title: result.title, year: result.year, format: result.formatHint || $('#add-format').value, artistId: result.artistId, releaseGroupId: result.releaseGroupId, releaseId: result.releaseId }
-      : { artist: found.discogs.artist, title: found.discogs.title, year: found.discogs.year, format: $('#add-format').value };
+    const color = scannedMedium(found) === 'vinyl' ? discogsVinyl(found.discogs) : null;
+    const input = resultInput(found.results[0] || found.discogs);
     let record;
     try {
       record = store.add({ ...input, vinyl: color && color.vinyl });
