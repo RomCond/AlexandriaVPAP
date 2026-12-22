@@ -1562,7 +1562,7 @@ test('two devices sync their collections after signing in', { skip: !chromium &&
 
     await openSync(phone.page);
     await phone.page.click('#sync-sign-in');
-    await phone.page.locator('#nav-count', { hasText: '2' }).waitFor({ timeout: 5000 });
+    await phone.page.locator('#count-collection', { hasText: '2' }).waitFor({ state: 'attached', timeout: 5000 });
     await shot(phone.page, 'sync-signed-in');
 
     await pc.page.click('#sync-now');
@@ -1573,7 +1573,7 @@ test('two devices sync their collections after signing in', { skip: !chromium &&
 
     await phone.page.click('#sync-sign-out');
     await phone.page.locator('#sync-sign-in').waitFor();
-    assert.equal(await text(phone.page, '#nav-count'), '2', 'signing out keeps the records');
+    assert.equal(await text(phone.page, '#count-collection'), '2', 'signing out keeps the records');
     await phone.page.click('#sync-close');
     assert.equal(await phone.page.locator('#sync-dialog').isVisible(), false);
 
@@ -3266,6 +3266,103 @@ test('Stats shows the collection by genre, artist and decade, and a tap selects 
     assert.match(await page.locator('#stats-body').innerText(), /Nothing to count yet/);
     assert.deepEqual(errors, []);
     await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+const TABS = ['Collection', 'Add', 'Random', 'Discography', 'Stats'];
+
+// Forty records, enough for the A to Z and to scroll, and one on the wishlist.
+const longCollection = (context) => context.addInitScript(() => {
+  if (localStorage.getItem('alexandria.records.v1')) return;
+  const saved = (id, artist, title) => ({ id, artist, title, year: 1970, genre: 'Rock', format: 'LP', notes: '', addedAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z' });
+  localStorage.setItem('alexandria.records.v1', JSON.stringify(Array.from({ length: 40 }, (_, i) => saved(`n${i}`, `${'ABCDEFGHJKLMNOPRSTWY'[i % 20]}rtist ${i}`, `Album ${i}`))));
+  localStorage.setItem('alexandria.wishlist.v1', JSON.stringify([saved('w0', 'Portishead', 'Third')]));
+});
+
+test('on a phone the tabs sit at the bottom with their full names, and cover nothing', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const width of [320, 360, 412]) {
+      const { context, page, errors } = await openApp(browser, { setup: longCollection, viewport: { width, height: 760 } });
+      const box = (selector) => page.locator(selector).evaluate((el) => { const { top, bottom, left, right } = el.getBoundingClientRect(); return { top, bottom, left, right }; });
+      const names = await page.locator('.tabs a').evaluateAll((links) => links.map((el) => ({ name: el.innerText.trim(), cut: el.scrollWidth > el.clientWidth, left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right })));
+      assert.deepEqual(names.map((tab) => tab.name), TABS, `full names at ${width}px`);
+      assert.ok(names.every((tab) => !tab.cut && tab.left >= 0 && tab.right <= width), `every name fits at ${width}px`);
+      assert.equal((await box('.tabs')).bottom, 760, 'at the bottom edge');
+
+      // The end of the page, the A to Z and the Undo message all stay clear of the tabs.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const tabs = await box('.tabs');
+      assert.equal(tabs.bottom, 760, 'still at the bottom after scrolling');
+      assert.ok((await box('.data-tools')).bottom <= tabs.top, `the last buttons clear the tabs at ${width}px`);
+      await page.evaluate(() => window.scrollTo(0, 400));
+      assert.ok((await box('#az-rail')).bottom <= tabs.top, `the letters clear the tabs at ${width}px`);
+      await page.locator('#collection-list .tile').first().click();
+      await page.click('#edit-delete');
+      await page.locator('#toast.show').waitFor();
+      await page.waitForFunction(() => document.querySelector('#toast').getAnimations().length === 0);
+      assert.ok((await box('#toast')).bottom <= tabs.top, `Undo clears the tabs at ${width}px`);
+      await page.click('#toast .toast-action');
+      assert.equal(await page.locator('#collection-list .tile').count(), 40, 'Undo can be tapped');
+
+      for (const name of TABS) {
+        await openTab(page, name.toLowerCase());
+        assert.equal((await currentTab(page)).trim(), name);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, `no sideways scroll on ${name} at ${width}px`);
+        await shot(page, `tabs-${width}-${name.toLowerCase()}`);
+      }
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('on a wide screen the tabs stay in the header, on one row with the name', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const width of [820, 1280]) {
+      const { context, page } = await openApp(browser, { setup: longCollection, viewport: { width, height: 800 } });
+      const [header, brand, tabs] = await Promise.all(['.app-header', '.brand', '.tabs'].map((s) => page.locator(s).boundingBox()));
+      assert.ok(tabs.y >= header.y && tabs.y + tabs.height <= header.y + header.height, `inside the header at ${width}px`);
+      assert.ok(tabs.x >= brand.x + brand.width && Math.abs(tabs.y + tabs.height / 2 - brand.y - brand.height / 2) < 2, `beside the name at ${width}px`);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('titles in lists are the size of the text, and page titles keep clear of the header', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const width of [390, 1100]) {
+      const { context, page } = await openApp(browser, { setup: longCollection, viewport: { width, height: 844 } });
+      const size = (selector) => page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      await page.click('#view-switch [data-view="list"]');
+      assert.equal(await size('#collection-list .record-title'), 16, `collection list at ${width}px`);
+      await openTab(page, 'wishlist');
+      assert.equal(await size('#collection-list .record-title'), 16, `wishlist at ${width}px`);
+      await openTab(page, 'add');
+      await page.fill('#search-form [name=q]', 'radiohead');
+      await page.locator('#search-results .record-title').first().waitFor();
+      assert.equal(await size('#search-results .record-title'), 16, `search results at ${width}px`);
+
+      for (const view of ['add', 'random', 'discography', 'stats']) {
+        await openTab(page, view);
+        const gap = await page.evaluate((v) => document.querySelector(`#view-${v} .view-title`).getBoundingClientRect().top - document.querySelector('.app-header').getBoundingClientRect().bottom, view);
+        assert.ok(gap >= 16, `${view}'s title is ${gap}px under the header at ${width}px`);
+      }
+
+      // A record's own page keeps its big title.
+      await page.goto(`${PAGE_URL}#record/n0`);
+      await page.locator('#record-title').waitFor();
+      assert.ok(await size('#record-title') >= 27, `the record page's title at ${width}px`);
+      await context.close();
+    }
   } finally {
     await browser.close();
   }

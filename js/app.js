@@ -1670,7 +1670,7 @@
 
     const hero = h('div', { class: 'record-hero' },
       recordArt(record),
-      h('h1', { id: 'record-title', class: 'record-title' }, record.title),
+      h('h1', { id: 'record-title', class: 'record-heading' }, record.title),
       h('button', { type: 'button', class: 'record-artist', onclick: () => openArtist(record) }, record.artist, icon('<path d="M7.5 4.5 13 10l-5.5 5.5"/>')),
       h('p', { class: 'record-facts' }, meta(record.year, record.format, sides > 1 && `${sides} sides`, total && mb.duration(total), isWish && 'On your wishlist')),
       release && release.genres.length
