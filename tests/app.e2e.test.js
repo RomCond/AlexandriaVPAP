@@ -710,7 +710,7 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     // A CD's barcode says so, and adds it as a CD in one tap
     await searchBox.fill('0724384260927');
     await searchBox.press('Enter');
-    await page.locator('#search-status', { hasText: 'That barcode is for a CD. You can add it as a CD.' }).waitFor();
+    await page.locator('#search-status', { hasText: 'MusicBrainz lists that barcode on CD. You can add it as a CD.' }).waitFor();
     assert.deepEqual(await page.locator('#search-results .result button').allTextContents(), ['Add as CD']);
     assert.deepEqual(await page.locator('#add-format option').allTextContents(), ['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']);
     assert.deepEqual(await page.locator('#filter-format option').allTextContents(), ['All formats', ...['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']]);
@@ -779,7 +779,7 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.click('#filter-btn');
     // The list view, which the app remembers
     await page.click('#view-switch [data-view=list]');
-    assert.match(await text(page, '#collection-list'), /Kid A\nRadiohead · 2000 · Double LP/);
+    assert.match(await text(page, '#collection-list'), /Kid A\nRadiohead · 2000 · Vinyl · Double LP/);
     await page.reload();
     assert.equal(await page.locator('#view-switch [data-view=list]').getAttribute('aria-pressed'), 'true');
     await shot(page, '03-collection-list');
@@ -3369,6 +3369,261 @@ test('titles in lists are the size of the text, and page titles keep clear of th
       assert.ok(await size('#record-title') >= 27, `the record page's title at ${width}px`);
       await context.close();
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+// ---------- Vinyl and CDs ----------
+
+// Aja on both media, two more records and one more CD, and a wish on each medium.
+const bothMedia = (() => {
+  const saved = (id, artist, title, year, format, extra = {}) => ({ id, artist, title, year, format, notes: '', addedAt: '2026-01-01T00:00:00.000Z', genres: ['rock'], genresCheckedAt: '2099-01-01T00:00:00.000Z', ...extra });
+  return {
+    records: [
+      saved('aja-lp', 'Steely Dan', 'Aja', 1977, 'LP'), saved('aja-cd', 'Steely Dan', 'Aja', 1977, 'CD'),
+      saved('okc-lp', 'Radiohead', 'OK Computer', 1997, 'Double LP', { releaseGroupId: 'rg-okc', artistId: 'a-radiohead' }),
+      saved('tape', 'Prince', '1999', 1982, 'Cassette'),
+      saved('dummy-cd', 'Portishead', 'Dummy', 1994, 'Double CD', { releaseGroupId: 'rg-dummy', artistId: 'a-portishead', genres: ['trip hop'] }),
+    ],
+    wishlist: [saved('w-lp', 'Can', 'Tago Mago', 1971, 'LP'), saved('w-cd', 'Radiohead', 'OK Computer', 1997, 'CD', { releaseGroupId: 'rg-okc', artistId: 'a-radiohead' })],
+  };
+})();
+// Puts a collection in the browser before the page first opens.
+const withCollection = ({ records, wishlist = [] }) => (context) => context.addInitScript(([r, w]) => {
+  if (localStorage.getItem('alexandria.records.v1')) return;
+  localStorage.setItem('alexandria.records.v1', r);
+  localStorage.setItem('alexandria.wishlist.v1', w);
+}, [JSON.stringify(records), JSON.stringify(wishlist)]);
+
+const pickMedium = (page, name) => page.locator('#media-switch').getByRole('button', { name, exact: true }).click();
+// What the switch offers, with the one that's on in brackets, as a screen reader would tell them apart.
+const switchShows = (page) => page.locator('#media-switch button:visible').evaluateAll((buttons) => buttons.map((b) => (b.getAttribute('aria-pressed') === 'true' ? `[${b.textContent}]` : b.textContent)).join(' '));
+
+test('the switch shows vinyl, CDs or both on the collection, the wishlist, Random and Stats', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection(bothMedia) });
+    const tiles = () => page.locator('#collection-list .tile').evaluateAll((els) => els.map((el) => [...el.children].filter((part) => part.getAttribute('aria-hidden') !== 'true').map((part) => part.innerText).join(' / ')).sort());
+    assert.equal(await switchShows(page), '[All] Vinyl CD');
+    assert.equal(await text(page, '#collection-summary'), '5 albums by 4 artists');
+    assert.deepEqual(await tiles(), ['1999 / Prince', 'Aja / Steely Dan / CD', 'Aja / Steely Dan / Vinyl', 'Dummy / Portishead / CD', 'OK Computer / Radiohead / Vinyl'], 'each says what it is on, and a cassette is neither');
+    assert.equal(await page.locator('.medium-mark').count(), 4);
+    await page.click('#view-switch [data-view=list]');
+    assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · Vinyl · LP\nAja\nSteely Dan · 1977 · CD/);
+    await page.click('#view-switch [data-view=grid]');
+    assert.deepEqual(await page.locator('#filter-format optgroup').evaluateAll((groups) => groups.map((g) => g.label)), ['Vinyl', 'CD']);
+    await shot(page, 'cd-01-all');
+
+    await pickMedium(page, 'CD');
+    assert.equal(await switchShows(page), 'All Vinyl [CD]');
+    assert.equal(await text(page, '#collection-summary'), '2 CDs by 2 artists');
+    assert.deepEqual(await tiles(), ['Aja / Steely Dan', 'Dummy / Portishead']);
+    assert.equal(await page.locator('.medium-mark').count(), 0, 'no marks when they are all the same');
+    assert.deepEqual(await page.locator('#filter-format option').allTextContents(), ['All formats', 'CD', 'Double CD', 'CD single', 'CD box set']);
+    assert.ok(await page.locator('#colors-btn').isHidden() && await page.locator('#shelf-btn').isHidden(), 'the vinyl tools are gone');
+    assert.deepEqual([await text(page, '#count-collection'), await text(page, '#count-wishlist')], ['2', '1']);
+    await openTab(page, 'wishlist');
+    assert.match(await text(page, '#collection-list'), /^R\nOK Computer\nRadiohead · 1997\nDetails/);
+    await page.reload();
+    assert.equal(await switchShows(page), 'All Vinyl [CD]', 'remembered on this device');
+
+    // Got it keeps a wish on its own medium, while the album is owned on vinyl
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await page.locator('#toast.show', { hasText: 'Added OK Computer' }).waitFor();
+    assert.equal(await text(page, '#wishlist-empty-title'), 'No CDs on your wishlist yet');
+    await page.locator('#toast .toast-action').click();
+
+    // Random picks from what the switch shows, and drops a pick it leaves out
+    await openTab(page, 'random');
+    assert.equal(await text(page, '#spin-btn'), 'Pick a CD');
+    for (let i = 0; i < 4; i++) {
+      await page.click('#spin-btn');
+      assert.match(await text(page, '.pick-meta'), /CD$/);
+    }
+    await pickMedium(page, 'Vinyl');
+    assert.equal(await page.locator('.pick-title').count(), 0);
+    assert.equal(await text(page, '#spin-btn'), 'Pick a record');
+    await pickMedium(page, 'All');
+    assert.equal(await text(page, '#spin-btn'), 'Pick an album');
+    const picked = new Set();
+    for (let i = 0; i < 12; i++) {
+      await page.click('#spin-btn');
+      picked.add(/CD$/.test(await text(page, '.pick-meta')));
+    }
+    assert.equal(picked.size, 2, 'both come up on All');
+
+    // Stats counts what the switch shows
+    await openTab(page, 'stats');
+    assert.equal(await text(page, '.stats-split'), '3 records and 2 CDs');
+    assert.match(await page.locator('.chart-label').textContent(), /5albums/);
+    assert.equal(await page.locator('.stats-row').first().getAttribute('aria-label'), 'Rock, 4 albums, 80 percent');
+    await shot(page, 'cd-02-stats-all');
+    await pickMedium(page, 'CD');
+    assert.equal(await page.locator('.stats-split').count(), 0);
+    assert.match(await page.locator('.chart-label').textContent(), /2CDs/);
+    await shot(page, 'cd-03-stats-cd');
+    await assertNoJunkText(page, 'Stats on CD');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('with no CDs, All still says records, and CD says how to start', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { setup: withCollection({ records: bothMedia.records.filter((r) => !r.format.includes('CD')) }) });
+    assert.equal(await text(page, '#collection-summary'), '3 records by 3 artists');
+    assert.equal(await page.locator('#filter-format optgroup').count(), 0);
+    await openTab(page, 'stats');
+    assert.match(await page.locator('.chart-label').textContent(), /3records/);
+    await openTab(page, 'random');
+    assert.equal(await text(page, '#spin-btn'), 'Pick a record');
+    await openTab(page, 'collection');
+    await pickMedium(page, 'CD');
+    assert.equal(await text(page, '#collection-empty-title'), 'No CDs yet');
+    await page.click('#collection-empty-add');
+    await page.locator('#add-heading', { hasText: 'Add a CD' }).waitFor();
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Add and Discography work on one medium, and going back to the collection returns to All', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls } = await openApp(browser, { setup: withCollection(bothMedia) });
+    await openTab(page, 'add');
+    assert.equal(await switchShows(page), '[Vinyl] CD', 'vinyl, when none was ever picked');
+    assert.equal(await text(page, '#add-heading'), 'Add a record');
+    await openTab(page, 'collection');
+    assert.equal(await switchShows(page), '[All] Vinyl CD', 'left alone, All comes back');
+
+    // A search follows the switch, and what it finds is added as a CD
+    await openTab(page, 'add');
+    await page.fill('#search-form [name=q]', 'ok computer');
+    await page.locator('#search-results .result').first().getByRole('button', { name: 'In collection' }).waitFor();
+    await pickMedium(page, 'CD');
+    assert.equal(await text(page, '#add-heading'), 'Add a CD');
+    assert.deepEqual(await page.locator('#add-format option').allTextContents(), ['CD', 'Double CD', 'CD single', 'CD box set']);
+    assert.ok(await page.locator('#small-records').isHidden());
+    await page.selectOption('#add-format', 'Double CD');
+    await page.locator('#search-results .result', { hasText: 'OK Computer' }).first().getByRole('button', { name: 'Add', exact: true }).click();
+    await page.locator('#toast.show', { hasText: 'Added OK Computer' }).waitFor();
+    assert.match(mbCalls.at(-1).searchParams.get('query'), /format:\(cd OR/);
+    const okc = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((r) => r.artist === 'Radiohead').map((r) => r.format).sort());
+    assert.deepEqual(await okc(), ['Double CD', 'Double LP'], 'the format chosen under Add as');
+    await openTab(page, 'collection');
+    assert.equal(await switchShows(page), 'All Vinyl [CD]', 'a tap there changes the one switch');
+
+    // Vinyl's barcode while adding CDs is offered as vinyl
+    await openTab(page, 'add');
+    await page.fill('#search-form [name=q]', '0 724352 775324');
+    await page.press('#search-form [name=q]', 'Enter');
+    await page.locator('#search-status', { hasText: 'MusicBrainz lists that barcode on vinyl. You can add it as vinyl.' }).waitFor();
+    await page.getByRole('button', { name: 'Add as vinyl' }).click();
+    await page.locator('#toast.show', { hasText: 'Added Kid A to your records' }).waitFor();
+
+    // The discography is worked out for both at once, so switching asks for nothing
+    await openTab(page, 'collection');
+    await pickMedium(page, 'All');
+    await openTab(page, 'discography');
+    assert.equal(await switchShows(page), 'Vinyl [CD]', 'the one picked last');
+    await page.selectOption('#disco-artist', { label: 'Radiohead (1)' });
+    await discoReady(page);
+    assert.deepEqual(await page.locator('#disco-filters .toggle').evaluateAll((els) => els.slice(0, 2).map((el) => el.innerText.replace(/\n.*/, ''))), ['CD only', 'Studio albums'], 'no 45s on CD');
+    assert.match(await text(page, '#disco-missing'), /^Pablo Honey\n1993 · Album\nWishlist/, 'out on CD');
+    assert.match(await text(page, '#disco-missing'), /The Bends\n1995 · Album\nCD not confirmed\nConfirm/);
+    assert.match(await text(page, '#disco-owned'), /OK Computer\n1997 · Album · You have: Double CD/);
+    await shot(page, 'cd-04-discography');
+    await page.locator('#disco-missing .result', { hasText: 'The Bends' }).getByRole('button', { name: 'Confirm' }).click();
+    await page.locator('#toast.show', { hasText: 'Confirmed The Bends on CD' }).waitFor();
+    await page.locator('#disco-missing .result', { hasText: 'Pablo Honey' }).getByRole('button', { name: 'Got it' }).click();
+    await page.locator('#toast.show', { hasText: 'Added Pablo Honey' }).waitFor();
+    const calls = mbCalls.length;
+    await pickMedium(page, 'Vinyl');
+    assert.match(await text(page, '#disco-missing'), /^Pablo Honey\n1993 · Album\nVinyl not confirmed/, 'still missing on vinyl');
+    assert.match(await text(page, '#disco-owned'), /OK Computer\n1997 · Album · You have: Double LP[\s\S]*Kid A/);
+    assert.doesNotMatch(await text(page, '#disco-missing'), /The Bends\n1995 · Album\nCD/);
+    assert.equal(mbCalls.length, calls);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the name, the switch and the sync button share one row at every width, and the tabs join them on a computer', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page } = await openApp(browser, { setup: async (ctx) => {
+      await fakeSyncService().install()(ctx);
+      await withCollection(bothMedia)(ctx);
+    } });
+    // The wide heading font isn't loaded here, so a stand-in as wide as it checks the room.
+    await page.addStyleTag({ content: '.brand { font-family: "DejaVu Sans", Verdana, sans-serif; font-weight: 700; }' });
+    for (const width of [320, 360, 412, 761, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const boxes = await page.evaluate(() => ['.brand', '#media-switch', '.tabs', '#sync-button'].filter((q) => getComputedStyle(document.querySelector(q)).position !== 'fixed').map((q) => {
+        const { left, right, top, bottom } = document.querySelector(q).getBoundingClientRect();
+        return { q, left, right, middle: (top + bottom) / 2 };
+      }));
+      assert.equal(boxes.length, width > 760 ? 4 : 3);
+      boxes.slice(1).forEach((box, i) => assert.ok(box.left >= boxes[i].right, `${box.q} runs into ${boxes[i].q} at ${width}px`));
+      assert.ok(boxes.every((box) => Math.abs(box.middle - boxes[0].middle) < 2), `one row at ${width}px`);
+      assert.ok(boxes[0].left >= 0 && boxes.at(-1).right <= width, `inside the screen at ${width}px`);
+      const small = await page.locator('#media-switch button').evaluateAll((buttons) => buttons.filter((b) => b.offsetHeight < 36 || b.offsetWidth < 30).length);
+      assert.equal(small, 0, `big enough to tap at ${width}px`);
+    }
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a CD\'s page and edit dialog talk about its edition, and have no vinyl color', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const record = { ...bothMedia.records[2], id: 'okc-cd', format: 'CD' };
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection({ records: [bothMedia.records[2], record] }) });
+    await pickMedium(page, 'CD');
+    await page.click('#collection-list .tile');
+    assert.equal(await text(page, '#edit-heading'), 'Edit CD');
+    assert.ok(await page.locator('#vinyl-choice').isHidden() && await page.locator('#edit-disc').isHidden());
+    await page.getByRole('button', { name: 'Which edition do I have?' }).click();
+    await page.locator('.pressing-row').waitFor();
+    assert.deepEqual(await page.locator('.pressing-when').allTextContents(), ['1997-05-21 · GB'], 'only the CD');
+    await page.locator('.pressing-row').getByRole('button', { name: 'This one' }).click();
+    assert.match(await text(page, '#edit-pressing-summary'), /1997 · GB · Parlophone CDNODATA 02/);
+    await shot(page, 'cd-05-edit');
+
+    // Changing the format to vinyl brings the vinyl choices, with no pressing chosen, and back
+    await page.selectOption('#edit-form [name=format]', 'EP');
+    assert.ok(await page.locator('#vinyl-choice').isVisible());
+    assert.match(await text(page, '#edit-pressing-summary'), /Pressing not chosen/);
+    await page.click('#edit-form button[value=save]');
+    await page.locator('#toast.show', { hasText: '"OK Computer" is already in your collection on vinyl.' }).waitFor();
+
+    await page.click('#collection-list .tile');
+    await page.getByRole('button', { name: 'Which edition do I have?' }).click();
+    await page.locator('.pressing-row').getByRole('button', { name: 'This one' }).click();
+    await page.click('#edit-form button[value=save]');
+    await page.locator('#toast.show', { hasText: 'Saved' }).waitFor();
+    await page.click('#collection-list .tile');
+    await page.click('#edit-details');
+    await page.locator('.record-pressing h2', { hasText: 'Your edition' }).waitFor();
+    assert.equal(await page.locator('.record-pressing dt', { hasText: 'Vinyl' }).count(), 0);
+    assert.equal(await switchShows(page), 'All Vinyl [CD]');
+
+    // From one CD's page, the switch goes back to the list
+    await pickMedium(page, 'Vinyl');
+    await page.locator('#collection-summary', { hasText: '1 record by 1 artist' }).waitFor();
+    assert.deepEqual(errors, []);
+    await context.close();
   } finally {
     await browser.close();
   }

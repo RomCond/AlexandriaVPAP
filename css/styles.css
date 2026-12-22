@@ -165,7 +165,9 @@ a { color: var(--accent); }
   -webkit-backdrop-filter: blur(10px);
 }
 
+/* Wider than the page below it, so the name, the switch and the tabs share a row. */
 .header-inner {
+  max-width: 960px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -194,6 +196,35 @@ a { color: var(--accent); }
   flex: none;
   width: 32px;
   height: 32px;
+}
+
+/* All, Vinyl or CD, next to the name on every screen. */
+.media-switch {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin: -6px 0;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--surface-2);
+}
+
+.media-switch button {
+  min-height: 38px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.media-switch button:hover { color: var(--ink); }
+
+.media-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
 }
 
 .tabs {
@@ -362,7 +393,26 @@ a { color: var(--accent); }
   .sync-button { margin-left: auto; }
 }
 
+/* Between a phone and the full header, everything on the row is a little smaller. */
+@media (min-width: 761px) and (max-width: 959px) {
+  .header-inner { gap: 10px; }
+  .brand { gap: 8px; font-size: 0.8rem; letter-spacing: 0.06em; }
+  .media-switch button { padding: 4px 9px; }
+  .tabs a { padding: 7px 8px; font-size: 0.84rem; }
+  .tabs .count { display: none; }
+}
+
+/* The name, the switch and the sync button share one row from 320px up, so the name gives way first. */
+@media (max-width: 480px) {
+  .header-inner { flex-wrap: nowrap; gap: 8px; }
+  .brand { gap: 7px; font-size: clamp(0.56rem, 8vw - 1.04rem, 1rem); letter-spacing: 0.06em; }
+  .logo { width: 28px; height: 28px; }
+  .media-switch button { padding: 4px 8px; font-size: 0.8rem; }
+}
+
 @media (max-width: 359px) {
+  .header-inner, .brand { gap: 6px; }
+  .media-switch button { padding: 4px 7px; }
   .count { display: none; }
 }
 
@@ -1198,6 +1248,29 @@ button.wished {
 .cover-sm { width: 56px; }
 .cover-md { width: 72px; }
 .cover-lg { width: 100%; border-radius: 0; }
+
+/* On All, a small record or CD in a cover's corner. */
+.medium-mark {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px 1px rgb(0 0 0 / 0.5);
+}
+
+.medium-mark[data-medium="vinyl"] {
+  background: radial-gradient(circle, #fff 0 6%, #ff8a3d 8% 33%, #11141c 36% 52%, #3a4152 54% 57%, #11141c 59%);
+}
+
+.medium-mark[data-medium="cd"] {
+  background:
+    radial-gradient(circle, #5b6478 0 13%, #fff 16% 24%, transparent 27%),
+    conic-gradient(from 30deg, #b9c2d2, #fff 12%, #a8d8f5 20%, #b4bccb 32%, #fff 50%, #f3c4dd 62%, #aeb7c7 74%, #e8ecf3 88%, #b9c2d2);
+}
+
+.cover-sm .medium-mark { right: 2px; bottom: 2px; width: 16px; height: 16px; }
 
 .cover-ph {
   position: absolute;
@@ -2417,6 +2490,13 @@ button.swatch.auto:hover { background: var(--surface-2); }
 }
 
 .stats-none { padding: 32px 0 8px; }
+
+/* On All, how many of each the chart counts. */
+.stats-split {
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+}
 
 .stats-list {
   margin: 0;
