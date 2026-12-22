@@ -1,23 +1,36 @@
 # Alexandria
 
-Alexandria is a small web app for your vinyl records. It keeps a list of the records you own and the ones you're looking for, picks one to play at random, and shows which albums from an artist's discography you don't have yet. It runs in the browser with no build step and no server of its own. Record data comes from [MusicBrainz](https://musicbrainz.org) and covers from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no API key.
+Alexandria is a small web app for your vinyl records and CDs. It keeps a list of the ones you own and the ones you're looking for, picks one to play at random, and shows which albums from an artist's discography you don't have yet. It runs in the browser with no build step and no server of its own. Record data comes from [MusicBrainz](https://musicbrainz.org) and covers from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no API key.
 
 The app used to be called Record Catalog.
 
 ## What it does
 
+- **Keep vinyl and CDs together.** They share one collection. The switch next to the name shows **All**, **Vinyl** or **CD** on every screen. See [Vinyl and CDs](#vinyl-and-cds).
 - **Add records.** Type part of an album or artist name, or a barcode, and tap a result. The app fills in the year and cover. You can also scan the barcode with a phone's camera, or add a record by hand. For a barcode MusicBrainz doesn't know, the app asks Discogs what the record is. See [Adding records](#adding-records) and [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know).
 - **Import a list.** If your records are already in a note or a spreadsheet, tap **Import** on the Collection page and paste the list or choose the file. The app then looks each record up on MusicBrainz in the background. See [Importing records](#importing-records).
 - **Browse the collection.** The buttons next to the search box switch between covers, three across on a phone, and a slim list. The app remembers your choice. Records are grouped under the first letter of the artist's name, ignoring a leading "The". On a list of more than 20 records sorted by artist or title, a strip of letters shows on the right side. Tap a letter, or slide a finger along the strip, to jump to it. **Filter** opens the format filter and the sort order: artist, recently added, year (grouped by decade), genre or title. Sorted by genre, records group under their genre and sort by artist within it. See [Genres](#genres). Tap a record to edit or delete it, or to open the artist's discography.
-- **Look at a record.** **Details** opens a record's own page, with the sleeve and the record pulled out in its vinyl's color, the tracklist, credits, photos and links. See [Record pages](#record-pages).
-- **Pick one at random.** You can limit the pick to a format or an artist. The app avoids repeating any of your last five picks. The background behind the pick is a gradient from the main color of its cover, and the top of a record's edit screen uses the same gradient. The record beside the sleeve spins in its vinyl's color.
+- **Look at a record.** **Details** opens a record's own page, with the sleeve and the record pulled out in its vinyl's color, or a CD's case with the disc out, the tracklist, credits, photos and links. See [Record pages](#record-pages).
+- **Pick one at random.** You can limit the pick to a format or an artist. The app avoids repeating any of your last five picks. The background behind the pick is a gradient from the main color of its cover, and the top of a record's edit screen uses the same gradient. The record beside the sleeve spins in its vinyl's color. A CD's case opens, lets the disc out and closes behind it.
 - **Show the vinyl's color.** Pick your pressing from the album's vinyl pressings on MusicBrainz, or pick the color yourself. See [Vinyl colors and pressings](#vinyl-colors-and-pressings). For a whole collection, **Find colored pressings** lists only the albums that came out in color, and **Scan my shelf** sets each record's pressing from its barcode. See [Finding colored pressings](#finding-colored-pressings) and [Scan my shelf](#scan-my-shelf).
 - **See what you're missing.** Pick an artist, and the app compares their discography with your collection. It lists what you have and what you're missing, and **Copy list** puts the missing titles on your clipboard to take to the record store. Tap **Got it** when you find one, or **Wishlist** to save it for later. See [How the missing list works](#how-the-missing-list-works).
-- **See your shelf at a glance.** The Stats tab draws your collection as a colored record, split by genre, artist or decade. See [Stats](#stats).
+- **See your shelf at a glance.** The Stats tab draws your collection as a colored record, or a silver disc for CDs, split by genre, artist or decade. See [Stats](#stats).
 - **Keep a wishlist.** The Collection tab switches between your records and your wishlist. Tap **Got it** on a wishlist record to move it into your collection. Adding a record any other way also takes it off the wishlist.
 - **Sync between devices.** With a Firebase project set up, you sign in with Google and the same collection shows on your phone and your computer. The owner can pause sync for everyone. See [Sync between devices](#sync-between-devices).
 
 On a phone, the five tabs are a bar along the bottom of the screen. On a wider screen, they sit in the header.
+
+## Vinyl and CDs
+
+You can own the same album on vinyl and on CD, one copy of each, and wish for one while you own the other. A record's format decides which it is: **CD**, **Double CD**, **CD single** and **CD box set** are CDs, and every other format counts as vinyl. That includes older records saved as Cassette, so nothing disappears.
+
+The switch next to the name shows **All**, **Vinyl** or **CD**, and the collection, wishlist, Random and Stats follow it. It starts on All, and each device remembers its own choice. On All, each cover has a small record or CD in its corner, each row says which it is, and the app counts "albums" when both are there.
+
+**Add** and **Discography** work on one of the two at a time, so there the switch offers only Vinyl and CD. Coming from All, they start with the one you picked last, or Vinyl if you never picked one. If you leave the switch alone, All comes back when you return to the collection. Tapping one there changes the switch everywhere.
+
+On CD, search looks up CD releases, a CD's page and edit screen say "edition" where a record's say "pressing", and there is no vinyl color. **Find colored pressings** and **Scan my shelf** are about vinyl, so they don't show. On a record's page, the switch takes you back to the list.
+
+CDs show in a clear jewel case. On Random and on a CD's page the case opens, the disc slides out and keeps turning, and the case closes behind it, in 2.4 seconds. If your device is set to reduce motion, the case goes straight to that last picture and the disc stays still.
 
 The colors are electric blue on cool white, or near-black in dark mode. The app follows the phone's light or dark setting. The name and headings use Unbounded and text uses Inter, both from Google Fonts. Without a connection, they fall back to the system font.
 
@@ -53,7 +66,7 @@ The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffi
 
 ## Where the data lives
 
-The app saves records in the browser's `localStorage`, so each browser and device has its own copy. **Export backup** at the bottom of the Collection page saves a JSON file of your records and wishlist. To load it somewhere else, tap **Import** and choose the file. Importing a backup merges it with what's there and skips albums you already have.
+The app saves records in the browser's `localStorage`, so each browser and device has its own copy. **Export backup** at the bottom of the Collection page saves a JSON file of everything in your collection and wishlist, vinyl and CDs, whatever the switch shows. To load it somewhere else, tap **Import** and choose the file. Importing a backup merges it with what's there and skips albums you already have.
 
 ## Sync between devices
 
@@ -69,6 +82,8 @@ A sync first reads one small document that counts the changes to each part of th
 
 Friends and family can sync their own collections through your Firebase project too. They sign in and tap **Request access**, and you approve or deny each request from the same window. You can remove someone's access later. You can also pause sync for everyone, yourself included, with **Pause sync for everyone** in the same window. Records stay on each device and sync when you resume. Each person syncs a separate collection, and nobody can read anyone else's. The access rules you publish in the Firebase console enforce this, and they're the only place your account id goes.
 
+Versions of the app from before CDs keep one copy of an album whatever its format, and a tab can keep running one for weeks. Left alone, it would drop the CD of an album you also have on vinyl. So CDs are saved and synced with a mark on their title and album link that those versions read as a different album. On a device that hasn't reloaded yet, such a CD shows as "Aja (CD)" with no cover, and nothing is lost. Reload the page there to see it as a CD.
+
 Until `js/sync-config.js` is filled in, the app hides sync and loads nothing from Firebase. Setting `enabled: false` in that file turns sync off, so the app runs only on each device.
 
 To measure what each kind of sync reads, run `docs/investigations/sync-reads/measure.js` in the emulator. Its first lines show the command.
@@ -77,9 +92,9 @@ To measure what each kind of sync reads, run `docs/investigations/sync-reads/mea
 
 The search box on the Add page takes part of an album or artist name, like "ok comp" or "radiohead kid", or the barcode from the sleeve. Matches show as you type. Records that match every word come first, a small typo still matches, and a well-known album ranks above an obscure one with the same name. When what you type starts or ends with an artist's name, a line above the results, like "Radiohead · Artist · See all albums", opens that artist's discography.
 
-Search lists only vinyl. Each album or single that came out on vinyl gets one line, however many pressings it has. Studio albums show even when MusicBrainz lists no vinyl pressing for them, marked "Vinyl not confirmed". A barcode for a CD or cassette gets a message saying so instead of a result. MusicBrainz is missing many vinyl pressings, so for a barcode it has no release for, the app asks [Discogs](https://www.discogs.com) what the record is and searches for that artist and album instead. When MusicBrainz has nothing under that name either, the app fills in **Add it by hand** with what Discogs says. See [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know). Search includes LPs and 12" records, and leaves out 45s (7") and 10" records unless you tick **Include 45s and 10" records** on the Add page. The **45s and 10"** chip in the discography is the same setting.
+Search lists vinyl or CDs, whichever the switch shows. Each album or single that came out that way gets one line, however many pressings it has. Studio albums show even when MusicBrainz lists no pressing for them, marked "Vinyl not confirmed" or "CD not confirmed". When a barcode turns out to be the other one, the app says so and offers **Add as CD** or **Add as vinyl**. A cassette's barcode gets a message saying so instead of a result. MusicBrainz is missing many vinyl pressings, so for a barcode it has no release for, the app asks [Discogs](https://www.discogs.com) what the record is and searches for that artist and album instead. When MusicBrainz has nothing under that name either, the app fills in **Add it by hand** with what Discogs says. See [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know). Search includes LPs and 12" records, and leaves out 45s (7") and 10" records unless you tick **Include 45s and 10" records** on the Add page. The **45s and 10"** chip in the discography is the same setting.
 
-One tap adds a record, and the app fills in its year and cover art. You can add anything that isn't in the database by hand. You keep one copy per album, so an album you already have shows "In collection" instead of an Add button. A deluxe edition counts as its own album.
+One tap adds a record, and the app fills in its year and cover art. You can add anything that isn't in the database by hand. You keep one copy per album on vinyl and one on CD, so one you already have shows "In collection" instead of an Add button. A deluxe edition counts as its own album.
 
 To scan a barcode on a phone, tap **Scan barcode** on the Add page and point the camera at the barcode on the sleeve. The app searches for it as if you had typed the numbers. The button shows in any browser that lets the page use the camera. If you block the camera, the app says how to allow it. If it reads nothing for 8 seconds, it suggests how to hold the record.
 
@@ -93,7 +108,8 @@ MusicBrainz has the barcode for only some vinyl pressings. In a sample of 100 vi
 
 - Discogs names a vinyl record, and MusicBrainz has the album: the album shows in the results, and the message says the name came from Discogs.
 - Discogs names a vinyl record, and MusicBrainz has nothing by that name: **Add it by hand** opens with the artist, title and year filled in.
-- Discogs lists the barcode only on CD or another format: the message says so.
+- Discogs lists the barcode only on CD while you're adding vinyl, or the other way round: the message says so, and one tap adds it as that.
+- Discogs lists it only on another format, like a cassette: the message says so.
 - Discogs doesn't know it either: the message says neither does, and suggests checking the numbers or typing the artist and album.
 - Discogs is slow, busy or can't be reached: the message just says MusicBrainz doesn't know the barcode.
 
@@ -113,9 +129,9 @@ A collection export from Discogs works as it is. The app drops the number Discog
 
 In a typed list, each line is an artist, a dash with a space on each side, then the title. A tab between artist and title also works, so you can paste two columns from a spreadsheet without their names. The import ignores numbering and bullets at the start of a line.
 
-Text in brackets at the end of a title becomes a note, like `(Signed)` or `(Test Press)`. This works in a spreadsheet's title column too. The words "Deluxe" and "Expanded" stay in the title instead, so the deluxe edition counts as its own album. `(45)` or `(Single)` makes the record a 45. The app leaves that text out of the notes, since the format already says it. A spreadsheet's format column, like `2xLP`, `7"` or `Vinyl`, sets the format. The app keeps vinyl only, so it leaves out rows whose format is a CD or cassette, like `CD, Album`, and lists them on the import screen. A vinyl record that comes with a CD, like `2xLP + CD`, still counts. Every other record gets the format chosen under **Add as**. The import screen also lists any lines or rows it can't read.
+Text in brackets at the end of a title becomes a note, like `(Signed)` or `(Test Press)`. This works in a spreadsheet's title column too. The words "Deluxe" and "Expanded" stay in the title instead, so the deluxe edition counts as its own album. `(45)` or `(Single)` makes the record a 45. The app leaves that text out of the notes, since the format already says it. A spreadsheet's format column, like `2xLP`, `7"` or `Vinyl`, sets the format. A CD's format, like `CD, Album` or `2xCD`, makes it a CD. A vinyl record that comes with a CD, like `2xLP + CD`, is vinyl. The app leaves out rows whose format is a cassette and lists them on the import screen. Every other record gets the format chosen under **Add as**, and so does a typed list. Before you import, the screen says how many records and how many CDs it will add. The import screen also lists any lines or rows it can't read.
 
-You keep one copy per album, so the import skips albums already in your collection. Lines or rows that name the same album become one record with a note like "2 copies".
+You keep one copy per album on vinyl and one on CD, so the import skips the ones already in your collection. Lines or rows that name the same album twice, both as vinyl or both as a CD, become one with a note like "2 copies".
 
 The app adds the records all at once, then looks up each one on MusicBrainz for its cover, year and spelling, about one a second, and shows its progress above the collection. You can keep using the app while it works. If you close the app or it loses its connection, the lookups continue the next time it's open, or when you tap **Try again**. The app only takes a match when it's clear:
 
@@ -129,7 +145,7 @@ The panel above the collection lists the records the app couldn't match. They ha
 
 ## Record pages
 
-**Details** opens a record's own page: at the top of its edit screen, beside **Pick another** on the Random page, and beside **Remove** on wishlist rows. The page shows the sleeve with the record pulled out, in its vinyl's color and with its label. Tap the artwork to put the record back in the sleeve, again to show the record on its own, and again to show both. Below come the title, the artist (a link to the discography), year, format, sides, running time and genres, then your pressing's facts (release date and country, label, catalog number, barcode, format and vinyl color), the tracklist with two sides to a row, the credits, your notes, photos of the sleeve and labels, and links to Discogs, Wikipedia and MusicBrainz. **Move to wishlist** and **Delete** sit at the bottom; Delete takes you back with Undo. The page is its own address, `#record/<id>`, so Back, Android's back gesture and the browser's back button return to the same spot in the list, and Random keeps its pick. When you haven't said which pressing you have, the tracklist comes from the album's earliest vinyl pressing.
+**Details** opens a record's own page: at the top of its edit screen, beside **Pick another** on the Random page, and beside **Remove** on wishlist rows. The page shows the sleeve with the record pulled out, in its vinyl's color and with its label. Tap the artwork to put the record back in the sleeve, again to show the record on its own, and again to show both. Below come the title, the artist (a link to the discography), year, format, sides, running time and genres, then your pressing's facts (release date and country, label, catalog number, barcode, format and vinyl color), the tracklist with two sides to a row, the credits, your notes, photos of the sleeve and labels, and links to Discogs, Wikipedia and MusicBrainz. **Move to wishlist** and **Delete** sit at the bottom; Delete takes you back with Undo. The page is its own address, `#record/<id>`, so Back, Android's back gesture and the browser's back button return to the same spot in the list, and Random keeps its pick. When you haven't said which pressing you have, the tracklist comes from the album's earliest vinyl pressing, or its earliest CD for a CD. A CD's page works the same way, with its case in place of the sleeve.
 
 A record's page asks MusicBrainz for one release lookup, plus one browse of the album's releases when no pressing is chosen, and the Cover Art Archive for its list of photos. It keeps a trimmed copy of about 2 KB on the device, under `alexandria.details.v1`, following the same rules as discographies (see [How the missing list works](#how-the-missing-list-works)): shown at once, reloaded behind the page once it's a week old, and dropped after four weeks. That copy doesn't sync and isn't in backups. While the lookup runs, the page shows what's saved on the record, with grey placeholders for the rest. If it fails, the page says so with **Try again**.
 
@@ -177,12 +193,12 @@ The Stats tab shows your collection as a record, with one colored wedge per grou
 
 Tap a wedge or its row to select it: the wedge moves out, the others dim, and the label shows its share. Tap it again to clear it. With a mouse, pointing at a wedge or a row shows the same. Wedges and rows can be reached with the keyboard too.
 
-Genres are the ones the collection sorts by. Records with no genre yet are left out of the genre chart, and records with no year are left out of the decade chart. A line under the list says how many, and tapping it lists them, so a tap on one opens it to fill in what's missing. Only the collection is counted, not the wishlist. The chart updates as soon as the collection changes, including changes that arrive through sync.
+Genres are the ones the collection sorts by. Records with no genre yet are left out of the genre chart, and records with no year are left out of the decade chart. A line under the list says how many, and tapping it lists them, so a tap on one opens it to fill in what's missing. On All, the chart counts both and a line under it says how many of each, like "14 records and 13 CDs". On CD, the chart is a silver disc. Only the collection is counted, not the wishlist. The chart updates as soon as the collection changes, including changes that arrive through sync.
 
 ## How the missing list works
 
 1. The app finds the artist's studio albums on MusicBrainz with one search and lists them straight away.
-2. Then it reads the artist's official and promotional albums, EPs and singles, 100 at a time, and fills in the list as they arrive. It checks which ones have at least one vinyl pressing: an LP or 12" record, or a 45 or 10" record when you've turned those on. Flexi-discs, VinylDisc hybrids, bootlegs and pressings with no status on MusicBrainz don't count. At one request a second, big catalogs take longer to check, about 20 seconds for David Bowie and 28 for the Beatles. Until the check ends, no album says "Vinyl not confirmed".
+2. Then it reads the artist's official and promotional albums, EPs and singles, 100 at a time, and fills in the list as they arrive. It checks which ones came out on CD, and which have at least one vinyl pressing: an LP or 12" record, or a 45 or 10" record when you've turned those on. Flexi-discs, VinylDisc hybrids, bootlegs and pressings with no status on MusicBrainz don't count. At one request a second, big catalogs take longer to check, about 20 seconds for David Bowie and 28 for the Beatles. Until the check ends, no album says "Vinyl not confirmed". One check covers both, so moving the switch between Vinyl and CD asks MusicBrainz for nothing more.
 3. Deluxe and expanded editions get their own line right after the original, since they add songs. MusicBrainz usually files them under the original album, so the app finds them by releases whose title or note says "deluxe" or "expanded". All of an album's deluxe releases share one line. Owning the original doesn't count as owning the deluxe edition, and owning the deluxe edition doesn't count as owning the original.
 4. A record you added through search or barcode matches by its MusicBrainz release group id.
 5. A record you typed in by hand matches by title, ignoring case, accents, punctuation and notes like "(2009 Remaster)". If its title says "Deluxe" or "Expanded", it goes on the deluxe line.
@@ -190,7 +206,7 @@ Genres are the ones the collection sorts by. Records with no genre yet are left 
 
 **Vinyl only** is on by default, so the missing list shows only releases that came out on vinyl, one line per album however many pressings exist. Studio albums are the exception. MusicBrainz often lacks the vinyl pressings of albums that have them, so studio albums show anyway, marked "Vinyl not confirmed". Singles, EPs, live albums, compilations and deluxe editions still need a vinyl pressing in MusicBrainz. Albums, EPs and singles with no official release at all, mostly bootlegs, only show with Vinyl only off. The app loads them the first time you turn it off.
 
-If you know a release came out on vinyl, tap **Confirm** under "Vinyl not confirmed" in the discography or in search results. The app then counts it as vinyl. **Undo** takes the confirmation back. Owning a record in a vinyl format also confirms it. The app saves confirmations on the device and includes them in backups. Records you already own always show. Turn **Vinyl only** off to see everything.
+If you know a release came out on vinyl, tap **Confirm** under "Vinyl not confirmed" in the discography or in search results. The app then counts it as vinyl. **Undo** takes the confirmation back. Owning a record in a vinyl format also confirms it. On CD, **CD only** and "CD not confirmed" work the same way, and a confirmation for one says nothing about the other. The app saves confirmations on the device and includes them in backups. Records you already own always show. Turn **Vinyl only** off to see everything.
 
 The discography shows studio albums by default. The toggles at the top switch on EPs, singles, live albums, compilations and other types. The choice applies to every artist.
 
@@ -210,6 +226,7 @@ To read a cover's main color, the app needs the image server to allow cross-orig
 index.html            page markup for every view
 css/styles.css        styles, light and dark
 js/vinyl.js           a disc's look: vinyl color from pressing notes, the label from a disc photo
+js/cd.js              a CD's case, and how it opens
 js/store.js           records, backups, caching, and the matching logic
 js/stats.js           groups the collection by genre, artist or decade for the Stats tab
 js/xlsx.js            reads the sheets of an Excel file
@@ -222,6 +239,7 @@ firestore.rules       the access rules to publish in the Firebase console
 apple-touch-icon.png  the icon for a phone's home screen
 manifest.webmanifest  the name, icons and colors for installing the app
 icons/                the tab, install and link preview icons, and brand-icons.js, which draws them
+icons/cd/             the drawings of a CD's case, and draw-closed.js, which draws the one in the cover grid
 docs/                 the sync setup guide and the notes on choosing a sync service
 docs/investigations/  measurements behind the design, each report next to the scripts that took them
 tests/                unit tests, browser tests, and tests of the access rules

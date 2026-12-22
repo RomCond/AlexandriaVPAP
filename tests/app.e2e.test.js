@@ -3684,6 +3684,17 @@ test('a CD on Random opens its case, lets the disc out and keeps it turning, ins
     assert.notEqual(await turn(), before);
     assert.ok(await page.locator('#spin-sleeve').isHidden() && await page.locator('#spin-disc').isHidden());
     await shot(page, 'cd-06-random');
+    // Made a record from its page, the pick gets a sleeve when you come back
+    await page.click('#random-details');
+    await page.click('#record-edit');
+    await page.selectOption('#edit-form [name=format]', 'LP');
+    await page.click('#edit-form button[value=save]');
+    await page.locator('.record-pressing h2', { hasText: 'Your pressing' }).waitFor();
+    assert.equal(await page.locator('#record-art .cd').count(), 0);
+    await page.goBack();
+    await page.locator('#spin-sleeve').waitFor();
+    assert.ok(await page.locator('#spin-case').isHidden());
+    assert.equal(await text(page, '.pick-title'), 'OK Computer');
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

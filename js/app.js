@@ -44,11 +44,12 @@
 
   const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 
-  // What the app calls things on each medium: `item` is one of them, and `release` one version of an
-  // album. addFormat is where the format chosen under "Add as" is saved.
+  // What the app calls things on each medium: `noun` is the medium within a sentence, `item` one of
+  // them, and `release` one version of an album. addFormat is where the format chosen under "Add as"
+  // is saved.
   const WORDS = {
-    vinyl: { name: 'Vinyl', on: 'on vinyl', item: 'record', release: 'pressing', addFormat: 'addFormat' },
-    cd: { name: 'CD', on: 'on CD', item: 'CD', release: 'edition', addFormat: 'addFormatCd' },
+    vinyl: { name: 'Vinyl', noun: 'vinyl', item: 'record', release: 'pressing', addFormat: 'addFormat' },
+    cd: { name: 'CD', noun: 'CD', item: 'CD', release: 'edition', addFormat: 'addFormatCd' },
   };
   const ofMedium = (items, medium) => items.filter((item) => S.mediumOf(item) === medium);
   // The media some records are on.
@@ -73,11 +74,13 @@
   const oneMedium = () => (chosen === 'all' ? lastMedium : chosen);
   const shown = (items) => (chosen === 'all' ? items : ofMedium(items, chosen));
 
-  // The word for some records: "record", "CD", or "album" when both are among them. With none, it goes
-  // by the switch.
+  // What an empty screen is about: CDs when the switch says so, and otherwise vinyl.
+  const emptyMedium = () => (chosen === 'cd' ? 'cd' : 'vinyl');
+
+  // The word for some records: "record", "CD", or "album" when both are among them.
   function wordFor(items) {
     const media = mediaOf(items);
-    return media.length > 1 ? 'album' : WORDS[media[0] || (chosen === 'cd' ? 'cd' : 'vinyl')].item;
+    return media.length > 1 ? 'album' : WORDS[media[0] || emptyMedium()].item;
   }
   // "14 records", "13 CDs", or "27 albums" when both are counted.
   const countOf = (items) => plural(items.length, wordFor(items));
@@ -264,7 +267,7 @@
 
   function fillFormatSelects() {
     const owned = mediaOf(shown(store.all()));
-    const filters = owned.length ? owned : [chosen === 'cd' ? 'cd' : 'vinyl'];
+    const filters = owned.length ? owned : [emptyMedium()];
     fillFormatSelect($('#filter-format'), filters, 'All formats');
     fillFormatSelect($('#random-format'), filters, 'Any format');
     fillFormatSelect($('#add-format'), [oneMedium()]);
@@ -357,7 +360,7 @@
   function setConfirmed(key, title, medium, on) {
     const change = (yes) => (yes ? store.confirm(key) : store.unconfirm(key));
     change(on);
-    toast(on ? `Confirmed ${title} ${WORDS[medium].on}` : `Removed your confirmation for ${title} ${WORDS[medium].on}`, { label: 'Undo', run: () => change(!on) });
+    toast(on ? `Confirmed ${title} on ${WORDS[medium].noun}` : `Removed your confirmation for ${title} on ${WORDS[medium].noun}`, { label: 'Undo', run: () => change(!on) });
   }
 
   function wishWithUndo(input) {
@@ -574,7 +577,7 @@
 
   // What an empty list says. The shelf is empty only when there's nothing on either medium.
   function renderEmpty() {
-    const word = WORDS[chosen === 'cd' ? 'cd' : 'vinyl'].item;
+    const word = WORDS[emptyMedium()].item;
     $('#collection-empty-title').textContent = store.all().length || chosen === 'cd' ? `No ${word}s yet` : 'Your shelf is empty';
     $('#collection-empty-text').textContent = `Search by artist, album or barcode and add a ${word} in one tap.`;
     $('#collection-empty-add').textContent = `Add your first ${word}`;
@@ -715,7 +718,7 @@
     $('#add-heading').textContent = `Add a ${item}`;
     $('#add-find').textContent = `Find a ${item}`;
     $('#manual-submit').textContent = `Add ${item}`;
-    $('#add-hint').textContent = `Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the ${cd ? 'case' : 'sleeve'}. Results show up as you type. Only ${item}s are listed, plus studio albums that aren't confirmed ${WORDS[oneMedium()].on} yet.`;
+    $('#add-hint').textContent = `Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the ${cd ? 'case' : 'sleeve'}. Results show up as you type. Only ${item}s are listed, plus studio albums that aren't confirmed on ${WORDS[oneMedium()].noun} yet.`;
     $('#small-records-field').hidden = cd;
   }
 
@@ -965,7 +968,7 @@
       }, { signal: controller.signal, medium });
       if (pressingLoad !== load) return;
       load.done = true;
-      setStatus('#pressing-status', load.items.length ? '' : `MusicBrainz lists no ${medium === 'cd' ? 'CD' : 'vinyl'} ${release} of this album.`);
+      setStatus('#pressing-status', load.items.length ? '' : `MusicBrainz lists no ${WORDS[medium].noun} ${release} of this album.`);
     } catch (e) {
       if (e.name !== 'AbortError' && pressingLoad === load) setStatus('#pressing-status', e.message, 'error');
     } finally {
@@ -1185,7 +1188,7 @@
       // can name something MusicBrainz has nothing under, and then its name is the result.
       const named = discogs && `${discogs.title} by ${discogs.artist}`;
       const other = [found[0], discogs].map((item) => item && item.medium).find((on) => on && on !== medium);
-      const asOther = other && `${WORDS[other].on}. You can add it as ${other === 'cd' ? 'a CD' : 'vinyl'}.`;
+      const asOther = other && `on ${WORDS[other].noun}. You can add it as ${other === 'cd' ? 'a CD' : 'vinyl'}.`;
       results = other && !found.length ? [{ ...discogs, listed: true }] : found;
       resultArtist = artist;
       const barcode = mb.looksLikeBarcode(text);
@@ -1249,7 +1252,7 @@
         result.listed ? null : confirmNote(S.releaseKey(result.releaseGroupId, result.deluxe, result.medium), result.title, result.medium)),
       copy
         ? h('button', { type: 'button', disabled: true }, 'In collection')
-        : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, result.medium === oneMedium() ? 'Add' : `Add as ${result.medium === 'cd' ? 'CD' : 'vinyl'}`));
+        : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, result.medium === oneMedium() ? 'Add' : `Add as ${WORDS[result.medium].noun}`));
   }
 
   // Runs the search on the page again when what it looks for changes, like the medium. Results for
@@ -1357,7 +1360,8 @@
     const records = shown(store.all());
     const current = pickId && store.get(pickId);
     if (current && !shown([current]).length) clearPick();
-    if (!pickId && $('#spin-stage').dataset.medium !== (chosen === 'cd' ? 'cd' : 'vinyl')) showBlank();
+    else if (current && Boolean(pickCase) !== (S.mediumOf(current) === 'cd')) showPick(current); // its format changed
+    if (!pickId && $('#spin-stage').dataset.medium !== emptyMedium()) showBlank();
     $('#spin-btn').textContent = pickId ? 'Pick another' : `Pick ${wordFor(records) === 'album' ? 'an' : 'a'} ${wordFor(records)}`;
     const select = $('#random-artist');
     const previous = select.value;
@@ -1381,9 +1385,9 @@
   // Before the first pick: a blank sleeve, or a blank case when the switch says CD.
   function showBlank() {
     const blank = () => h('span', { class: 'sleeve-empty' }, '?');
-    setStage(chosen === 'cd' ? 'cd' : 'vinyl');
+    setStage(emptyMedium());
     $('#spin-sleeve').replaceChildren(blank());
-    if (chosen !== 'cd') return;
+    if (emptyMedium() === 'vinyl') return;
     const cd = CD.draw({});
     CD.setArt(cd, blank());
     $('#spin-case').append(cd);
@@ -1709,7 +1713,7 @@
 
   // Your pressing, or a CD's edition, as a list of facts to check against the sleeve.
   function pressingCard(record, state) {
-    const { name, release: word } = WORDS[S.mediumOf(record)];
+    const { noun, release: word } = WORDS[S.mediumOf(record)];
     const title = `Your ${word}`;
     const canChoose = Boolean(record.releaseGroupId);
     const change = canChoose
@@ -1721,7 +1725,7 @@
       const count = data && data.pressings;
       const why = !canChoose
         ? `Added by hand, so there is no ${word} to show. Add the album from search to link it to MusicBrainz.`
-        : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, `${name === 'CD' ? 'CD' : 'vinyl'} ${word}`)} of this album.` : ''}`;
+        : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, `${noun} ${word}`)} of this album.` : ''}`;
       return card('record-pressing', title, change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, vinyl));
     }
     if (state.status === 'loading') return card('record-pressing', title, change, placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, vinyl));
@@ -2210,7 +2214,7 @@
         return;
       }
       showDiscography({ name: artist.name, ...progress.discography, fetchedAt: Date.now() }, artist, true);
-      discoStatus(progress.step === 'groups' ? 'Loading the rest of the discography' : `Checking which releases came out ${WORDS[oneMedium()].on}`, progress);
+      discoStatus(progress.step === 'groups' ? 'Loading the rest of the discography' : `Checking which releases came out on ${WORDS[oneMedium()].noun}`, progress);
     };
     if (saved) {
       setStatus('#artist-status', 'Checking MusicBrainz for changes…', 'busy');
