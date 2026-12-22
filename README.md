@@ -17,6 +17,8 @@ The app used to be called Record Catalog.
 - **Keep a wishlist.** The Collection tab switches between your records and your wishlist. Tap **Got it** on a wishlist record to move it into your collection. Adding a record any other way also takes it off the wishlist.
 - **Sync between devices.** With a Firebase project set up, you sign in with Google and the same collection shows on your phone and your computer. The owner can pause sync for everyone. See [Sync between devices](#sync-between-devices).
 
+On a phone, the five tabs are a bar along the bottom of the screen. On a wider screen, they sit in the header.
+
 The colors are electric blue on cool white, or near-black in dark mode. The app follows the phone's light or dark setting. The name and headings use Unbounded and text uses Inter, both from Google Fonts. Without a connection, they fall back to the system font.
 
 The logo is the Temple: half a vinyl record as the roof of a library front with four columns. The header draws it with the page's colors, so it follows dark mode. The building is a soft blue and the record stays dark, with a faint blue rim along its top edge and no white anywhere. The tab icon is the same drawing with its own light and dark colors, and the home-screen icon is the temple on the app's dark background. `node icons/brand-icons.js` draws the tab icon, the home-screen and install icons and the link preview image again from the logo.

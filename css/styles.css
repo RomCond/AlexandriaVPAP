@@ -47,6 +47,8 @@
   --chart-label: #ffffff;
   --chart-rim: #2a3040;
   --chart-groove: 0.14;
+  /* What covers the bottom of the screen: the phone's own bar, and on a phone the tabs above it. */
+  --bottom-edge: env(safe-area-inset-bottom, 0px);
   color-scheme: light;
 }
 
@@ -93,7 +95,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-bottom: var(--bottom-edge);
+}
 
 body {
   margin: 0;
@@ -144,11 +149,20 @@ a { color: var(--accent); }
   position: sticky;
   top: 0;
   z-index: 10;
+  border-bottom: 1px solid var(--line);
+}
+
+/* The blur has a layer of its own: on the header it would tie the phone's bottom tabs to the header
+   instead of the screen. */
+.app-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: var(--bg);
   background: color-mix(in srgb, var(--bg) 90%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line);
 }
 
 .header-inner {
@@ -204,6 +218,8 @@ a { color: var(--accent); }
 }
 
 .tabs a:hover { color: var(--ink); }
+
+.tabs svg { display: none; }
 
 .tabs a[aria-current="page"] {
   background: var(--surface);
@@ -291,26 +307,59 @@ a { color: var(--accent); }
   text-align: center;
 }
 
-/* On a phone the tabs take their own row, so the sync button moves up beside the name. */
-@media (max-width: 640px) {
-  .tabs { order: 2; width: 100%; margin-left: 0; gap: 2px; }
-  .tabs a { padding: 7px 4px; font-size: 0.82rem; }
-  .sync-button { order: 1; margin-left: auto; }
-}
+/* On a phone the tabs are a bar along the bottom, in reach of a thumb. */
+@media (max-width: 760px) {
+  :root { --bottom-edge: calc(58px + env(safe-area-inset-bottom, 0px)); }
 
-/* Five tabs fit a narrow phone with Discography shortened. Screen readers still hear the full name. */
-.tab-short { display: none; }
-
-@media (max-width: 380px) {
-  .tab-short { display: inline; }
-  .tab-full {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    gap: 0;
+    height: var(--bottom-edge);
+    padding: 6px 4px env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
   }
+
+  .tabs a {
+    flex: 1 1 0;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 2px;
+    padding: 0;
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+
+  .tabs a[aria-current="page"] {
+    background: none;
+    box-shadow: none;
+  }
+
+  .tabs svg {
+    display: block;
+    width: 54px;
+    height: 30px;
+    padding: 3.5px 0;
+    border-radius: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .tabs a[aria-current="page"] svg {
+    background: color-mix(in srgb, var(--accent) 24%, var(--surface));
+    color: var(--accent-text);
+  }
+
+  .tabs .count { display: none; }
+  .sync-button { margin-left: auto; }
 }
 
 @media (max-width: 359px) {
@@ -319,9 +368,10 @@ a { color: var(--accent); }
 
 /* ---------- Layout ---------- */
 
+/* The space at the end leaves room for the Undo message under the last buttons. */
 main.wrap {
   padding-top: 20px;
-  padding-bottom: 96px;
+  padding-bottom: calc(72px + var(--bottom-edge));
 }
 
 .view-title {
@@ -812,8 +862,8 @@ details.card[open] > summary::before { content: "\2212"; }
   justify-content: space-between;
   align-items: center;
   align-self: start;
-  height: calc(100vh - var(--header-h, 110px) - 20px);
-  height: calc(100dvh - var(--header-h, 110px) - 20px);
+  height: calc(100vh - var(--header-h, 110px) - var(--bottom-edge) - 20px);
+  height: calc(100dvh - var(--header-h, 110px) - var(--bottom-edge) - 20px);
   max-height: 640px;
   margin-right: -10px;
   color: var(--accent);
@@ -1832,7 +1882,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(16px + var(--bottom-edge));
   z-index: 50;
   display: flex;
   align-items: center;
@@ -1844,7 +1894,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
   color: var(--bg);
   box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
   visibility: hidden;
-  transform: translate(-50%, calc(100% + 40px));
+  transform: translate(-50%, calc(100% + 40px + var(--bottom-edge)));
   transition: transform 0.25s ease, visibility 0.25s;
 }
 
