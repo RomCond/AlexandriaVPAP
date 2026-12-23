@@ -3006,6 +3006,47 @@ test('the colored pressing finder lists only albums with colored pressings, and 
   }
 });
 
+test('the colored pressing finder checks albums only while its page is open', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls } = await openApp(browser);
+    await seedShelf(page, ['rg-okc', 'rg-dummy', 'rg-bleachers'].map((releaseGroupId, i) => ({ id: `r${i}`, artist: `Artist ${i}`, title: `Album ${i}`, releaseGroupId })));
+    const browses = () => mbCalls.map((url) => url.searchParams.get('release-group')).filter(Boolean);
+    // Holds the first check's answer until the page has been left.
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    const isCheck = (url) => url.hostname === 'musicbrainz.org' && url.searchParams.has('release-group');
+    const asked = page.waitForRequest((request) => isCheck(new URL(request.url())));
+    await page.route(isCheck, async (route) => {
+      await held;
+      await route.fallback();
+    });
+
+    await page.click('#colors-btn');
+    await asked;
+    await openTab(page, 'collection');
+    answer();
+    const checked = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((record) => record.colorCheck).length);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).some((record) => record.colorCheck));
+    await page.waitForTimeout(3500);
+    assert.equal(browses().length, 1, 'leaving stops it after the request it was on');
+    assert.equal(await checked(), 1, 'and that answer is kept');
+
+    // Opening the app again doesn't start it either
+    await page.reload();
+    await page.waitForTimeout(4500);
+    assert.equal(browses().length, 1);
+
+    await page.click('#colors-btn');
+    await page.locator('#colors-progress', { hasText: 'Checked all 3 albums.' }).waitFor();
+    assert.deepEqual(browses().sort(), ['rg-bleachers', 'rg-dummy', 'rg-okc'], 'coming back checks the rest, and nothing twice');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('a pressing with its own front cover shows it everywhere, and Use the album cover switches back', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
