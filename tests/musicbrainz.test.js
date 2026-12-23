@@ -274,9 +274,73 @@ test('search on CD looks up CD releases, and gives the year the album first came
     return jsonResponse({ releases: [release('r1', aja, '1977', '12" Vinyl'), release('r2', aja, '1984', 'CD'), release('r3', only, '1975', '12" Vinyl'), release('r4', live, '1995', '12" Vinyl')] });
   });
   const { results } = await mb.search('steely dan', undefined, { medium: 'cd' });
-  assert.match(calls[0].searchParams.get('query'), /AND \(format:\(cd OR [a-z0-9 OR]*sacd[a-z0-9 OR]*\) OR primarytype:album\)$/);
+  assert.match(calls[0].searchParams.get('query'), /AND \(format:\(cd OR [a-z0-9 OR]*sacd[a-z0-9 OR]*\) OR primarytype:album OR primarytype:ep\^0\)$/);
   assert.deepEqual(results.map((r) => [r.title, r.year, r.medium, r.listed]), [['Aja', 1977, 'cd', true], ['Vinyl Only', 1975, 'cd', false]],
-    'a studio album shows unconfirmed, and anything else needs a CD');
+    'a studio album shows unconfirmed, and a live album needs a CD');
+});
+
+test('search on CD also shows soundtracks, EPs and mixtapes that only came out as downloads', async (t) => {
+  const download = (id, title, extra = {}, group = {}) => pressing(id, { id, title, type: 'Album', ...group }, { formats: ['Digital Media'], artist: 'Lena', ...extra });
+  const soundtrack = { secondary: ['Soundtrack'] };
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({
+    releases: [
+      download('fan', 'Skylark Fan Collab', { score: 100, artist: 'Skylark Fan Collab' }, soundtrack),
+      pressing('singer', { id: 'singer', title: 'Skylark', type: 'Album' }, { formats: ['CD'], score: 80, artist: 'Skylark' }),
+      pressing('loose', { id: 'loose', title: 'Songs of Skylark', type: 'Album' }, { formats: ['CD'], score: 60, artist: 'Someone' }),
+      download('ost', 'Skylark: Original Soundtrack', { score: 66 }, soundtrack),
+      download('ep', 'Skylark EP', { score: 70 }, { type: 'EP' }),
+      download('mixtape', 'Skylark Tape', { score: 70 }, { secondary: ['Mixtape/Street'] }),
+      download('remix', 'Skylark Remixes', {}, { secondary: ['Soundtrack', 'Remix'] }),
+      download('live', 'Skylark Live', {}, { secondary: ['Live'] }),
+      download('best', 'Best of Skylark', {}, { secondary: ['Compilation'] }),
+      download('single', 'Skylark', {}, { type: 'Single' }),
+      download('bootleg', 'Skylark Bootleg', { status: 'Bootleg' }, soundtrack),
+      download('deluxe', 'Skylark Songs', { note: 'deluxe edition' }, soundtrack),
+      download('unrelated', 'Tron: Original Soundtrack', {}, soundtrack),
+    ],
+  }));
+  const ids = async (text, options) => (await mb.search(text, undefined, options)).results.map((r) => r.releaseGroupId);
+  assert.deepEqual(await ids('skylark', { medium: 'cd' }), ['singer', 'ost', 'loose', 'fan', 'ep', 'mixtape'],
+    'the soundtrack comes right after the CD with the same name, and the rest below CDs that match as well');
+  assert.deepEqual((await mb.search('skylark', undefined, { medium: 'cd' })).results.map((r) => r.listed), [true, false, true, false, false, false]);
+  assert.deepEqual(await ids('skylark'), ['singer', 'loose'], 'vinyl still shows only studio albums without a pressing');
+});
+
+test('a soundtrack comes first when one is asked for, and below a well-known album with the same title when not', async (t) => {
+  const famous = { id: 'famous', title: 'Skylark', type: 'Album' };
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({
+    releases: [
+      pressing('fan', { id: 'fan', title: 'Skylark Collab OST', type: 'Album', secondary: ['Soundtrack'] }, { formats: ['Digital Media'], score: 100 }),
+      pressing('ost', { id: 'ost', title: 'Skylark: Original Soundtrack', type: 'Album', secondary: ['Soundtrack'] }, { formats: ['CD'], score: 90 }),
+      ...[1, 2, 3].map((n) => pressing(`famous${n}`, famous, { formats: ['CD'], score: 50 })),
+    ],
+  }));
+  const ids = async (text) => (await mb.search(text, undefined, { medium: 'cd' })).results.map((r) => r.releaseGroupId);
+  assert.deepEqual(await ids('skylark ost'), ['ost', 'fan', 'famous']);
+  assert.deepEqual(await ids('skylark'), ['famous', 'ost', 'fan']);
+
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [{ ...pressing('r1', famous), 'artist-credit': [{ name: 'OST', artist: { id: 'ost', name: 'OST' } }] }] }));
+  assert.equal((await mb.search('skylark ost', undefined, { medium: 'cd' })).artist, null, '"ost" is not an artist here');
+});
+
+test('a search on CD finds a soundtrack by name, whatever word for soundtrack was typed', async (t) => {
+  const queries = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    queries.push(new URL(url).searchParams.get('query'));
+    return jsonResponse({ releases: [] });
+  });
+  const byName = /OR \(secondarytype:soundtrack\^0 AND release:\(sky lark lark\*\) AND \(\(release:\(sky\) OR artist:\(sky\)\) AND /;
+  for (const text of ['sky lark soundtrack', 'sky lark OST', 'sky lark original soundtrack', 'sky lark (Original Game Soundtrack)']) {
+    await mb.search(text, undefined, { medium: 'cd' });
+    assert.match(queries.at(-1), byName, text);
+  }
+  await mb.search('sky lark', undefined, { medium: 'cd' });
+  assert.match(queries.at(-1), byName, 'and with none');
+  await mb.search('soundtrack', undefined, { medium: 'cd' });
+  assert.doesNotMatch(queries.at(-1), /secondarytype/);
+  await mb.search('sky lark ost');
+  assert.doesNotMatch(queries.at(-1), /secondarytype|primarytype:ep/, 'the search for vinyl is as it was');
+  assert.equal(queries.length, 7, 'one request each');
 });
 
 test('a cancelled search never reaches MusicBrainz', async (t) => {

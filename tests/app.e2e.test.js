@@ -156,6 +156,10 @@ PRESSINGS['rg-discs'] = [
   labelled('rel-disc-good', '2001-01-01', 'GB', 'Label', 'D3', ['CD'], photographed),
   labelled('rel-disc-own', '2016-01-01', 'GB', 'Label', 'D4', ['CD'], photographed),
 ];
+// A game's soundtrack that only came out as a download.
+const skylark = { id: 'rg-skylark', title: 'Skylark: Original Soundtrack', 'primary-type': 'Album', 'secondary-types': ['Soundtrack'], 'first-release-date': '2018-01-26' };
+PRESSINGS['rg-skylark'] = [labelled('rel-skylark', '2018-01-26', 'XW', 'Label', 'S1', ['Digital Media'], { title: skylark.title })];
+RELEASES['a-composer'] = [{ ...PRESSINGS['rg-skylark'][0], 'release-group': skylark }];
 PRESSINGS['rg-undisc'] = [labelled('rel-disc-back', '1998-01-01', 'GB', 'Label', 'D2', ['CD'], photographed)];
 // Pressings with their own front cover in the Cover Art Archive, by release: the image id.
 const FRONT_COVERS = { 'rel-bl-alt': '777' };
@@ -165,6 +169,10 @@ const FRONT_COVERS = { 'rel-bl-alt': '777' };
 const CD = require('../js/cd.js');
 const releaseLookups = require('./fixtures/release-lookups.js');
 const DETAILS = { 'rel-rumours': releaseLookups.rumours('rel-rumours'), 'rel-ram': releaseLookups.randomAccessMemories('rel-ram') };
+DETAILS['rel-skylark'] = {
+  ...PRESSINGS['rg-skylark'][0], 'release-group': skylark,
+  media: [{ format: 'Digital Media', tracks: [{ number: '1', title: 'Prologue', length: 85000 }, { number: '2', title: 'First Steps', length: 220000 }] }],
+};
 LOOKUPS['rel-rumours'] = DETAILS['rel-rumours'];
 PRESSINGS['rg-ram'] = [
   labelled('rel-ram-cd', '2013-05-17', 'DE', 'Columbia', '88883716862', ['CD'], { title: 'Random Access Memories' }),
@@ -248,6 +256,9 @@ function fakeMusicBrainz(url) {
         'artist-credit': credit('Hozier', 'a-hozier'), media: [{ format: 'CD' }],
       }],
     };
+  }
+  if (url.pathname === '/ws/2/release' && query.includes('skylark')) {
+    return { releases: [{ ...PRESSINGS['rg-skylark'][0], score: 100, 'release-group': skylark, 'artist-credit': credit('Some Composer', 'a-composer') }] };
   }
   if (url.pathname === '/ws/2/release' && query.includes('basement')) return { releases: [] };
   if (url.pathname === '/ws/2/release' && !query.startsWith('barcode:')) {
@@ -412,7 +423,7 @@ async function openApp(browser, { setup, ...options } = {}) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Medium'] }] }), headers });
     }
     const id = route.request().url().split('/release-group/')[1].split('/')[0];
-    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram', 'rg-bleachers', 'rg-discs', 'rg-undisc'].includes(id)) {
+    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram', 'rg-bleachers', 'rg-discs', 'rg-undisc', 'rg-skylark'].includes(id)) {
       route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(id), headers: { 'Access-Control-Allow-Origin': '*' } });
     } else {
       route.fulfill({ status: 404, body: '' });
@@ -3819,6 +3830,55 @@ test('Add and Discography work on one medium, and going back to the collection r
     assert.match(await text(page, '#disco-owned'), /OK Computer\n1997 · Album · You have: Double LP[\s\S]*Kid A/);
     assert.doesNotMatch(await text(page, '#disco-missing'), /The Bends\n1995 · Album\nCD/);
     assert.equal(mbCalls.length, calls);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a soundtrack that never came out on CD can be found and added as a CD', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls } = await openApp(browser, { viewport: { width: 390, height: 844 } });
+    await openTab(page, 'add');
+    assert.match(await text(page, '#add-hint'), /plus studio albums that aren't confirmed on vinyl yet\.$/);
+    await page.fill('#search-form [name=q]', 'skylark ost');
+    await page.locator('#search-status', { hasText: 'No vinyl records found' }).waitFor();
+    await pickMedium(page, 'CD');
+    assert.match(await text(page, '#add-hint'), /plus studio albums, EPs, soundtracks and mixtapes that aren't confirmed on CD yet\.$/);
+    const row = page.locator('#search-results .result');
+    await row.waitFor();
+    assert.match(await row.innerText(), /^Skylark: Original Soundtrack\nSome Composer · 2018 · Album \+ Soundtrack\nCD not confirmed\nConfirm\n(Wishlist\n)?Add$/);
+    assert.equal(mbCalls.length, 2, 'one request for each search');
+    await shot(page, 'cd-10-download-search');
+    await row.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.locator('#toast.show', { hasText: 'Added Skylark: Original Soundtrack' }).waitFor();
+    assert.match(await row.innerText(), /Album \+ Soundtrack\nIn collection$/, 'owning it on CD settles it');
+
+    // Its page: the download's tracks, a plain silver disc, and no edition to choose
+    const id = await page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1'))[0].id);
+    await page.goto(`${PAGE_URL}#record/${id}`);
+    await recordReady(page);
+    assert.deepEqual(await page.locator('.track-title').allTextContents(), ['Prologue', 'First Steps']);
+    assert.equal(await text(page, '.tracks-from'), 'From the 2018 Worldwide release.');
+    assert.equal(await text(page, '.pressing-why'), 'MusicBrainz lists no CDs of this album.');
+    assert.equal(await page.locator('#record-change-pressing').count(), 0);
+    await page.locator('#record-art .cd-front img.shown, #record-art .cd img.shown').first().waitFor();
+    await page.waitForTimeout(2200);
+    assert.equal(await page.locator('#record-art .has-photo').count(), 0);
+    await shot(page, 'cd-11-download-page');
+
+    await openTab(page, 'random');
+    await page.click('#spin-btn');
+    assert.equal(await text(page, '.pick-title'), 'Skylark: Original Soundtrack');
+
+    // In the discography, a soundtrack is under Other, on CD or not
+    await openTab(page, 'discography');
+    await page.selectOption('#disco-artist', { label: 'Some Composer (1)' });
+    await discoReady(page);
+    await page.locator('#disco-filters .toggle', { hasText: 'Other' }).click();
+    assert.match(await text(page, '#disco-owned'), /Skylark: Original Soundtrack\n2018 · Album \+ Soundtrack · You have: CD/);
     assert.deepEqual(errors, []);
     await context.close();
   } finally {
