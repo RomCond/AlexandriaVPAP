@@ -611,6 +611,12 @@ button.small {
 
 .span-2 { grid-column: 1 / -1; }
 
+.manual-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* The genre field in the edit dialog, with the genres MusicBrainz has for the record to pick from. */
 .genre-field > label {
   color: var(--muted);
@@ -992,6 +998,15 @@ details.card[open] > summary::before { content: "\2212"; }
 .actions {
   display: grid;
   gap: 6px;
+}
+
+/* On the narrow phones a search result's buttons go under it, so the title keeps its width. */
+@media (max-width: 374px) {
+  #search-results .actions, #search-results .result > button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+  #search-results .actions { grid-auto-flow: column; }
 }
 
 button.wished {

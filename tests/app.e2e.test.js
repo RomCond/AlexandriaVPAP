@@ -733,7 +733,7 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await searchBox.fill('0724384260927');
     await searchBox.press('Enter');
     await page.locator('#search-status', { hasText: 'MusicBrainz lists that barcode on CD. You can add it as a CD.' }).waitFor();
-    assert.deepEqual(await page.locator('#search-results .result button').allTextContents(), ['Add as CD']);
+    assert.deepEqual(await page.locator('#search-results .result button').allTextContents(), ['Wishlist', 'Add as CD']);
     assert.deepEqual(await page.locator('#add-format option').allTextContents(), ['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']);
     assert.deepEqual(await page.locator('#filter-format option').allTextContents(), ['All formats', ...['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']]);
 
@@ -910,13 +910,13 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.locator('.toggle', { hasText: 'Vinyl only' }).click();
     assert.equal(await text(page, '#disco-progress-text'), 'You have 3 of 6');
 
-    // Wishlist from the discography: the button flips to "On wishlist", and tapping that takes it off again
+    // Wishlist from the discography: the button flips to "Wishlisted", and tapping that takes it off again
     const missingRow = (title) => page.locator('#disco-missing .result', { hasText: title });
     const wishCount = () => page.locator('#count-wishlist').textContent();
     await missingRow('Amnesiac').getByRole('button', { name: 'Wishlist', exact: true }).click();
     await missingRow('The Bends (Deluxe Edition)').getByRole('button', { name: 'Wishlist', exact: true }).click();
     assert.equal(await wishCount(), '2');
-    await missingRow('Amnesiac').getByRole('button', { name: 'On wishlist', exact: true }).click();
+    await missingRow('Amnesiac').getByRole('button', { name: 'Wishlisted', exact: true }).click();
     assert.equal(await wishCount(), '1');
     await missingRow('Amnesiac').getByRole('button', { name: 'Wishlist', exact: true }).click();
     assert.equal(await wishCount(), '2');
@@ -2242,6 +2242,177 @@ test('a barcode MusicBrainz lacks is looked up on Discogs', { skip: !chromium &&
     await assertNoJunkText(page, 'the Add page after Discogs lookups');
     assert.deepEqual(errors, []);
     await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+const savedList = (page, list) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '[]'), `alexandria.${list}.v1`);
+const toastSays = (page, message) => page.waitForFunction((m) => {
+  const el = document.querySelector('#toast.show');
+  return el && el.firstChild.textContent === m;
+}, message);
+
+test('a search result goes on the wishlist and off it from the same button, with Undo', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 } });
+    await openTab(page, 'wishlist');
+    assert.equal(await text(page, '#wishlist-empty-text'), "Search on Add or open an artist's discography, and tap Wishlist on the records you're hunting for.");
+    await openTab(page, 'add');
+    await page.fill('#search-form [name=q]', 'ok computer');
+    const row = page.locator('#search-results .result').first();
+    const button = (name) => row.getByRole('button', { name, exact: true });
+    const titles = async (list) => (await savedList(page, list)).map((r) => r.title);
+
+    await button('Wishlist').click();
+    await toastSays(page, 'Added OK Computer to your wishlist');
+    assert.deepEqual(await titles('wishlist'), ['OK Computer']);
+    assert.deepEqual(await titles('records'), []);
+    assert.ok(await button('Add').isVisible());
+    assert.doesNotMatch(await row.innerText(), /On your wishlist/);
+    await page.click('.toast-action');
+    await button('Wishlist').waitFor();
+    assert.deepEqual(await titles('wishlist'), [], 'Undo takes it off');
+
+    await button('Wishlist').click();
+    await button('Wishlisted').click();
+    await toastSays(page, 'Removed OK Computer from your wishlist');
+    assert.deepEqual(await titles('wishlist'), []);
+    await page.click('.toast-action');
+    await button('Wishlisted').waitFor();
+    assert.deepEqual(await titles('wishlist'), ['OK Computer'], 'Undo puts it back');
+
+    // Adding it takes it off the wishlist, and Undo puts it back there
+    await button('Add').click();
+    await toastSays(page, 'Added OK Computer');
+    assert.deepEqual(await row.getByRole('button').allTextContents(), ['In collection']);
+    assert.deepEqual([await titles('records'), await titles('wishlist')], [['OK Computer'], []]);
+    await page.click('.toast-action');
+    await button('Wishlisted').waitFor();
+    assert.deepEqual([await titles('records'), await titles('wishlist')], [[], ['OK Computer']]);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a wish made from a barcode keeps its pressing through Got it, and goes on its own medium', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 } });
+    const lookUp = async (barcode, title) => {
+      await page.fill('#search-form [name=q]', barcode);
+      await page.press('#search-form [name=q]', 'Enter');
+      await page.locator('#search-results .result', { hasText: title }).waitFor();
+    };
+    const exact = (r) => [r.format, r.releaseId];
+    await openTab(page, 'add');
+    await lookUp('0 724352 775324', 'Kid A');
+    await page.getByRole('button', { name: 'Wishlist', exact: true }).click();
+    await toastSays(page, 'Added Kid A to your wishlist');
+    assert.deepEqual((await savedList(page, 'wishlist')).map(exact), [['Double LP', 'rel-kida']]);
+
+    // A CD's barcode while adding vinyl
+    await lookUp('0724384260927', 'Pablo Honey');
+    assert.deepEqual(await page.locator('#search-results .actions button').allTextContents(), ['Wishlist', 'Add as CD']);
+    await page.getByRole('button', { name: 'Wishlist', exact: true }).click();
+    await toastSays(page, 'Added Pablo Honey to your wishlist on CD');
+    assert.deepEqual(await page.locator('#search-results .actions button').allTextContents(), ['Wishlisted', 'Add as CD']);
+
+    await openTab(page, 'collection');
+    await openTab(page, 'wishlist');
+    for (const title of ['Kid A', 'Pablo Honey']) {
+      await page.locator('#collection-list .result', { hasText: title }).getByRole('button', { name: 'Got it' }).click();
+      await page.locator('#toast.show', { hasText: `Added ${title}` }).waitFor();
+    }
+    assert.deepEqual((await savedList(page, 'records')).map(exact), [['Double LP', 'rel-kida'], ['CD', 'rel-pablo-cd']]);
+    assert.deepEqual(await savedList(page, 'wishlist'), []);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('alexandria.records.v1'))[0].pressing, null, { timeout: 10000 });
+
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Add it by hand puts a record on the wishlist', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 } });
+    await openTab(page, 'add');
+    await page.click('#manual-add summary');
+    const field = (name) => page.locator(`#manual-form [name=${name}]`);
+    await field('artist').fill('Can');
+    await page.click('#manual-wish');
+    assert.deepEqual(await savedList(page, 'wishlist'), [], 'the title is required');
+
+    await field('title').fill('Tago Mago');
+    await field('year').fill('1971');
+    await field('format').selectOption('Double LP');
+    await field('notes').fill('Original sleeve');
+    await page.click('#manual-wish');
+    await toastSays(page, 'Added Tago Mago to your wishlist');
+    const facts = (r) => [r.artist, r.title, r.year, r.format, r.notes];
+    assert.deepEqual((await savedList(page, 'wishlist')).map(facts), [['Can', 'Tago Mago', 1971, 'Double LP', 'Original sleeve']]);
+    assert.deepEqual(await savedList(page, 'records'), []);
+    assert.deepEqual([await field('artist').inputValue(), await field('title').inputValue()], ['Can', '']);
+
+    // Filled in from Discogs by a barcode MusicBrainz lacks
+    await page.fill('#search-form [name=q]', '5012345678900');
+    await page.waitForFunction(() => document.querySelector('#manual-form [name=title]').value === 'Basement Tapes');
+    await page.click('#manual-wish');
+    await toastSays(page, 'Added Basement Tapes to your wishlist');
+
+    await openTab(page, 'collection');
+    await openTab(page, 'wishlist');
+    await page.locator('#collection-list .result', { hasText: 'Tago Mago' }).getByRole('button', { name: 'Got it' }).click();
+    await toastSays(page, 'Added Tago Mago');
+    assert.deepEqual((await savedList(page, 'records')).map(facts), [['Can', 'Tago Mago', 1971, 'Double LP', 'Original sleeve']]);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('search results with two buttons keep their titles readable on narrow phones', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const width of [320, 360, 375, 390]) {
+      for (const colorScheme of ['light', 'dark']) {
+        const { context, page, errors } = await openApp(browser, { viewport: { width, height: 760 }, colorScheme });
+        await openTab(page, 'add');
+        const check = async (name) => {
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          assert.ok(overflow <= 0, `${name} at ${width}px scrolls sideways by ${overflow}px`);
+          for (const row of await page.locator('#search-results .result').all()) {
+            const title = (await row.locator('.result-text').boundingBox()).width;
+            assert.ok(title >= 100, `${name} at ${width}px leaves ${title}px for the title`);
+          }
+          for (const button of await page.locator('#search-results .actions button').all()) assert.ok((await button.boundingBox()).height >= 36);
+          await shot(page, `add-wish-${width}-${colorScheme}-${name}`);
+        };
+        await page.fill('#search-form [name=q]', 'ok computer');
+        await page.locator('#search-results .result').nth(1).getByRole('button', { name: 'Wishlist' }).click();
+        await page.locator('#search-results .result').first().getByRole('button', { name: 'Add', exact: true }).click();
+        await check('states');
+        await page.fill('#search-form [name=q]', '0602455238054');
+        await page.locator('#search-results', { hasText: 'Vinyl not confirmed' }).getByRole('button', { name: 'Wishlist' }).click();
+        await check('not-confirmed');
+        await pickMedium(page, 'CD');
+        await page.fill('#search-form [name=q]', '0724352775324');
+        await page.locator('#search-results', { hasText: 'Add as vinyl' }).getByRole('button', { name: 'Wishlist' }).click();
+        await toastSays(page, 'Added Kid A to your wishlist on vinyl');
+        await check('as-vinyl');
+        await page.click('#manual-add summary');
+        await check('by-hand');
+        assert.deepEqual(errors, []);
+        await context.close();
+      }
+    }
   } finally {
     await browser.close();
   }

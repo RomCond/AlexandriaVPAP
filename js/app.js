@@ -381,7 +381,8 @@
       toast(e.message);
       return null;
     }
-    toast(`Added ${wish.title} to your wishlist`, { label: 'Undo', run: () => store.removeFromWishlist(wish.id) });
+    const medium = S.mediumOf(wish);
+    toast(`Added ${wish.title} to your wishlist${medium === oneMedium() ? '' : ` on ${WORDS[medium].noun}`}`, { label: 'Undo', run: () => store.removeFromWishlist(wish.id) });
     return wish;
   }
 
@@ -663,9 +664,16 @@
       h('button', { type: 'button', onclick: () => gotWish(wish) }, 'Got it'));
   }
 
-  // Moves a wishlist record into the collection, in the format chosen under "Add as".
+  // A wish from Discography is a plain LP or CD, and takes the format chosen under "Add as". One
+  // from a barcode, or in any other format, keeps its own.
+  function gotFormat(wish) {
+    const medium = S.mediumOf(wish);
+    return wish.releaseId || wish.format !== S.FORMATS[medium][0] ? wish.format : addFormat(medium);
+  }
+
   function gotWish(wish) {
-    addWithUndo({ ...wish, id: null, addedAt: null, format: addFormat(S.mediumOf(wish)) });
+    const record = addWithUndo({ ...wish, id: null, addedAt: null, format: gotFormat(wish) });
+    if (record) fillPressing(record);
   }
 
   // The collection shows as covers (grid) or as a list. The wishlist is always a list, since its
@@ -699,7 +707,7 @@
     $('#collection-empty-text').textContent = `Search by artist, album or barcode and add a ${word} in one tap.`;
     $('#collection-empty-add').textContent = `Add your first ${word}`;
     $('#wishlist-empty-title').textContent = store.wishlist().length ? `No ${word}s on your wishlist yet` : 'Nothing on your wishlist yet';
-    $('#wishlist-empty-text').textContent = `Open an artist's discography and tap Wishlist on the ${word}s you're hunting for.`;
+    $('#wishlist-empty-text').textContent = `Search on Add or open an artist's discography, and tap Wishlist on the ${word}s you're hunting for.`;
   }
 
   function renderCollection() {
@@ -1358,15 +1366,20 @@
   function resultRow(result) {
     const input = resultInput(result);
     const copy = store.findCopy(input);
+    const wish = store.findWish(input);
     return h('li', { class: 'result' },
       cover(withOwnCover(result, copy), 'sm'),
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, result.title),
-        h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media, store.findWish(input) && 'On your wishlist')),
+        h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media)),
         result.listed ? null : confirmNote(S.releaseKey(result.releaseGroupId, result.deluxe, result.medium), result.title, result.medium)),
       copy
         ? h('button', { type: 'button', disabled: true }, 'In collection')
-        : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, result.medium === oneMedium() ? 'Add' : `Add as ${WORDS[result.medium].noun}`));
+        : h('div', { class: 'actions' },
+          wish
+            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'Wishlisted')
+            : h('button', { type: 'button', class: 'small', onclick: () => wishWithUndo(input) }, 'Wishlist'),
+          h('button', { type: 'button', class: 'small primary', onclick: () => addFromResult(result) }, result.medium === oneMedium() ? 'Add' : `Add as ${WORDS[result.medium].noun}`)));
   }
 
   // Runs the search on the page again when it was for the other medium. Its results go straight away,
@@ -1459,11 +1472,11 @@
     $('#manual-add').open = true;
   }
 
-  function onManualSubmit(event) {
-    event.preventDefault();
-    const form = event.target;
+  // `save` is addWithUndo or wishWithUndo.
+  function saveManual(save) {
+    const form = $('#manual-form');
     const fields = form.elements;
-    const added = addWithUndo({
+    const added = save({
       artist: fields.artist.value,
       title: fields.title.value,
       year: fields.year.value,
@@ -2018,7 +2031,7 @@
   }
 
   function wishToCollection(wish) {
-    addWithUndo({ ...wish, addedAt: null, format: addFormat(S.mediumOf(wish)) });
+    addWithUndo({ ...wish, addedAt: null, format: gotFormat(wish) });
   }
 
   function openArtist(record) {
@@ -2481,7 +2494,7 @@
           listed(item) || disco.loading ? null : confirmNote(item.key, item.title, medium, item.small ? 'Only on 45 or 10"' : undefined)),
         h('div', { class: 'actions' },
           wish
-            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'On wishlist')
+            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'Wishlisted')
             : h('button', { type: 'button', class: 'small', onclick: () => wishWithUndo(input) }, 'Wishlist'),
           h('button', { type: 'button', class: 'small', onclick: () => addWithUndo({ ...input, format: addFormat(medium) }) }, 'Got it')));
     }));
@@ -3817,7 +3830,13 @@
   $('#shelf-btn').addEventListener('click', openShelf);
   $('#shelf-done').addEventListener('click', closeShelf);
   $('#shelf-dialog').addEventListener('cancel', closeShelf);
-  $('#manual-form').addEventListener('submit', onManualSubmit);
+  $('#manual-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveManual(addWithUndo);
+  });
+  $('#manual-wish').addEventListener('click', () => {
+    if ($('#manual-form').reportValidity()) saveManual(wishWithUndo);
+  });
   $('#add-format').addEventListener('change', (e) => store.setPref(WORDS[oneMedium()].addFormat, e.target.value));
 
   $('#spin-btn').addEventListener('click', spin);
