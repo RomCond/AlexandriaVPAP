@@ -3503,10 +3503,14 @@ test('a search that finds nothing in the collection or the wishlist goes on to A
     assert.equal(await found.count(), 0, 'not when there is a match');
     await page.fill('#filter-text', ' ok comp ');
     assert.equal(await text(page, '.no-match p'), 'No albums match "ok comp".');
+    assert.equal(await found.innerText(), 'Add album');
+    await pickMedium(page, 'CD');
+    assert.equal(await found.innerText(), 'Add CD');
     await shot(page, 'find-to-add');
 
     // On vinyl, Add searches vinyl, with no second tap
     await pickMedium(page, 'Vinyl');
+    assert.equal(await found.innerText(), 'Add record');
     await found.click();
     await page.locator('#search-results .result', { hasText: 'OK Computer' }).first().waitFor();
     assert.equal(await inAdd(), 'ok comp');

@@ -765,7 +765,7 @@
         ? h('p', { class: 'muted center' }, `No ${word}s match that search.`)
         : h('div', { class: 'no-match' },
           h('p', { class: 'muted' }, `No ${word}s match "${typed}".`),
-          h('button', { type: 'button', class: 'primary', id: 'find-to-add', onclick: () => findToAdd(typed) }, 'Find it to add')));
+          h('button', { type: 'button', class: 'primary', id: 'find-to-add', onclick: () => findToAdd(typed) }, `Add ${word}`)));
       renderRail([]);
       return;
     }
