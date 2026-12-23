@@ -662,9 +662,16 @@
       h('button', { type: 'button', onclick: () => gotWish(wish) }, 'Got it'));
   }
 
-  // Moves a wishlist record into the collection, in the format chosen under "Add as".
+  // A wish from Discography is a plain LP or CD, and takes the format chosen under "Add as". One
+  // from a barcode, or in any other format, keeps its own.
+  function gotFormat(wish) {
+    const medium = S.mediumOf(wish);
+    return wish.releaseId || wish.format !== S.FORMATS[medium][0] ? wish.format : addFormat(medium);
+  }
+
   function gotWish(wish) {
-    addWithUndo({ ...wish, id: null, addedAt: null, format: addFormat(S.mediumOf(wish)) });
+    const record = addWithUndo({ ...wish, id: null, addedAt: null, format: gotFormat(wish) });
+    if (record) fillPressing(record);
   }
 
   // The collection shows as covers (grid) or as a list. The wishlist is always a list, since its
@@ -2012,7 +2019,7 @@
   }
 
   function wishToCollection(wish) {
-    addWithUndo({ ...wish, addedAt: null, format: addFormat(S.mediumOf(wish)) });
+    addWithUndo({ ...wish, addedAt: null, format: gotFormat(wish) });
   }
 
   function openArtist(record) {
