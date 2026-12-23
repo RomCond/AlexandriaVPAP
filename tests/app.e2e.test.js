@@ -3493,6 +3493,58 @@ test('the switch shows vinyl, CDs or both on the collection, the wishlist, Rando
   }
 });
 
+test('a search that finds nothing in the collection or the wishlist goes on to Add', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 320, height: 640 }, setup: withCollection({ records: bothMedia.records.filter((r) => r.title !== 'OK Computer'), wishlist: bothMedia.wishlist.slice(0, 1) }) });
+    const found = page.locator('#find-to-add');
+    const inAdd = () => page.locator('#search-form [name=q]').inputValue();
+    await page.fill('#filter-text', 'dummy');
+    assert.equal(await found.count(), 0, 'not when there is a match');
+    await page.fill('#filter-text', ' ok comp ');
+    assert.equal(await text(page, '.no-match p'), 'No albums match "ok comp".');
+    await shot(page, 'find-to-add');
+
+    // On vinyl, Add searches vinyl, with no second tap
+    await pickMedium(page, 'Vinyl');
+    await found.click();
+    await page.locator('#search-results .result', { hasText: 'OK Computer' }).first().waitFor();
+    assert.equal(await inAdd(), 'ok comp');
+    assert.equal(await switchShows(page), '[Vinyl] CD');
+    await page.locator('#search-results .result', { hasText: 'OK Computer' }).first().getByRole('button', { name: 'Add' }).click();
+
+    // Back shows it in the collection, under the same search
+    await page.goBack();
+    await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).waitFor();
+    assert.equal(await page.inputValue('#filter-text'), ' ok comp ');
+
+    // An album that only the format filter hides isn't missing
+    await page.click('#filter-btn');
+    await page.selectOption('#filter-format', 'Double LP');
+    await page.fill('#filter-text', 'aja');
+    assert.equal(await text(page, '#collection-list'), 'No records match that search.');
+    await page.selectOption('#filter-format', '');
+
+    // A new search leaves none of the last one's results up. The wishlist has the button too.
+    await page.click('.segmented a[href="#wishlist"]');
+    await page.fill('#filter-text', '0 724352 775324');
+    await found.click();
+    await page.waitForFunction(() => /Kid A/.test(document.querySelector('#search-results').textContent));
+    assert.doesNotMatch(await text(page, '#search-results'), /OK Computer/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'no sideways scroll');
+
+    // A long search wraps
+    await openTab(page, 'collection');
+    await page.fill('#filter-text', 'x'.repeat(80));
+    assert.ok(await found.isVisible());
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'no sideways scroll for a long search');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('with no CDs, All still says records, and CD says how to start', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {

@@ -732,7 +732,8 @@
       return;
     }
 
-    const query = S.fold($('#filter-text').value.trim());
+    const typed = $('#filter-text').value.trim();
+    const query = S.fold(typed);
     const format = wishlistMode ? '' : $('#filter-format').value;
     const sort = $('#sort').value;
     const view = wishlistMode ? 'list' : collectionView();
@@ -746,9 +747,9 @@
     $('#filter-text').setAttribute('aria-label', `Search your ${word}s`);
     $('#view-switch').setAttribute('aria-label', `Show ${word}s as`);
 
-    const list = all
+    const matching = all.filter((r) => !query || S.fold(`${r.artist} ${r.title} ${r.notes} ${r.year || ''} ${S.primaryGenre(r) || ''}`).includes(query));
+    const list = matching
       .filter((r) => !format || r.format === format)
-      .filter((r) => !query || S.fold(`${r.artist} ${r.title} ${r.notes} ${r.year || ''} ${S.primaryGenre(r) || ''}`).includes(query))
       .sort(SORTS[sort] || SORTS.artist);
 
     const artistCount = S.collectionArtists(all).length;
@@ -759,7 +760,12 @@
     const target = $('#collection-list');
     target.className = view === 'grid' ? 'grid-view' : 'list-view';
     if (!list.length) {
-      target.replaceChildren(h('p', { class: 'muted center' }, `No ${word}s match that search.`));
+      // When only the format filter hides a match, there's nothing to add.
+      target.replaceChildren(matching.length
+        ? h('p', { class: 'muted center' }, `No ${word}s match that search.`)
+        : h('div', { class: 'no-match' },
+          h('p', { class: 'muted' }, `No ${word}s match "${typed}".`),
+          h('button', { type: 'button', class: 'primary', id: 'find-to-add', onclick: () => findToAdd(typed) }, 'Find it to add')));
       renderRail([]);
       return;
     }
@@ -1394,6 +1400,18 @@
     const record = addWithUndo(resultInput(result));
     // A barcode names the exact pressing, so its colors can be looked up straight away.
     if (record) fillPressing(record);
+  }
+
+  // Opens Add with a search from the collection that found nothing.
+  function findToAdd(text) {
+    location.hash = 'add';
+    $('#search-form').elements.q.value = text;
+    if (text !== lastQuery) {
+      results = [];
+      resultArtist = null;
+      renderResults();
+    }
+    runSearch(text);
   }
 
   function onSearchSubmit(event) {

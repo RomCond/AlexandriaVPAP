@@ -102,6 +102,8 @@ To scan a barcode on a phone, tap **Scan barcode** on the Add page and point the
 
 Chrome on Android reads barcodes itself. Other browsers, such as Safari on iPhone and Firefox, can't, so the first scan in them loads the [barcode-detector](https://github.com/Sec-ant/barcode-detector) library from jsDelivr. That is a script and a WebAssembly file of about 15 KB and 410 KB compressed. The app asks for exact versions and gives the browser a SHA-384 hash for each file, so the browser refuses a file that has changed. The app fetches the WebAssembly file itself, rather than letting the library fetch it, so that the browser checks that hash too. If the library can't load, the app says so and tries again on the next scan.
 
+When a search on the Collection tab finds nothing in your collection or on your wishlist, **Find it to add** opens the Add page with the same search done.
+
 MusicBrainz allows about one request per second. The search box waits for a short pause in typing and cancels searches you've typed past.
 
 ## Barcodes MusicBrainz doesn't know
