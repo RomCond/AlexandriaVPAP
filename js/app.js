@@ -381,7 +381,8 @@
       toast(e.message);
       return null;
     }
-    toast(`Added ${wish.title} to your wishlist`, { label: 'Undo', run: () => store.removeFromWishlist(wish.id) });
+    const medium = S.mediumOf(wish);
+    toast(`Added ${wish.title} to your wishlist${medium === oneMedium() ? '' : ` on ${WORDS[medium].noun}`}`, { label: 'Undo', run: () => store.removeFromWishlist(wish.id) });
     return wish;
   }
 
@@ -415,7 +416,7 @@
   const scrollSpots = new Map();
   let entryCount = 0;
   let currentEntry = null;
-  let openedFrom = null; // the route a Details button was tapped on, until the record page shows
+  let openedFrom = null; // the route a record was opened from, until its page shows
 
   function markEntry() {
     const state = history.state || {};
@@ -520,9 +521,10 @@
   }
 
 
-  function recordRow(record, showArtist) {
+  // Opens the record's page, or the edit dialog in a list of records that need fixing.
+  function recordRow(record, showArtist, open = openRecord) {
     return h('li', {},
-      h('button', { type: 'button', class: 'record', onclick: () => openEditor(record.id) },
+      h('button', { type: 'button', class: 'record', onclick: () => open(record.id) },
         cover(record, 'sm'),
         h('span', { class: 'record-text' },
           h('span', { class: 'record-title' }, record.title),
@@ -643,7 +645,7 @@
   // A record in the cover view: its cover, with the title and artist underneath. `peek` shows the disc too.
   function recordTile(record, peek) {
     return h('li', {},
-      h('button', { type: 'button', class: 'tile', onclick: () => openEditor(record.id) },
+      h('button', { type: 'button', class: 'tile', onclick: () => openRecord(record.id) },
         S.mediumOf(record) === 'cd' ? closedCase(record) : peek ? peekingSleeve(record) : cover(record, 'grid'),
         h('span', { class: 'tile-title' }, record.title),
         h('span', { class: 'tile-artist' }, record.artist),
@@ -651,20 +653,25 @@
   }
 
   function wishRow(wish, showArtist) {
-    return h('li', { class: 'result' },
-      cover(wish, 'sm'),
-      h('div', { class: 'result-text' },
-        h('span', { class: 'record-title' }, wish.title),
-        h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year, mediumName(wish))),
-        h('span', { class: 'row-links' },
-          h('button', { type: 'button', class: 'link small inline-link', onclick: () => openRecord(wish.id) }, 'Details'),
-          h('button', { type: 'button', class: 'link small inline-link', onclick: () => unwishWithUndo(wish) }, 'Remove'))),
-      h('button', { type: 'button', onclick: () => gotWish(wish) }, 'Got it'));
+    return h('li', { class: 'wish' },
+      h('button', { type: 'button', class: 'record', onclick: () => openRecord(wish.id) },
+        cover(wish, 'sm'),
+        h('span', { class: 'record-text' },
+          h('span', { class: 'record-title' }, wish.title),
+          h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year, mediumName(wish))))),
+      h('button', { type: 'button', class: 'small', onclick: () => gotWish(wish) }, 'Got it'));
   }
 
-  // Moves a wishlist record into the collection, in the format chosen under "Add as".
+  // A wish from Discography is a plain LP or CD, and takes the format chosen under "Add as". One
+  // from a barcode, or in any other format, keeps its own.
+  function gotFormat(wish) {
+    const medium = S.mediumOf(wish);
+    return wish.releaseId || wish.format !== S.FORMATS[medium][0] ? wish.format : addFormat(medium);
+  }
+
   function gotWish(wish) {
-    addWithUndo({ ...wish, id: null, addedAt: null, format: addFormat(S.mediumOf(wish)) });
+    const record = addWithUndo({ ...wish, id: null, addedAt: null, format: gotFormat(wish) });
+    if (record) fillPressing(record);
   }
 
   // The collection shows as covers (grid) or as a list. The wishlist is always a list, since its
@@ -698,7 +705,7 @@
     $('#collection-empty-text').textContent = `Search by artist, album or barcode and add a ${word} in one tap.`;
     $('#collection-empty-add').textContent = `Add your first ${word}`;
     $('#wishlist-empty-title').textContent = store.wishlist().length ? `No ${word}s on your wishlist yet` : 'Nothing on your wishlist yet';
-    $('#wishlist-empty-text').textContent = `Open an artist's discography and tap Wishlist on the ${word}s you're hunting for.`;
+    $('#wishlist-empty-text').textContent = `Search on Add or open an artist's discography, and tap Wishlist on the ${word}s you're hunting for.`;
   }
 
   function renderCollection() {
@@ -732,7 +739,8 @@
       return;
     }
 
-    const query = S.fold($('#filter-text').value.trim());
+    const typed = $('#filter-text').value.trim();
+    const query = S.fold(typed);
     const format = wishlistMode ? '' : $('#filter-format').value;
     const sort = $('#sort').value;
     const view = wishlistMode ? 'list' : collectionView();
@@ -746,9 +754,9 @@
     $('#filter-text').setAttribute('aria-label', `Search your ${word}s`);
     $('#view-switch').setAttribute('aria-label', `Show ${word}s as`);
 
-    const list = all
+    const matching = all.filter((r) => !query || S.fold(`${r.artist} ${r.title} ${r.notes} ${r.year || ''} ${S.primaryGenre(r) || ''}`).includes(query));
+    const list = matching
       .filter((r) => !format || r.format === format)
-      .filter((r) => !query || S.fold(`${r.artist} ${r.title} ${r.notes} ${r.year || ''} ${S.primaryGenre(r) || ''}`).includes(query))
       .sort(SORTS[sort] || SORTS.artist);
 
     const artistCount = S.collectionArtists(all).length;
@@ -759,7 +767,12 @@
     const target = $('#collection-list');
     target.className = view === 'grid' ? 'grid-view' : 'list-view';
     if (!list.length) {
-      target.replaceChildren(h('p', { class: 'muted center' }, `No ${word}s match that search.`));
+      // When only the format filter hides a match, there's nothing to add.
+      target.replaceChildren(matching.length
+        ? h('p', { class: 'muted center' }, `No ${word}s match that search.`)
+        : h('div', { class: 'no-match' },
+          h('p', { class: 'muted' }, `No ${word}s match "${typed}".`),
+          h('button', { type: 'button', class: 'primary', id: 'find-to-add', onclick: () => findToAdd(typed) }, `Add ${word}`)));
       renderRail([]);
       return;
     }
@@ -836,7 +849,7 @@
     $('#add-heading').textContent = `Add a ${item}`;
     $('#add-find').textContent = `Find a ${item}`;
     $('#manual-submit').textContent = `Add ${item}`;
-    $('#add-hint').textContent = `Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the ${cd ? 'case' : 'sleeve'}. Results show up as you type. Only ${item}s are listed, plus studio albums that aren't confirmed on ${WORDS[oneMedium()].noun} yet.`;
+    $('#add-hint').textContent = `Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the ${cd ? 'case' : 'sleeve'}. Results show up as you type. Only ${item}s are listed, plus ${cd ? 'studio albums, EPs, soundtracks and mixtapes' : 'studio albums'} that aren't confirmed on ${WORDS[oneMedium()].noun} yet.`;
     $('#small-records-field').hidden = cd;
   }
 
@@ -860,15 +873,12 @@
     fields.notes.value = record.notes;
     fillGenreField(record);
     $('#edit-heading').textContent = `Edit ${WORDS[S.mediumOf(record)].item}`;
-    $('#edit-details-sub').textContent = `Tracklist, ${WORDS[S.mediumOf(record)].release}, credits, photos`;
     delete $('#edit-cover').dataset.cover;
     const dialog = $('#edit-dialog');
     dialog.classList.remove('has-album');
     $('#edit-disc').style.setProperty('--label', labelColor(record));
     tintWithAlbum(dialog, record, (color) => $('#edit-disc').style.setProperty('--label', color));
     openVinylEditor(record);
-    // On the record's own page the dialog is already over the details.
-    $('#edit-details').hidden = currentRoute() === 'record';
     dialog.returnValue = '';
     dialog.showModal();
   }
@@ -1240,16 +1250,6 @@
     $('#edit-genre-picks').replaceChildren(...picks);
   }
 
-  function deleteEditing() {
-    const record = store.get(editingId);
-    if (!record) return;
-    const onItsPage = currentRoute() === 'record' && recordIdFromRoute() === record.id;
-    $('#edit-dialog').close('deleted');
-    if (onItsPage) leaveRecord();
-    store.remove(record.id);
-    toast(`Deleted ${record.title}`, { label: 'Undo', run: () => store.add(record) });
-  }
-
   // ---------- Add ----------
 
   // Search waits for a short pause in typing. MusicBrainz allows about one request a second,
@@ -1364,15 +1364,20 @@
   function resultRow(result) {
     const input = resultInput(result);
     const copy = store.findCopy(input);
+    const wish = store.findWish(input);
     return h('li', { class: 'result' },
       cover(withOwnCover(result, copy), 'sm'),
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, result.title),
-        h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media, store.findWish(input) && 'On your wishlist')),
+        h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media)),
         result.listed ? null : confirmNote(S.releaseKey(result.releaseGroupId, result.deluxe, result.medium), result.title, result.medium)),
       copy
         ? h('button', { type: 'button', disabled: true }, 'In collection')
-        : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, result.medium === oneMedium() ? 'Add' : `Add as ${WORDS[result.medium].noun}`));
+        : h('div', { class: 'actions' },
+          wish
+            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'Wishlisted')
+            : h('button', { type: 'button', class: 'small', onclick: () => wishWithUndo(input) }, 'Wishlist'),
+          h('button', { type: 'button', class: 'small primary', onclick: () => addFromResult(result) }, result.medium === oneMedium() ? 'Add' : `Add as ${WORDS[result.medium].noun}`)));
   }
 
   // Runs the search on the page again when it was for the other medium. Its results go straight away,
@@ -1394,6 +1399,18 @@
     const record = addWithUndo(resultInput(result));
     // A barcode names the exact pressing, so its colors can be looked up straight away.
     if (record) fillPressing(record);
+  }
+
+  // Opens Add with a search from the collection that found nothing.
+  function findToAdd(text) {
+    location.hash = 'add';
+    $('#search-form').elements.q.value = text;
+    if (text !== lastQuery) {
+      results = [];
+      resultArtist = null;
+      renderResults();
+    }
+    runSearch(text);
   }
 
   function onSearchSubmit(event) {
@@ -1453,11 +1470,11 @@
     $('#manual-add').open = true;
   }
 
-  function onManualSubmit(event) {
-    event.preventDefault();
-    const form = event.target;
+  // `save` is addWithUndo or wishWithUndo.
+  function saveManual(save) {
+    const form = $('#manual-form');
     const fields = form.elements;
-    const added = addWithUndo({
+    const added = save({
       artist: fields.artist.value,
       title: fields.title.value,
       year: fields.year.value,
@@ -1601,8 +1618,8 @@
   // ---------- Record page ----------
 
   // #record/<id> shows one record from the collection or the wishlist, with what MusicBrainz and the
-  // Cover Art Archive know about it. Details buttons open it: in the edit dialog, beside Pick another
-  // on Random, and beside Remove on wishlist rows.
+  // Cover Art Archive know about it. Tapping a record in the collection opens it, as do the Details
+  // buttons beside Pick another on Random and beside Remove on wishlist rows.
   const recordIdFromRoute = () => decodeURIComponent(location.hash.slice('#record/'.length));
   const findWishById = (id) => store.wishlist().find((wish) => wish.id === id) || null;
   const ROUTE_NAMES = { collection: 'Collection', wishlist: 'Wishlist', random: 'Random', discography: 'Discography', add: 'Add' };
@@ -1838,12 +1855,18 @@
     return value ? h('div', { class: 'fact' }, h('dt', {}, name), h('dd', {}, value)) : null;
   }
 
+  // Whether MusicBrainz has no CD of an album you keep on CD, like one that only came out as a download.
+  const noCds = (record, state) => S.mediumOf(record) === 'cd' && !record.releaseId && state.status === 'ready' && state.data.pressings === 0;
+
+  // What the tracklist and photos are from when you haven't said which pressing you have.
+  const sourceWord = (record, state) => (noCds(record, state) ? 'release' : WORDS[S.mediumOf(record)].release);
+
   // Your pressing, or a CD's edition, as a list of facts to check against the sleeve.
   function pressingCard(record, state) {
     const { noun, release: word } = WORDS[S.mediumOf(record)];
     const title = `Your ${word}`;
     const canChoose = Boolean(record.releaseGroupId);
-    const change = canChoose
+    const change = canChoose && !noCds(record, state)
       ? h('button', { type: 'button', class: 'link small', id: 'record-change-pressing', onclick: () => choosePressingFor(record) }, record.releaseId ? 'Change' : 'Choose')
       : null;
     const vinyl = S.mediumOf(record) === 'vinyl' ? factRow('Vinyl', vinylText(record)) : null;
@@ -1852,7 +1875,7 @@
       const count = data && data.pressings;
       const why = !canChoose
         ? `Added by hand, so there is no ${word} to show. Add the album from search to link it to MusicBrainz.`
-        : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, `${noun} ${word}`)} of this album.` : ''}`;
+        : noCds(record, state) ? 'MusicBrainz lists no CDs of this album.' : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, `${noun} ${word}`)} of this album.` : ''}`;
       return card('record-pressing', title, change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, vinyl));
     }
     if (state.status === 'loading') return card('record-pressing', title, change, placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, vinyl));
@@ -1895,7 +1918,7 @@
     }
     const release = state.data.release;
     if (!release || !groups.length) return card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, 'MusicBrainz lists no tracks for this album yet.'));
-    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} ${WORDS[S.mediumOf(record)].release}.`.replace(' · ', ' ')) : null;
+    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} ${sourceWord(record, state)}.`.replace(' · ', ' ')) : null;
     return card('record-tracks', 'Tracklist', null, from,
       h('div', { class: `sides${groups.length > 1 ? '' : ' one'}` }, groups.map((group) => h('section', { class: 'side', 'aria-label': group.label || 'Tracks' },
         group.label ? h('h3', { class: 'side-head' }, h('span', {}, group.label), h('span', { class: 'side-len' }, mb.duration(group.length))) : null,
@@ -1950,7 +1973,7 @@
         h('a', { href: mb.releaseImageUrl(release.id, photo.id, 1200), target: '_blank', rel: 'noopener', 'aria-label': `${photoCaption(photo, cd)}, opens large` },
           h('img', { src: mb.releaseImageUrl(release.id, photo.id, 250), alt: '', loading: 'lazy', decoding: 'async' })),
         h('span', { class: 'photo-caption' }, photoCaption(photo, cd))))),
-      record.releaseId ? null : h('p', { class: 'muted small' }, `Photos of the ${WORDS[S.mediumOf(record)].release} the tracklist is from.`));
+      record.releaseId ? null : h('p', { class: 'muted small' }, `Photos of the ${sourceWord(record, detail.state)} the tracklist is from.`));
   }
 
   // One line of links out: "More on Discogs, Wikipedia and MusicBrainz."
@@ -1979,7 +2002,7 @@
 
   // ----- Actions -----
 
-  // Delete returns you to where you came from, with Undo, as Delete in the edit dialog does.
+  // Delete returns you to where you came from, with Undo.
   function deleteFromPage(record) {
     leaveRecord();
     store.remove(record.id);
@@ -2012,7 +2035,7 @@
   }
 
   function wishToCollection(wish) {
-    addWithUndo({ ...wish, addedAt: null, format: addFormat(S.mediumOf(wish)) });
+    addWithUndo({ ...wish, addedAt: null, format: gotFormat(wish) });
   }
 
   function openArtist(record) {
@@ -2475,7 +2498,7 @@
           listed(item) || disco.loading ? null : confirmNote(item.key, item.title, medium, item.small ? 'Only on 45 or 10"' : undefined)),
         h('div', { class: 'actions' },
           wish
-            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'On wishlist')
+            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'Wishlisted')
             : h('button', { type: 'button', class: 'small', onclick: () => wishWithUndo(input) }, 'Wishlist'),
           h('button', { type: 'button', class: 'small', onclick: () => addWithUndo({ ...input, format: addFormat(medium) }) }, 'Got it')));
     }));
@@ -2492,7 +2515,7 @@
         h('span', { class: 'record-meta' }, meta(mb.yearOf(item.date), typeLabel(item.group), `You have: ${item.records.map((r) => r.format).join(', ')}`))))));
 
     $('#disco-unmatched-card').hidden = !unmatched.length;
-    $('#disco-unmatched').replaceChildren(...unmatched.map((r) => recordRow(r, false)));
+    $('#disco-unmatched').replaceChildren(...unmatched.map((r) => recordRow(r, false, openEditor)));
   }
 
   // A discography line as a record. The deluxe title ("... (Deluxe Edition)") is what files it
@@ -2539,6 +2562,7 @@
   const CHART_LABEL = CHART_RIM * 0.36;
   const SLICE_GAP = 0.012; // radians of bare vinyl between two wedges
   const SLICE_OUT = 7; // how far a selected wedge moves out from the middle
+  const CHART_TEXT = 94; // the widest the small line in the middle can be and stay inside the label
   const STATS_MISSING = { genre: 'no genre', decade: 'no year' };
 
   let statsSelected = null; // the key of the selected group, '' for the folded one, null for none
@@ -2675,7 +2699,7 @@
           $('#stats-missing-btn').focus();
         },
       }, line),
-      h('ul', { class: 'records compact', id: 'stats-missing-list', hidden: !statsMissingOpen }, list.map((r) => recordRow(r, true))));
+      h('ul', { class: 'records compact', id: 'stats-missing-list', hidden: !statsMissingOpen }, list.map((r) => recordRow(r, true, openEditor))));
   }
 
   function renderStats() {
@@ -2741,7 +2765,11 @@
     if (!big) return;
     const counted = statsGroups.reduce((sum, g) => sum + g.count, 0);
     big.textContent = group ? Alexandria.stats.percentText(group) : counted;
-    body.querySelector('.chart-small').textContent = group ? `${centerName(group, statsBy())} · ${group.count}` : counted === 1 ? statsWord : `${statsWord}s`;
+    const small = body.querySelector('.chart-small');
+    small.textContent = group ? `${centerName(group, statsBy())} · ${group.count}` : counted === 1 ? statsWord : `${statsWord}s`;
+    small.style.fontSize = '';
+    const width = small.getComputedTextLength();
+    if (width > CHART_TEXT) small.style.fontSize = `${(parseFloat(getComputedStyle(small).fontSize) * CHART_TEXT / width).toFixed(2)}px`;
     const selected = statsGroups.find((g) => g.key === statsSelected);
     $('#stats-tip').textContent = selected ? `${selected.name} is selected. Tap it again to clear` : `Tap a slice or a row to see it on the ${chosen === 'cd' ? 'disc' : 'record'}`;
   }
@@ -3278,7 +3306,7 @@
     const they = unmatched.length === 1 ? 'it has' : 'they have';
     const list = h('details', { class: 'lookup-list', ontoggle: (e) => { lookupListOpen = e.target.open; } },
       h('summary', {}, `Show ${unmatched.length === 1 ? 'it' : `the ${unmatched.length}`}`),
-      h('ul', { class: 'records' }, unmatched.sort(SORTS.artist).map((record) => recordRow(record, true))));
+      h('ul', { class: 'records' }, unmatched.sort(SORTS.artist).map((record) => recordRow(record, true, openEditor))));
     list.open = lookupListOpen;
     panel.replaceChildren(
       h('div', { class: 'lookup-row' },
@@ -3791,7 +3819,6 @@
 
   $('#edit-dialog').addEventListener('close', onEditorClosed);
   $('#edit-cancel').addEventListener('click', () => $('#edit-dialog').close('cancel'));
-  $('#edit-delete').addEventListener('click', deleteEditing);
   $('#edit-pressing-btn').addEventListener('click', togglePressingPicker);
   $('#pressing-filter').addEventListener('input', renderPressingList);
   $('#edit-form').elements.format.addEventListener('change', onEditFormat);
@@ -3799,16 +3826,6 @@
     field.addEventListener('input', typeHex);
     field.addEventListener('change', typeHex);
   }
-  $('#edit-details').addEventListener('click', () => {
-    const id = editingId;
-    $('#edit-dialog').close('details');
-    if (id && store.get(id)) openRecord(id);
-  });
-  $('#edit-discography').addEventListener('click', () => {
-    const record = store.get(editingId);
-    $('#edit-dialog').close('discography');
-    if (record) goToDiscography(record);
-  });
 
   $('#search-form').addEventListener('submit', onSearchSubmit);
   $('#search-form').elements.q.addEventListener('input', onSearchInput);
@@ -3823,7 +3840,13 @@
   $('#shelf-btn').addEventListener('click', openShelf);
   $('#shelf-done').addEventListener('click', closeShelf);
   $('#shelf-dialog').addEventListener('cancel', closeShelf);
-  $('#manual-form').addEventListener('submit', onManualSubmit);
+  $('#manual-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveManual(addWithUndo);
+  });
+  $('#manual-wish').addEventListener('click', () => {
+    if ($('#manual-form').reportValidity()) saveManual(wishWithUndo);
+  });
   $('#add-format').addEventListener('change', (e) => store.setPref(WORDS[oneMedium()].addFormat, e.target.value));
 
   $('#spin-btn').addEventListener('click', spin);
