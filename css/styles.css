@@ -1071,6 +1071,14 @@ button.wished {
   margin-top: 12px;
 }
 
+.sync-steps { margin: 12px 0 0; padding-left: 22px; }
+.sync-steps li + li { margin-top: 4px; }
+.sync-use-email { margin: 8px 0 0 -8px; }
+.sync-form { display: grid; gap: 12px; margin-top: 16px; }
+.sync-form[hidden] { display: none; }
+.sync-form p, .sync-form .sync-actions { margin: 0; }
+.sync-form > .link { justify-self: start; margin-left: -8px; }
+
 .sync-pause {
   margin-top: 16px;
   padding-top: 12px;

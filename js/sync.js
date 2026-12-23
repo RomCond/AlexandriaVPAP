@@ -1,5 +1,5 @@
 /*
- * Syncs the collection between devices: Google sign-in through Firebase, and a copy of the sync state
+ * Syncs the collection between devices: Google or email sign-in through Firebase, and a copy of the sync state
  * in Firestore that only its own account can read or write. The site's owner syncs, and so does each
  * person the owner approves. Nothing loads until js/sync-config.js is filled in. Loaded as a plain
  * script in the browser (window.Alexandria.sync), after js/store.js, and with require() in Node tests.
@@ -187,13 +187,16 @@
    * message }, or null when there is no such document, and `onError` once if Firebase ends the
    * listener, such as when rules from before the setting refuse the read. writeSettings is for the
    * owner, and the rules refuse it from anyone else.
+   *
+   * A user's `confirmed` says whether their email is confirmed, which Google accounts are from the start.
+   * The rules refuse an access request without it. Passwords go straight to Firebase and are kept nowhere.
    */
   async function firebaseService(config, load = (name) => import(`${FIREBASE_URL}/firebase-${name}.js`)) {
     const [app, auth, firestore] = await Promise.all(['app', 'auth', 'firestore'].map(load));
     const firebase = app.initializeApp(config);
     const session = auth.getAuth(firebase);
     const db = firestore.getFirestore(firebase);
-    const asUser = (user) => user && { id: user.uid, name: user.displayName || '', email: user.email || '' };
+    const asUser = (user) => user && { id: user.uid, name: user.displayName || '', email: user.email || '', confirmed: user.emailVerified };
     const time = (value) => (value && typeof value.toDate === 'function' ? value.toDate().toISOString() : null);
     const asAccess = (snapshot) => ({
       id: snapshot.id,
@@ -209,6 +212,18 @@
     return {
       watchUser: (callback) => auth.onAuthStateChanged(session, (user) => callback(asUser(user))),
       signIn: async () => asUser((await auth.signInWithPopup(session, new auth.GoogleAuthProvider())).user),
+      signInWithEmail: async (email, password) => asUser((await auth.signInWithEmailAndPassword(session, email, password)).user),
+      createAccount: async (email, password) => asUser((await auth.createUserWithEmailAndPassword(session, email, password)).user),
+      setName: async (name) => {
+        await auth.updateProfile(me(), { displayName: name });
+        return asUser(me());
+      },
+      sendConfirmation: () => auth.sendEmailVerification(me()),
+      checkConfirmed: async () => {
+        await auth.reload(me());
+        return asUser(me());
+      },
+      resetPassword: (email) => auth.sendPasswordResetEmail(session, email),
       signOut: () => auth.signOut(session),
       exchange: (plan) => firestore.runTransaction(db, async (transaction) => {
         const ref = (id) => firestore.doc(db, 'users', me().uid, 'sync', id);
@@ -230,12 +245,18 @@
         const snapshot = await firestore.getDoc(accessDoc(me().uid));
         return snapshot.exists() ? asAccess(snapshot) : null;
       },
-      requestAccess: () => firestore.setDoc(accessDoc(me().uid), {
-        status: 'pending',
-        name: me().displayName || '',
-        email: me().email || '',
-        requestedAt: firestore.serverTimestamp(),
-      }),
+      // The rules check the request against the account's token, which Firebase renews about once an hour.
+      // One from before the name was set or the email confirmed is renewed first.
+      requestAccess: async () => {
+        const { claims } = await auth.getIdTokenResult(me());
+        if (!claims.email_verified || (claims.name || '') !== (me().displayName || '')) await auth.getIdToken(me(), true);
+        await firestore.setDoc(accessDoc(me().uid), {
+          status: 'pending',
+          name: me().displayName || '',
+          email: me().email || '',
+          requestedAt: firestore.serverTimestamp(),
+        });
+      },
       withdrawAccess: () => firestore.deleteDoc(accessDoc(me().uid)),
       listAccess: async () => (await firestore.getDocs(firestore.collection(db, 'access'))).docs.map(asAccess),
       decideAccess: (id, status) => firestore.updateDoc(accessDoc(id), { status, decidedAt: firestore.serverTimestamp() }),
@@ -249,6 +270,7 @@
   }
 
   // What went wrong, from the error code Firebase gives. Closing the sign-in window isn't a problem.
+  // A wrong password and an email with no account read the same, so neither says which emails have one.
   const PROBLEMS = {
     'permission-denied': 'notAllowed',
     'resource-exhausted': 'quotaReached',
@@ -257,14 +279,27 @@
     'auth/network-request-failed': 'offline',
     'auth/unauthorized-domain': 'domainNotAuthorized',
     'auth/operation-not-allowed': 'googleSignInOff',
+    'auth/admin-restricted-operation': 'emailSignInOff',
+    'auth/invalid-credential': 'wrongPassword',
+    'auth/wrong-password': 'wrongPassword',
+    'auth/user-not-found': 'wrongPassword',
+    'auth/invalid-email': 'notAnEmail',
+    'auth/email-already-in-use': 'emailInUse',
+    'auth/weak-password': 'weakPassword',
+    'auth/password-does-not-meet-requirements': 'weakPassword',
+    'auth/too-many-requests': 'tooManyTries',
+    'auth/user-token-expired': 'signInAgain',
+    'alexandria/not-confirmed': 'notConfirmed',
     'auth/popup-blocked': 'popupBlocked',
     'auth/popup-closed-by-user': null,
     'auth/cancelled-popup-request': null,
   };
 
-  function problemOf(error) {
+  // Firebase gives one code for any way of signing in that is turned off, so `byEmail` says which it was.
+  function problemOf(error, byEmail = false) {
     const code = error && error.code;
-    const kind = Object.prototype.hasOwnProperty.call(PROBLEMS, code) ? PROBLEMS[code] : 'failed';
+    let kind = Object.prototype.hasOwnProperty.call(PROBLEMS, code) ? PROBLEMS[code] : 'failed';
+    if (byEmail && kind === 'googleSignInOff') kind = 'emailSignInOff';
     return kind && { kind, message: error && error.message ? String(error.message) : '' };
   }
 
@@ -337,7 +372,8 @@
    *   signedOut, signingIn
    *   checking     finding out the signed-in account's access
    *   idle         signed in, with nothing running
-   *   syncing, requesting, withdrawing, deciding, switching
+   *   syncing, requesting, withdrawing, deciding, switching, naming
+   *   sending      asking Firebase to send an email
    * state.access is the account's access once checked, or null (see accessOf). state.people lists every
    * access record, for the owner only. state.problem is what went wrong last, as { kind, message }, or
    * null. state.syncedAt is when this device last synced. Pass `service` to use one other than
@@ -748,19 +784,63 @@
     }
 
     // Signing in syncs right away when the account may, so a device's first sign-in brings the collection over.
-    async function signIn() {
-      if (!active || busy()) return;
+    // Returns whether it worked.
+    async function signInWith(step, byEmail) {
+      if (!active || busy()) return false;
       set({ phase: 'signingIn', problem: null });
       let user;
       try {
-        user = await active.signIn();
+        user = await step();
       } catch (error) {
-        set({ phase: 'signedOut', problem: problemOf(error) });
-        return;
+        set({ phase: 'signedOut', problem: problemOf(error, byEmail) });
+        return false;
       }
       stopSettings();
       set({ ...signedOut, user, phase: 'idle' });
       await refresh(true);
+      return true;
+    }
+
+    const signIn = () => signInWith(() => active.signIn(), false);
+    const signInWithEmail = (email, password) => signInWith(() => active.signInWithEmail(email, password), true);
+
+    // A new account needs its name and a confirmed email before it can ask for access. If the name
+    // can't be saved now, the account is there without one, and the page asks for it again.
+    async function createAccount({ name, email, password }) {
+      const created = await signInWith(async () => {
+        const user = await active.createAccount(email, password);
+        return active.setName(name).catch(() => user);
+      }, true);
+      if (created) await sendConfirmation();
+    }
+
+    // Both return whether Firebase took the email to send.
+    const sendConfirmation = async () => (await run('sending', () => active.sendConfirmation())) === null;
+
+    // An email with no account counts as sent, so the answer never says which emails have one.
+    async function resetPassword(email) {
+      if (!active || state.user || busy()) return false;
+      set({ phase: 'sending', problem: null });
+      let problem = null;
+      try {
+        await active.resetPassword(email);
+      } catch (error) {
+        if (error.code !== 'auth/user-not-found') problem = problemOf(error, true);
+      }
+      set({ phase: 'signedOut', problem });
+      return !problem;
+    }
+
+    async function checkConfirmed() {
+      await run('checking', async () => {
+        const user = await active.checkConfirmed();
+        set({ user });
+        if (!user.confirmed) throw Object.assign(new Error('The email is not confirmed.'), { code: 'alexandria/not-confirmed' });
+      });
+    }
+
+    async function setName(name) {
+      await run('naming', async () => set({ user: await active.setName(name) }));
     }
 
     // Signing out keeps this device's records. It only stops syncing them, and forgets what it last saw.
@@ -795,7 +875,7 @@
     }
 
     async function requestAccess() {
-      if (state.access !== 'none') return;
+      if (state.access !== 'none' || state.user.confirmed === false) return;
       await run('requesting', async () => {
         await active.requestAccess();
         set({ access: 'pending' });
@@ -840,6 +920,12 @@
         return () => listeners.delete(listener);
       },
       signIn,
+      signInWithEmail,
+      createAccount,
+      resetPassword,
+      sendConfirmation,
+      checkConfirmed,
+      setName,
       signOut,
       syncNow,
       requestAccess,

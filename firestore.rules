@@ -23,7 +23,8 @@ service cloud.firestore {
       allow get: if signedInAs(uid) || isOwner();
       allow list: if isOwner();
 
-      // A request carries the name and email Google gives the account, so the owner knows who asked.
+      // A request carries the account's name and email, so the owner knows who asked. The email must be
+      // confirmed, so nobody can ask with someone else's. Google accounts come with theirs confirmed.
       allow create: if signedInAs(uid)
         && request.resource.data.keys().hasAll(['status', 'name', 'email', 'requestedAt'])
         && request.resource.data.keys().hasOnly(['status', 'name', 'email', 'requestedAt'])
@@ -34,6 +35,7 @@ service cloud.firestore {
         && request.resource.data.email is string
         && request.resource.data.email.size() <= 320
         && request.resource.data.email == request.auth.token.get('email', '')
+        && request.auth.token.get('email_verified', false) == true
         && request.resource.data.requestedAt == request.time;
 
       allow update: if isOwner()

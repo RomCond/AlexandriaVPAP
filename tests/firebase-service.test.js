@@ -19,8 +19,9 @@ const accounts = {
   ben: { sub: 'google-ben', name: 'Ben', email: 'ben@example.com' },
 };
 
-test('the owner approves and removes a guest, through the app\'s own Firebase calls', async () => {
-  assert.equal(require('firebase/package.json').version, Sync.FIREBASE_VERSION);
+// The app's service on the emulators. The emulator takes a stand-in Google token in place of the
+// sign-in window, for the account that `google.who` names.
+async function connect() {
   const load = (name) => import(`firebase/${name}`);
   const [{ getApp }, auth, firestore] = await Promise.all(['app', 'auth', 'firestore'].map(load));
   firestore.setLogLevel('silent');
@@ -30,19 +31,24 @@ test('the owner approves and removes a guest, through the app\'s own Firebase ca
   const [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
   firestore.connectFirestoreEmulator(firestore.getFirestore(getApp()), host, Number(port));
 
-  // The emulator takes a stand-in Google token in place of the sign-in window.
-  let who = null;
+  const google = { who: null };
   service.signIn = async () => {
-    const credential = auth.GoogleAuthProvider.credential(JSON.stringify({ ...accounts[who], email_verified: true }));
+    const credential = auth.GoogleAuthProvider.credential(JSON.stringify({ ...accounts[google.who], email_verified: true }));
     const { user } = await auth.signInWithCredential(session, credential);
-    return { id: user.uid, name: user.displayName, email: user.email };
+    return { id: user.uid, name: user.displayName, email: user.email, confirmed: user.emailVerified };
   };
+  return { service, google, getApp, firestore, host, port };
+}
+
+test('the owner approves and removes a guest, through the app\'s own Firebase calls', async () => {
+  assert.equal(require('firebase/package.json').version, Sync.FIREBASE_VERSION);
+  const { service, google, getApp, firestore, host, port } = await connect();
   const nothing = { need: () => [], change: () => ({ buckets: new Map(), versions: null }) };
   const store = S.createStore(S.memoryStorage());
   const sync = Sync.startSync(store, { service });
   const as = async (name) => {
     await sync.signOut();
-    who = name;
+    google.who = name;
     await sync.signIn();
     return sync.state;
   };
@@ -185,6 +191,95 @@ test('the owner approves and removes a guest, through the app\'s own Firebase ca
     // Signing out through a session that listens stops its listener first. The emulator keeps a
     // listener that outlives its sign-in, and then fails to clear the database for the next file.
     if (live) await live.signOut();
+    await sync.signOut();
+    await env.cleanup();
+    await firestore.terminate(firestore.getFirestore(getApp()));
+  }
+});
+
+// The link in the last email of this kind the Auth emulator would have sent.
+async function emailedLink(email, type) {
+  const reply = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/oobCodes`);
+  const { oobCodes } = await reply.json();
+  return oobCodes.filter((code) => code.email === email && code.requestType === type).pop().oobLink;
+}
+
+test('an email account confirms its email before it can ask, and one email is always one account', async () => {
+  const { service, google, getApp, firestore, host, port } = await connect();
+  const store = S.createStore(S.memoryStorage());
+  store.add({ artist: 'Can', title: 'Tago Mago' });
+  const sync = Sync.startSync(store, { service });
+  const asGoogle = async (name) => {
+    await sync.signOut();
+    google.who = name;
+    await sync.signIn();
+    return sync.state;
+  };
+  const asEmail = async (email, password) => {
+    await sync.signOut();
+    await sync.signInWithEmail(email, password);
+    return sync.state;
+  };
+  const ownerId = (await asGoogle('owner')).user.id;
+  const env = await initializeTestEnvironment({ projectId: PROJECT, firestore: { host, port: Number(port), rules: RULES.replace('PASTE_YOUR_ACCOUNT_ID_HERE', ownerId) } });
+  await env.clearFirestore();
+  try {
+    // A new account has its name, and can't ask until the email is confirmed.
+    await sync.signOut();
+    await sync.createAccount({ name: 'Cleo', email: 'cleo@example.com', password: 'made-up-1' });
+    const cleo = sync.state.user;
+    assert.deepEqual([sync.state.access, sync.state.problem, cleo.name, cleo.email, cleo.confirmed], ['none', null, 'Cleo', 'cleo@example.com', false]);
+    await sync.requestAccess();
+    assert.equal(sync.state.access, 'none', 'the app does not ask');
+    await assert.rejects(service.requestAccess(), { code: 'permission-denied' }, 'and the rules refuse it');
+    await sync.checkConfirmed();
+    assert.equal(sync.state.problem.kind, 'notConfirmed');
+
+    await fetch(await emailedLink('cleo@example.com', 'VERIFY_EMAIL'));
+    await sync.checkConfirmed();
+    assert.deepEqual([sync.state.user.confirmed, sync.state.problem], [true, null]);
+    await sync.requestAccess();
+    assert.deepEqual([sync.state.access, sync.state.problem], ['pending', null]);
+
+    const owner = await asGoogle('owner');
+    assert.deepEqual(owner.people.map(({ id, name, email }) => ({ id, name, email })), [{ id: cleo.id, name: 'Cleo', email: 'cleo@example.com' }]);
+    await sync.decide(cleo.id, 'approved');
+
+    assert.equal((await asEmail('cleo@example.com', 'wrong-one')).problem.kind, 'wrongPassword');
+    assert.equal((await asEmail('nobody@example.com', 'wrong-one')).problem.kind, 'wrongPassword', 'an email with no account reads the same');
+    const back = await asEmail('cleo@example.com', 'made-up-1');
+    assert.deepEqual([back.user.id, back.access, back.problem, Boolean(back.syncedAt)], [cleo.id, 'approved', null, true]);
+
+    // The same email with Google is the same account, with its access and its collection.
+    accounts.cleo = { sub: 'google-cleo', name: 'Cleo', email: 'cleo@example.com' };
+    const linked = await asGoogle('cleo');
+    assert.deepEqual([linked.user.id, linked.access, linked.problem], [cleo.id, 'approved', null]);
+    assert.equal((await asEmail('cleo@example.com', 'made-up-1')).user.id, cleo.id, 'and the password still works');
+
+    // An email that uses Google can't make a second account. A reset adds a password to the one it has.
+    const ana = (await asGoogle('ana')).user;
+    await sync.signOut();
+    await sync.createAccount({ name: 'Ana', email: 'ana@example.com', password: 'made-up-2' });
+    assert.deepEqual([sync.state.phase, sync.state.user, sync.state.problem.kind], ['signedOut', null, 'emailInUse']);
+    assert.equal(await sync.resetPassword('ana@example.com'), true);
+    await fetch(`${await emailedLink('ana@example.com', 'PASSWORD_RESET')}&newPassword=made-up-3`);
+    assert.equal((await asEmail('ana@example.com', 'made-up-3')).user.id, ana.id);
+    assert.equal((await asGoogle('ana')).user.id, ana.id, 'Google still opens the same account');
+
+    // Someone who takes an email without confirming it is locked out once its owner uses Google.
+    await sync.signOut();
+    await sync.createAccount({ name: 'Not Dan', email: 'dan@example.com', password: 'made-up-4' });
+    accounts.dan = { sub: 'google-dan', name: 'Dan', email: 'dan@example.com' };
+    const dan = await asGoogle('dan');
+    assert.deepEqual([dan.user.name, dan.user.confirmed, dan.problem], ['Dan', true, null]);
+    await sync.requestAccess();
+    assert.deepEqual([sync.state.access, sync.state.problem], ['pending', null]);
+    assert.equal((await asEmail('dan@example.com', 'made-up-4')).problem.kind, 'wrongPassword');
+
+    await sync.createAccount({ name: 'Eve', email: 'eve@example.com', password: 'abc' });
+    assert.equal(sync.state.problem.kind, 'weakPassword');
+    assert.equal(await sync.resetPassword('nobody@example.com'), true, 'a reset never says whether an email has an account');
+  } finally {
     await sync.signOut();
     await env.cleanup();
     await firestore.terminate(firestore.getFirestore(getApp()));

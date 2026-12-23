@@ -458,13 +458,15 @@ async function openApp(browser, { setup, ...options } = {}) {
  * it with the serial number of the last one it got. The answer waits until there is a newer one, so
  * each write reaches every listening device of that account at once. Every signed-in device listens
  * to fake.settings, the owner's switch in settings/sync, the same way, and only fake.owner can write it.
+ * Email accounts are in fake.emails, by email, as { password, user }. Set user.confirmed there to
+ * confirm one, as its link would, and `failEmail` to a Firebase error code to make email calls fail.
  */
 const OWNER = { id: 'test-account-id', name: 'Site Owner', email: 'owner@example.com' };
 const ANA = { id: 'ana-account-id', name: 'Ana Lima', email: 'ana@example.com' };
 const BEN = { id: 'ben-account-id', name: 'Ben Ortiz', email: 'ben@example.com' };
 
 function fakeSyncService() {
-  const fake = { owner: OWNER, buckets: new Map(), versions: new Map(), access: new Map(), fail: null, calls: [], settings: null };
+  const fake = { owner: OWNER, buckets: new Map(), versions: new Map(), access: new Map(), fail: null, calls: [], settings: null, emails: new Map(), failEmail: null };
   const serials = new Map();
   const waiting = [];
   let settingsSerial = 0;
@@ -525,7 +527,7 @@ function fakeSyncService() {
     if (action === 'list') return isOwner ? { people: [...fake.access.values()] } : denied;
     if (action === 'mine') return { access: mine || null };
     if (action === 'request') {
-      if (mine) return denied;
+      if (mine || account.confirmed === false) return denied;
       fake.access.set(account.id, { id: account.id, name: account.name, email: account.email, status: 'pending', requestedAt: new Date().toISOString(), decidedAt: null });
       return {};
     }
@@ -543,9 +545,32 @@ function fakeSyncService() {
     throw new Error(`fake sync has no ${action}`);
   }
 
+  // What Firebase answers to the email calls. A reply with a user signs the device in as them.
+  function answerEmail(user, action, arg) {
+    fake.calls.push(action);
+    if (fake.failEmail) return { error: fake.failEmail };
+    const found = fake.emails.get(arg.email);
+    if (action === 'emailSignIn') return found && found.password === arg.password ? { user: found.user } : { error: 'auth/invalid-credential' };
+    if (action === 'emailCreate') {
+      if (found) return { error: 'auth/email-already-in-use' };
+      if (arg.password.length < 6) return { error: 'auth/weak-password' };
+      const created = { id: `${arg.email}-id`, name: '', email: arg.email, confirmed: false };
+      fake.emails.set(arg.email, { password: arg.password, user: created });
+      return { user: created };
+    }
+    if (action === 'emailName') user.name = arg.name;
+    return { user };
+  }
+
   // `signedIn` starts the page with the account signed in, as Firebase restores a session.
   fake.install = (account = OWNER, { signedIn = false } = {}) => async (context) => {
-    await context.exposeFunction('fakeSync', (action, arg) => answer(account, action, arg));
+    let current = account;
+    await context.exposeFunction('fakeSync', (action, arg) => {
+      if (!action.startsWith('email')) return answer(action === 'signIn' ? (current = account) : current, action, arg);
+      const reply = answerEmail(current, action, arg);
+      if (reply.user) current = reply.user;
+      return reply;
+    });
     await context.addInitScript((restored) => {
       let user = restored;
       const watchers = [];
@@ -566,6 +591,12 @@ function fakeSyncService() {
             tell();
             return user;
           },
+          signInWithEmail: async (email, password) => (user = (await call('emailSignIn', { email, password })).user),
+          createAccount: async (email, password) => (user = (await call('emailCreate', { email, password })).user),
+          setName: async (name) => (user = (await call('emailName', { name })).user),
+          checkConfirmed: async () => (user = (await call('emailCheck', {})).user),
+          sendConfirmation: () => call('emailConfirm', {}),
+          resetPassword: (email) => call('emailReset', { email }),
           async signOut() {
             user = null;
             tell();
@@ -1771,6 +1802,125 @@ test('sync says what went wrong, with the account id for setting up the rules', 
     await page.locator('#sync-problem', { hasText: "Couldn't reach the sync service." }).waitFor({ timeout: 5000 });
 
     assert.deepEqual(firebaseCalls, []);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('an email account is created, confirmed and approved, and Google stays the first choice', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const fake = fakeSyncService();
+    const { context, page, errors } = await openApp(browser, { setup: fake.install(), viewport: { width: 390, height: 844 } });
+    await openSync(page);
+    assert.equal(await page.locator('#sync-sign-in').isVisible(), true);
+    assert.equal(await page.locator('.sync-form:visible').count(), 0, 'the email forms start closed');
+    await shot(page, 'sync-email-choices');
+    await page.click('#sync-use-email');
+    assert.equal(await page.locator('#sync-sign-in').isVisible(), true, 'Google stays above the form');
+    await page.click('#sync-create');
+
+    // What a password manager needs: real forms, one field for each value, and the usual names for them.
+    const fields = await page.evaluate(() => [...document.querySelectorAll('#sync-email-sign-in input, #sync-email-create input')].map((input) => `${input.form.id} ${input.type} ${input.autocomplete}`));
+    assert.deepEqual(fields, ['sync-email-sign-in email username', 'sync-email-sign-in password current-password', 'sync-email-create text name', 'sync-email-create email username', 'sync-email-create password new-password']);
+
+    await page.fill('#sync-new-name', 'Cleo Diaz');
+    await page.fill('#sync-new-email', 'cleo@example.com');
+    await page.fill('#sync-new-password', 'abc');
+    await page.evaluate(() => { window.field = document.querySelector('#sync-new-password'); });
+    await shot(page, 'sync-email-create');
+    await page.press('#sync-new-password', 'Enter');
+    await page.locator('#sync-problem', { hasText: 'That password is too weak.' }).waitFor({ timeout: 5000 });
+    assert.equal(await page.evaluate(() => window.field === document.querySelector('#sync-new-password') && window.field.value), 'abc', 'the field is the same one, with what was typed');
+    await page.fill('#sync-new-password', 'made-up-1');
+    await page.press('#sync-new-password', 'Enter');
+    await page.locator('#sync-steps').waitFor({ timeout: 5000 });
+    assert.match(await text(page, '#sync-body'), /confirm that cleo@example\.com is yours/);
+    assert.equal(await page.locator('#sync-request, .sync-form:visible').count(), 0);
+    assert.equal(await page.inputValue('#sync-new-password'), '', 'the password leaves the page once signed in');
+    assert.equal(await syncName(page), 'Sync: confirm your email');
+    assert.equal(fake.calls.filter((call) => call === 'emailConfirm').length, 1);
+    await shot(page, 'sync-email-confirm');
+
+    await page.click('#sync-confirmed');
+    await page.locator('#sync-problem', { hasText: "Your email isn't confirmed yet." }).waitFor({ timeout: 5000 });
+    await page.click('#sync-resend');
+    await page.locator('#sync-sent', { hasText: 'Use the link in the newest email.' }).waitFor({ timeout: 5000 });
+    fake.emails.get('cleo@example.com').user.confirmed = true;
+    await page.click('#sync-confirmed');
+    await page.click('#sync-request');
+    await page.locator('#sync-withdraw').waitFor({ timeout: 5000 });
+    const [asked] = fake.access.values();
+    assert.deepEqual([asked.name, asked.email, asked.status], ['Cleo Diaz', 'cleo@example.com', 'pending']);
+    asked.status = 'approved';
+    await page.click('#sync-check');
+    await page.locator('#sync-status', { hasText: 'Synced just now.' }).waitFor({ timeout: 5000 });
+
+    const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.documentElement.outerHTML]));
+    assert.doesNotMatch(kept, /made-up-1/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('email sign-in says what went wrong, and Google still works when email is turned off', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const fake = fakeSyncService();
+    fake.emails.set('ana@example.com', { password: 'made-up-1', user: { ...ANA, name: '', confirmed: true } });
+    const { context, page, errors } = await openApp(browser, { setup: fake.install(), viewport: { width: 320, height: 640 } });
+    const problem = (words) => page.locator('#sync-problem', { hasText: words }).waitFor({ timeout: 5000 });
+    await openSync(page);
+    await page.click('#sync-use-email');
+    await page.click('#sync-forgot');
+    assert.equal(fake.calls.includes('emailReset'), false, 'Forgot password needs an email first');
+    await page.fill('#sync-email', 'ana@example.com');
+    await page.click('#sync-forgot');
+    await page.locator('#sync-sent', { hasText: 'If ana@example.com has an account here' }).waitFor({ timeout: 5000 });
+
+    await page.fill('#sync-password', 'wrong-one');
+    await page.press('#sync-password', 'Enter');
+    await problem("That email and password don't match.");
+    assert.equal(await page.locator('#sync-sent').count(), 0);
+    assert.equal(await page.inputValue('#sync-email'), 'ana@example.com', 'the email stays for the next try');
+    assert.equal(await page.evaluate(() => document.querySelector('#sync-dialog').scrollWidth <= document.querySelector('#sync-dialog').clientWidth), true, 'fits a 320px phone');
+    await shot(page, 'sync-email-wrong-password');
+    for (const [code, words] of [['auth/too-many-requests', 'Too many tries.'], ['auth/network-request-failed', "Couldn't reach the sync service."], ['auth/operation-not-allowed', "Email sign-in isn't turned on for this site yet."]]) {
+      fake.failEmail = code;
+      await page.press('#sync-password', 'Enter');
+      await problem(words);
+    }
+    await page.click('#sync-sign-in');
+    await page.locator('#sync-status', { hasText: 'Synced just now.' }).waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('#sync-problem').count(), 0);
+    await page.click('#sync-sign-out');
+
+    fake.failEmail = null;
+    await page.click('#sync-create');
+    await page.fill('#sync-new-name', 'Ana');
+    await page.fill('#sync-new-email', 'ana@example.com');
+    await page.fill('#sync-new-password', 'made-up-2');
+    await page.press('#sync-new-password', 'Enter');
+    await problem('That email already has an account here.');
+    await page.click('#sync-close');
+    // Closing the window clears the password, a moment after the click.
+    await page.waitForFunction(() => document.querySelector('#sync-new-password').value === '');
+
+    // An account whose name wasn't saved gives it before asking.
+    await openSync(page);
+    await page.click('#sync-have-account');
+    assert.equal(await page.locator('#sync-problem').count(), 0, 'switching forms drops the old problem');
+    await page.fill('#sync-password', 'made-up-1');
+    await page.press('#sync-password', 'Enter');
+    await page.fill('#sync-name', 'Ana Lima');
+    await page.press('#sync-name', 'Enter');
+    await page.click('#sync-request');
+    await page.locator('#sync-withdraw').waitFor({ timeout: 5000 });
+    assert.equal(fake.access.get(ANA.id).name, 'Ana Lima');
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

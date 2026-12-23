@@ -344,15 +344,42 @@
   </dialog>
 
   <dialog id="sync-dialog" aria-labelledby="sync-heading">
-    <form method="dialog" class="edit-form">
+    <div class="edit-form">
       <h2 id="sync-heading" tabindex="-1" autofocus>Sync between devices</h2>
       <div class="sync-body" id="sync-body"></div>
+      <!-- These forms stay in the page and only show or hide, so a password manager can fill them and
+           nothing typed is lost when the rest of the window is drawn again. -->
+      <button type="button" class="link sync-use-email" id="sync-use-email" hidden>Use email instead</button>
+      <form class="sync-form" id="sync-email-sign-in" hidden>
+        <label class="field"><span>Email</span><input type="email" name="email" id="sync-email" autocomplete="username" required></label>
+        <label class="field"><span>Password</span><input type="password" name="password" id="sync-password" autocomplete="current-password" required></label>
+        <div class="sync-actions">
+          <button type="submit" class="primary">Sign in</button>
+          <button type="button" class="link" id="sync-forgot">Forgot password</button>
+        </div>
+        <button type="button" class="link" id="sync-create">Create an account</button>
+      </form>
+      <form class="sync-form" id="sync-email-create" hidden>
+        <label class="field"><span>Your name</span><input name="name" id="sync-new-name" autocomplete="name" maxlength="200" pattern=".*\S.*" required></label>
+        <label class="field"><span>Email</span><input type="email" name="email" id="sync-new-email" autocomplete="username" required></label>
+        <label class="field"><span>New password, at least 6 characters</span><input type="password" name="password" id="sync-new-password" autocomplete="new-password" required></label>
+        <div class="sync-actions">
+          <button type="submit" class="primary">Create account</button>
+          <button type="button" class="link" id="sync-have-account">I have an account</button>
+        </div>
+      </form>
+      <form class="sync-form" id="sync-name-form" hidden>
+        <p>Add your name, so the site's owner knows who is asking.</p>
+        <label class="field"><span>Your name</span><input name="name" id="sync-name" autocomplete="name" maxlength="200" pattern=".*\S.*" required></label>
+        <div class="sync-actions"><button type="submit" class="primary">Save name</button></div>
+      </form>
+      <div class="sync-body" id="sync-note"></div>
       <div class="dialog-actions">
         <span id="sync-footer"></span>
         <span class="spacer"></span>
-        <button value="close" id="sync-close">Close</button>
+        <form method="dialog"><button id="sync-close">Close</button></form>
       </div>
-    </form>
+    </div>
   </dialog>
 
   <dialog id="scan-dialog" aria-labelledby="scan-heading">

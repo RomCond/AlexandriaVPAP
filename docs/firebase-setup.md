@@ -1,6 +1,6 @@
 # Set up sync with Firebase
 
-Sync keeps the same collection on your phone and your computer. Each person signs in with Google, and the app keeps a copy of their collection in your Firebase project.
+Sync keeps the same collection on your phone and your computer. Each person signs in with Google, or with an email and password if you [turn that on](#let-people-sign-in-with-an-email-and-password), and the app keeps a copy of their collection in your Firebase project.
 
 You own the site, so you decide who can sync. Anyone who opens the site can sign in and tap **Request access**. You see each request in the app and approve or deny it. Each approved person syncs their own collection, kept apart from yours. Nobody can read anyone else's collection, and that includes you reading theirs. You can remove someone's access later.
 
@@ -128,10 +128,62 @@ What your friend does:
 What you do:
 
 1. Open the site. The cloud button shows **1**.
-2. Tap it. Under **Requests**, you see your friend's name and email. Google provides both, and the rules check that they belong to the account that asked, so nobody can ask under someone else's name.
+2. Tap it. Under **Requests**, you see your friend's name and email. The rules check that both belong to the account that asked and that the email is confirmed. Google provides both for a Google account. Someone who signed in with an email typed the name themselves, so go by the email.
 3. Tap **Approve**, or tap **Deny** and then **Deny** again to confirm.
 
 Then your friend taps **Check again**. Once you've approved, their collection syncs. If you denied the request, the window says they don't have access.
+
+## Let people sign in with an email and password
+
+Google stays the first choice. For friends and family without a Google account, the sync window also has **Use email instead**. It works once you turn it on in Firebase. Until then, anyone who tries it sees "Email sign-in isn't turned on for this site yet", and Google sign-in works as before.
+
+You can do these steps before or after the updated app is live. Do them in this order, so nobody can ask for access with an email that isn't theirs. The Firebase console lists **Authentication** under **Security** in its menu on the left, or under **Build** in older versions.
+
+Publish the new rules first:
+
+1. In the Firebase console, open **Authentication**, then the **Users** tab. Find your own row and copy the id in the **User UID** column. Paste it somewhere for a moment.
+2. Open `firestore.rules` in this repository and copy all of it.
+3. In the Firebase console, open **Firestore Database**, then the **Rules** tab.
+4. Replace everything in the editor with what you copied.
+5. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, and keep the quotes around it.
+6. Click **Publish**.
+
+Then check two settings:
+
+7. Open **Authentication**, then the **Settings** tab.
+8. Click **User account linking**. Choose **Link accounts that use the same email**, and click **Save** if you changed it. This is Firebase's default. With the other choice, one person could end up with two collections.
+9. Click **User actions**. Turn on **Email enumeration protection**, and click **Save** if you changed it. It keeps Firebase from telling a stranger which emails have an account when they try to sign in. Projects made since September 15, 2023 have it on already.
+
+Then turn on email sign-in:
+
+10. In **Authentication**, open the **Sign-in method** tab.
+11. Click **Add new provider** if you see it, then **Email/Password**.
+12. Turn on the first switch, **Enable**. Leave **Email link (passwordless sign-in)** off.
+13. Click **Save**.
+
+You don't need to add a domain or change the emails. Firebase sends them and opens their links on its own page. To change the name they come from, open the **Templates** tab in **Authentication**, choose **Email address verification** or **Password reset**, click the pencil, fill in **Sender name**, and click **Save**.
+
+To check it, open the app in a private window, tap the cloud button, **Use email instead**, then **Create an account**, with an email you don't use with Google.
+
+### What your friend does
+
+1. They tap the cloud button, **Use email instead**, then **Create an account**, and fill in a name, an email and a password.
+2. Firebase emails them a link. They tap it, come back to the app, and tap **I've confirmed it**. **Send it again** sends a new link. The email can land in spam.
+3. They tap **Request access**, and you approve or deny it as in [step 9](#9-a-friends-first-request).
+
+The rules refuse a request from an email that isn't confirmed. A name is only what the person typed, so go by the email when you decide.
+
+### The same email with Google and with a password
+
+One email is one account, with one collection and one access record, however the person signs in.
+
+- Someone who uses Google can't create a second account with that email. The app tells them to sign in with Google. If they want a password too, they tap **Forgot password** and set one with the link in the email. After that, the password and Google both open the same account.
+- Someone with a confirmed email and a password can tap **Sign in with Google** with the same email. Both then work.
+- If an email was never confirmed and its owner signs in with Google, Firebase drops the old password. Whoever made that account can't get in with it.
+
+On the free plan, Firebase sends up to 1,000 confirmation emails and 150 password reset emails a day.
+
+To turn email sign-in off again, turn off **Email/Password** in the **Sign-in method** tab. People who only have a password then can't sign in until you turn it on again. Nothing is deleted.
 
 ## Pause sync for everyone
 
@@ -229,6 +281,10 @@ To run the app only on each device, with nothing loaded from Firebase, open `js/
 | --- | --- |
 | Firebase doesn't allow sign-in from this site's address yet. | Add the site's domain in step 3. |
 | Google sign-in isn't turned on in the Firebase console yet. | Turn on Google in step 2. |
+| Email sign-in isn't turned on for this site yet. | Turn it on, as in [Let people sign in with an email and password](#let-people-sign-in-with-an-email-and-password). |
+| That email already has an account here. | Sign in with Google if you used it before. Otherwise tap **I have an account** and use your password, or **Forgot password**. |
+| Your email isn't confirmed yet. | Tap the link in Firebase's email, or **Send it again** for a new one. |
+| Too many tries. | Firebase blocks sign-in for a while after many wrong passwords or emails. Wait a few minutes. |
 | Firebase didn't allow that. | If you just updated the app, publish the new rules, as in [Update the rules after an app update](#update-the-rules-after-an-app-update), and reload the app on each device. Otherwise, if you run the site, check that the rules are published and that the id in `isOwner()` matches the one under **Setting up this site?** If you signed in with a different account, tap **Sign out** and sign in with the right one. |
 | Request access, when you're the owner. | The published rules still have the placeholder, or a different id. Fix the id in step 7. |
 | This site has used up today's free Firebase reads. | Wait until the next day, then tap **Sync now**. Until you do, the app doesn't sync on its own. See [What it costs](#what-it-costs). |
@@ -242,7 +298,7 @@ To run the app only on each device, with nothing loaded from Firebase, open `js/
 
 | Where | What |
 | --- | --- |
-| `access/<account id>` | One document per person who asked: `status` (pending, approved or denied), their `name` and `email` from Google, `requestedAt`, and `decidedAt` once you decide. You have none, since the rules name you. |
+| `access/<account id>` | One document per person who asked: `status` (pending, approved or denied), their `name` and `email`, `requestedAt`, and `decidedAt` once you decide. You have none, since the rules name you. |
 | `users/<account id>/sync/0` to `f` | That person's collection, wishlist, vinyl and CD confirmations and deletions, in 16 documents. Each has `state`, a text of up to 400,000 characters, and `version`, how many times it has been written. |
 | `settings/sync` | The pause switch: `paused`, true or false, `pausedAt`, when you last turned it, and an optional `message` of up to 280 characters. The app doesn't write a message, but shows one you add in the console while sync is paused. |
 | `users/<account id>/sync/versions` | One count for each of the 16 documents, under fields `0` to `f`. A sync reads this first and reads only the documents whose count changed. The counts never go down. |

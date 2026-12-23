@@ -16,7 +16,7 @@ The app used to be called Record Catalog.
 - **See what you're missing.** Pick an artist, and the app compares their discography with your collection. It lists what you have and what you're missing, and **Copy list** puts the missing titles on your clipboard to take to the record store. Tap **Got it** when you find one, or **Wishlist** to save it for later. See [How the missing list works](#how-the-missing-list-works).
 - **See your shelf at a glance.** The Stats tab draws your collection as a colored record, or a silver disc for CDs, split by genre, artist or decade. See [Stats](#stats).
 - **Keep a wishlist.** Put records on it from a search on Add, by hand, or from an artist's discography. The Collection tab switches between your records and your wishlist. Tap **Got it** on a wishlist record to move it into your collection, or tap its cover or title to open its page, where you can remove it. Adding a record any other way also takes it off the wishlist.
-- **Sync between devices.** With a Firebase project set up, you sign in with Google and the same collection shows on your phone and your computer. The owner can pause sync for everyone. See [Sync between devices](#sync-between-devices).
+- **Sync between devices.** With a Firebase project set up, you sign in with Google, or with an email and password, and the same collection shows on your phone and your computer. The owner can pause sync for everyone. See [Sync between devices](#sync-between-devices).
 
 On a phone, the five tabs are a bar along the bottom of the screen. On a wider screen, they sit in the header.
 
@@ -62,7 +62,7 @@ npm run test:rules   # the access rules, in Firebase's emulator
 
 The browser tests need Playwright (`npm install`, then `npx playwright install chromium`). They answer MusicBrainz and Discogs calls with fixed sample data, so they run offline and give the same result every time. Chromium on Linux has no barcode reader of its own, so the scanning tests stand in for one, and a barcode drawn on a canvas stands in for the camera. The fallback reader tests answer jsDelivr from the `barcode-detector` package that `npm install` puts in `node_modules`, and are skipped without it. Set `SCREENSHOT_DIR=some/folder` to save screenshots of each view.
 
-The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with a test account standing in for your id, and run the app's own Firebase calls through a request, an approval, a removal, and pausing and resuming sync.
+The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with a test account standing in for your id, and run the app's own Firebase calls through a request, an approval, a removal, email sign-in, and pausing and resuming sync.
 
 The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffice. To make them again, run `python3 tests/fixtures/make-xlsx-fixtures.py`.
 
@@ -72,13 +72,15 @@ The app saves records in the browser's `localStorage`, so each browser and devic
 
 ## Sync between devices
 
-To keep the same collection on your phone and your computer, set up a Firebase project. [Set up sync with Firebase](docs/firebase-setup.md) walks through it in about 20 minutes. Then tap the cloud button at the top right and sign in with Google.
+To keep the same collection on your phone and your computer, set up a Firebase project. [Set up sync with Firebase](docs/firebase-setup.md) walks through it in about 20 minutes. Then tap the cloud button at the top right and sign in with Google. People without a Google account can tap **Use email instead**, once you [turn it on in Firebase](docs/firebase-setup.md#let-people-sign-in-with-an-email-and-password).
 
 After that, each device syncs on its own: when the app opens, a few seconds after you change something, and when it comes back online with changes waiting. While the app is open, a record added on another device shows up within a second or two, with no tap. **Sync now** syncs at once. The cloud button shows how sync is doing without opening it, including changes that are waiting and a device that is offline.
 
 A sync first reads one small document that counts the changes to each part of the collection, then reads only the parts that changed. A sync with nothing new costs one read on Firebase's free plan, and adding a record costs three. While the app is open, it listens to that small document, which costs one read when it starts and one each time the counts change. The app stops listening a minute after you switch away, and when you sign out. A friend's syncs and listener cost a few more. [What it costs](docs/firebase-setup.md#what-it-costs) and [Live updates](docs/firebase-setup.md#live-updates) have the details. Live updates need no new access rules.
 
 **If the rules you published in the Firebase console don't mention `versions`, publish the new ones from `firestore.rules` once this version of the app is live.** Until you do, syncs fail with "Firebase didn't allow that." [Update the rules after an app update](docs/firebase-setup.md#update-the-rules-after-an-app-update) has the steps.
+
+**If your published rules don't mention `email_verified`, publish the new ones before you turn on email sign-in.** Without them, someone could ask for access with an email that isn't theirs. Google sign-in works with either version.
 
 **If your published rules don't mention `settings`, publish the new ones too.** Sync keeps working until you do, but the pause switch can't save, and nobody's app can read it. [Publish the rules for the pause switch](docs/firebase-setup.md#publish-the-rules-for-the-pause-switch) has the steps.
 

@@ -1597,3 +1597,103 @@ test('genres filled in on one device sync without undoing a genre typed on anoth
     assert.deepEqual(phone.all(), pc.all());
   })();
 });
+
+// A service whose email calls answer from `replies`, by name: an Error is thrown, anything else returned.
+function emailService(replies = {}) {
+  const service = memoryService({ account: ANA });
+  const calls = [];
+  const user = (patch) => {
+    service.user = { ...ANA, name: '', confirmed: false, ...service.user, ...patch };
+    return service.user;
+  };
+  const step = (name, answer) => async (...args) => {
+    calls.push(name);
+    if (replies[name] instanceof Error) throw replies[name];
+    return answer(...args);
+  };
+  return Object.assign(service, {
+    calls,
+    signInWithEmail: step('signInWithEmail', () => user({ name: 'Ana', confirmed: true })),
+    createAccount: step('createAccount', () => user({})),
+    setName: step('setName', (name) => user({ name })),
+    sendConfirmation: step('sendConfirmation', () => {}),
+    checkConfirmed: step('checkConfirmed', () => user({ confirmed: Boolean(replies.confirmed) })),
+    resetPassword: step('resetPassword', () => {}),
+  });
+}
+const emailDevice = (replies) => {
+  const service = emailService(replies);
+  const store = S.createStore(S.memoryStorage());
+  return { service, store, sync: Sync.startSync(store, { service }) };
+};
+const ANA_SIGN_UP = { name: 'Ana', email: 'ana@example.com', password: 'made-up-1' };
+
+test('email problems say what went wrong, and the password is in neither the state nor the storage', async () => {
+  const kinds = {
+    'auth/invalid-credential': 'wrongPassword',
+    'auth/wrong-password': 'wrongPassword',
+    'auth/user-not-found': 'wrongPassword',
+    'auth/invalid-email': 'notAnEmail',
+    'auth/too-many-requests': 'tooManyTries',
+    'auth/network-request-failed': 'offline',
+    'auth/operation-not-allowed': 'emailSignInOff',
+    'auth/admin-restricted-operation': 'emailSignInOff',
+    'auth/weak-password': 'weakPassword',
+    'auth/password-does-not-meet-requirements': 'weakPassword',
+    'auth/email-already-in-use': 'emailInUse',
+  };
+  for (const [code, kind] of Object.entries(kinds)) {
+    const { sync, store } = emailDevice({ signInWithEmail: firebaseError(code), createAccount: firebaseError(code) });
+    const seen = [];
+    sync.onChange((state) => seen.push(JSON.stringify(state)));
+    await sync.signInWithEmail('ana@example.com', 'made-up-1');
+    assert.deepEqual([sync.state.phase, sync.state.user, sync.state.problem.kind], ['signedOut', null, kind], code);
+    await sync.createAccount(ANA_SIGN_UP);
+    assert.deepEqual([sync.state.phase, sync.state.problem.kind], ['signedOut', kind], code);
+    assert.doesNotMatch(seen.join() + JSON.stringify(store.syncState()), /made-up-1/);
+  }
+});
+
+test('Google turned off and email turned off are told apart', async () => {
+  const { sync, service } = emailDevice();
+  service.failSignIn = firebaseError('auth/operation-not-allowed');
+  await sync.signIn();
+  assert.equal(sync.state.problem.kind, 'googleSignInOff');
+});
+
+test('a new email account waits for its confirmation before it can ask for access', async () => {
+  const replies = {};
+  const { sync, service } = emailDevice(replies);
+  await sync.createAccount(ANA_SIGN_UP);
+  assert.deepEqual(service.calls, ['createAccount', 'setName', 'sendConfirmation']);
+  assert.deepEqual([sync.state.phase, sync.state.access, sync.state.user.name, sync.state.problem], ['idle', 'none', 'Ana', null]);
+  await sync.requestAccess();
+  assert.equal(service.server.access.size, 0);
+  await sync.checkConfirmed();
+  assert.deepEqual([sync.state.phase, sync.state.problem.kind], ['idle', 'notConfirmed']);
+  assert.equal(await sync.sendConfirmation(), true);
+  assert.equal(sync.state.problem, null);
+  replies.confirmed = true;
+  await sync.checkConfirmed();
+  await sync.requestAccess();
+  assert.deepEqual([sync.state.access, sync.state.problem], ['pending', null]);
+});
+
+test('an account whose name or confirmation email failed is still there, and says so', async () => {
+  const { sync } = emailDevice({ setName: firebaseError('auth/network-request-failed'), sendConfirmation: firebaseError('auth/too-many-requests') });
+  await sync.createAccount(ANA_SIGN_UP);
+  assert.deepEqual([sync.state.phase, sync.state.user.id, sync.state.user.name, sync.state.problem.kind], ['idle', ANA.id, '', 'tooManyTries']);
+  const later = emailDevice();
+  await later.sync.signInWithEmail('ana@example.com', 'made-up-1');
+  await later.sync.setName('Ana Lima');
+  assert.equal(later.sync.state.user.name, 'Ana Lima');
+});
+
+test('a password reset for an email with no account counts as sent', async () => {
+  const { sync } = emailDevice({ resetPassword: firebaseError('auth/user-not-found') });
+  assert.equal(await sync.resetPassword('nobody@example.com'), true);
+  assert.deepEqual([sync.state.phase, sync.state.problem], ['signedOut', null]);
+  const offline = emailDevice({ resetPassword: firebaseError('auth/network-request-failed') });
+  assert.equal(await offline.sync.resetPassword('ana@example.com'), false);
+  assert.equal(offline.sync.state.problem.kind, 'offline');
+});

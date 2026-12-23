@@ -2822,6 +2822,14 @@
     domainNotAuthorized: () => "Firebase doesn't allow sign-in from this site's address yet. Add it to the authorized domains in the Firebase console.",
     googleSignInOff: () => "Google sign-in isn't turned on in the Firebase console yet.",
     popupBlocked: () => 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
+    emailSignInOff: () => "Email sign-in isn't turned on for this site yet. Use Sign in with Google instead.",
+    wrongPassword: () => "That email and password don't match. Check both, or tap Forgot password. If you use Google here, tap Sign in with Google.",
+    notAnEmail: () => "That doesn't look like an email address. Check it and try again.",
+    emailInUse: () => 'That email already has an account here. If you used Google before, tap Sign in with Google. Otherwise tap I have an account.',
+    weakPassword: () => 'That password is too weak. Make it longer, with capital and small letters, numbers and symbols.',
+    tooManyTries: () => 'Too many tries. Wait a few minutes, then try again.',
+    notConfirmed: () => "Your email isn't confirmed yet. Tap the link in the email first.",
+    signInAgain: () => 'Firebase signed you out. Sign in again.',
     failed: (message) => `Sync didn't work. ${message}`.trim(),
   };
 
@@ -2834,6 +2842,8 @@
     withdrawing: 'taking back the request',
     deciding: 'saving',
     switching: 'saving',
+    naming: 'saving',
+    sending: 'sending an email',
   };
 
   function syncedWhen(time) {
@@ -2848,9 +2858,11 @@
   const sentence = (words) => `${words[0].toUpperCase()}${words.slice(1)}.`;
   const waitingPeople = (people) => people.filter((person) => person.status === 'pending');
 
+  const unconfirmed = (user) => user.confirmed === false;
+
   // What the header button shows without opening: the tone of its dot, the words of its name, and for
   // the owner the number of requests waiting.
-  function syncGlance({ phase, access, people, problem, syncedAt, offline, waiting, paused }) {
+  function syncGlance({ phase, user, access, people, problem, syncedAt, offline, waiting, paused }) {
     if (phase === 'unavailable') return { tone: 'problem', words: "couldn't start" };
     if (SYNC_BUSY[phase]) return { tone: 'busy', words: SYNC_BUSY[phase] };
     if (paused && (access === 'owner' || access === 'approved')) {
@@ -2863,7 +2875,7 @@
     }
     if (problem) return { tone: 'problem', words: 'something went wrong' };
     if (phase === 'signedOut') return { tone: 'off', words: 'signed out' };
-    if (access === 'none') return { tone: 'off', words: 'no access yet' };
+    if (access === 'none') return { tone: 'off', words: unconfirmed(user) ? 'confirm your email' : 'no access yet' };
     if (access === 'pending') return { tone: 'waiting', words: 'waiting for approval' };
     if (access === 'denied') return { tone: 'off', words: 'no access' };
     const count = waitingPeople(people).length;
@@ -2928,12 +2940,21 @@
   // What the dialog shows a signed-in account, by its access.
   const SYNC_VIEWS = {
     unknown: ({ phase, user }) => [phase === 'checking' ? h('p', { class: 'muted small' }, 'Checking your access…') : null, setupHelp(user)],
-    none: ({ user }, busy) => [
+    none: ({ user }, busy) => (unconfirmed(user) ? [
+      h('p', {}, `Before you can ask for access, confirm that ${user.email} is yours.`),
+      h('ol', { class: 'sync-steps', id: 'sync-steps' },
+        h('li', {}, 'Check your email. The message may be in spam.'),
+        h('li', {}, 'Tap the link in it.'),
+        h('li', {}, "Come back here and tap I've confirmed it.")),
+      h('div', { class: 'sync-actions' },
+        h('button', { type: 'button', class: 'primary', id: 'sync-confirmed', disabled: busy, onclick: () => sync.checkConfirmed() }, "I've confirmed it"),
+        h('button', { type: 'button', class: 'link', id: 'sync-resend', disabled: busy, onclick: resendConfirmation }, 'Send it again')),
+    ] : !user.name ? [] : [
       h('p', {}, "This site's owner decides who can sync. Ask, and you'll sync once they approve."),
       h('button', { type: 'button', class: 'primary', id: 'sync-request', disabled: busy, onclick: () => sync.requestAccess() }, 'Request access'),
       h('p', { class: 'muted small', id: 'sync-privacy' }, "Asking shares your name and email with the site's owner, and your collection is kept in their Firebase project."),
       setupHelp(user),
-    ],
+    ]),
     pending: (state, busy) => [
       h('p', { id: 'sync-status' }, "You asked for access. You're waiting for the site's owner to approve it."),
       h('div', { class: 'sync-actions' },
@@ -2983,7 +3004,7 @@
   }
 
   function syncBody(state) {
-    const { phase, user, access, problem } = state;
+    const { phase, user, access } = state;
     const busy = Boolean(SYNC_BUSY[phase]);
     const parts = [];
     if (phase === 'starting') {
@@ -2997,9 +3018,66 @@
     } else {
       parts.push(h('p', { class: 'muted small sync-who' }, `Signed in as ${user.email || 'your Google account'}.`), ...SYNC_VIEWS[access || 'unknown'](state, busy));
     }
-    if (problem) parts.push(h('p', { class: 'small danger', id: 'sync-problem', role: 'alert' }, SYNC_PROBLEMS[problem.kind](problem.message)));
     // replaceChildren writes a null out as text, so leave out the views' empty slots the way h() does.
     return parts.filter((part) => part != null);
+  }
+
+  // Which email form is open, 'sign-in' or 'create', what went well with an email, and the problem
+  // left behind by switching forms.
+  let emailForm = null;
+  let syncNote = '';
+  let oldProblem = null;
+
+  function showEmailForm(name) {
+    emailForm = name;
+    syncNote = '';
+    oldProblem = sync.state.problem;
+    renderSync();
+    $(`#sync-email-${name} input`).focus();
+  }
+
+  // The forms are the page's own, so this shows, hides and clears them and never draws them again.
+  // The password goes from its field to Firebase, and leaves the field once you're signed in.
+  function renderEmailForms({ phase, user, access, problem }) {
+    const busy = Boolean(SYNC_BUSY[phase]);
+    const choosing = !user && ['signedOut', 'signingIn', 'sending'].includes(phase);
+    $('#sync-use-email').hidden = !choosing || Boolean(emailForm);
+    $('#sync-email-sign-in').hidden = !choosing || emailForm !== 'sign-in';
+    $('#sync-email-create').hidden = !choosing || emailForm !== 'create';
+    $('#sync-name-form').hidden = !user || access !== 'none' || unconfirmed(user) || Boolean(user.name);
+    for (const button of $('#sync-dialog').querySelectorAll('.sync-form button')) button.disabled = busy;
+    if (user) clearPasswords();
+    if (busy) syncNote = '';
+    $('#sync-note').replaceChildren(problem && problem !== oldProblem
+      ? h('p', { class: 'small danger', id: 'sync-problem', role: 'alert' }, SYNC_PROBLEMS[problem.kind](problem.message))
+      : syncNote ? h('p', { class: 'small', id: 'sync-sent', role: 'status' }, syncNote) : '');
+  }
+
+  function clearPasswords() {
+    for (const id of ['#sync-password', '#sync-new-password']) $(id).value = '';
+  }
+
+  function noteSent(words) {
+    syncNote = words;
+    renderSync();
+  }
+
+  // On a phone the keyboard can cover the end of the window, where a problem shows.
+  async function submitForm(step) {
+    await step;
+    const problem = $('#sync-problem');
+    if (problem) problem.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function resendConfirmation() {
+    if (await sync.sendConfirmation()) noteSent('Sent. Use the link in the newest email.');
+  }
+
+  async function forgotPassword() {
+    const field = $('#sync-email');
+    if (!field.reportValidity()) return;
+    const email = field.value.trim();
+    if (await sync.resetPassword(email)) noteSent(`If ${email} has an account here, an email with a link to set a new password is on its way. It may be in spam.`);
   }
 
   // The header button and, when it's open, the dialog. Focus stays on the control it was on, since
@@ -3021,12 +3099,14 @@
     $('#sync-count').textContent = glance.count || '';
     const focused = dialog.contains(document.activeElement) && document.activeElement.id;
     $('#sync-body').replaceChildren(...syncBody(state));
+    renderEmailForms(state);
     $('#sync-footer').replaceChildren(state.user ? h('button', { type: 'button', class: 'link', id: 'sync-sign-out', disabled: Boolean(SYNC_BUSY[state.phase]), onclick: () => sync.signOut() }, 'Sign out') : '');
     if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
   }
 
   function openSync() {
     confirmingSync = null;
+    syncNote = '';
     renderSync();
     $('#sync-dialog').showModal();
   }
@@ -3894,6 +3974,25 @@
   }
 
   $('#sync-button').addEventListener('click', openSync);
+  $('#sync-dialog').addEventListener('close', clearPasswords);
+  $('#sync-use-email').addEventListener('click', () => showEmailForm('sign-in'));
+  $('#sync-create').addEventListener('click', () => showEmailForm('create'));
+  $('#sync-have-account').addEventListener('click', () => showEmailForm('sign-in'));
+  $('#sync-forgot').addEventListener('click', forgotPassword);
+  $('#sync-email-sign-in').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const { email, password } = event.target.elements;
+    submitForm(sync.signInWithEmail(email.value.trim(), password.value));
+  });
+  $('#sync-email-create').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const { name, email, password } = event.target.elements;
+    submitForm(sync.createAccount({ name: name.value.trim(), email: email.value.trim(), password: password.value }));
+  });
+  $('#sync-name-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    sync.setName(event.target.elements.name.value.trim());
+  });
   sync.onChange(renderSync);
   window.addEventListener('storage', () => store.reload());
   window.addEventListener('hashchange', showView);

@@ -17,9 +17,9 @@ const RULES = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'ut
 const LIMIT = 400000;
 
 const people = {
-  owner: { uid: OWNER, token: { name: 'Site Owner', email: 'owner@example.com' } },
-  ana: { uid: 'ana-uid', token: { name: 'Ana', email: 'ana@example.com' } },
-  ben: { uid: 'ben-uid', token: { name: 'Ben', email: 'ben@example.com' } },
+  owner: { uid: OWNER, token: { name: 'Site Owner', email: 'owner@example.com', email_verified: true } },
+  ana: { uid: 'ana-uid', token: { name: 'Ana', email: 'ana@example.com', email_verified: true } },
+  ben: { uid: 'ben-uid', token: { name: 'Ben', email: 'ben@example.com', email_verified: true } },
 };
 
 let env;
@@ -88,8 +88,29 @@ test('a request cannot claim a name or email the account does not have', async (
   await assertFails(setDoc(access(db, 'ana-uid'), { ...request('ana'), name: 'Site Owner' }));
 });
 
+test('an email must be confirmed to ask for access, whichever way the account signs in', async () => {
+  const ask = (provider, confirmed) => {
+    const token = { ...people.ana.token, ...confirmed, firebase: { sign_in_provider: provider, identities: {} } };
+    if (!('email_verified' in confirmed)) delete token.email_verified;
+    return setDoc(access(env.authenticatedContext('ana-uid', token).firestore(), 'ana-uid'), request('ana'));
+  };
+  await assertFails(ask('password', { email_verified: false }));
+  await assertFails(ask('password', {}));
+  await assertFails(ask('password', { email_verified: 'true' }));
+  await assertSucceeds(ask('password', { email_verified: true }));
+  await env.clearFirestore();
+  await assertSucceeds(ask('google.com', { email_verified: true }));
+});
+
+test('an account that already has access keeps it, whatever its token says about the email', async () => {
+  await given({ 'access/ana-uid': status('approved') });
+  const db = env.authenticatedContext('ana-uid', { ...people.ana.token, email_verified: false }).firestore();
+  await assertSucceeds(syncWrite(db, 'ana-uid', { 0: { state: '{}', version: 1 } }, counters({ 0: 1 })));
+  await assertSucceeds(getDoc(bucket(db, 'ana-uid')));
+});
+
 test('a name or email longer than the cap is refused, even when the account has it', async () => {
-  const ask = (token) => setDoc(access(env.authenticatedContext('long-uid', token).firestore(), 'long-uid'), { status: 'pending', ...token, requestedAt: serverTimestamp() });
+  const ask = (token) => setDoc(access(env.authenticatedContext('long-uid', { ...token, email_verified: true }).firestore(), 'long-uid'), { status: 'pending', ...token, requestedAt: serverTimestamp() });
   await assertFails(ask({ name: 'N'.repeat(201), email: 'e@example.com' }));
   await assertFails(ask({ name: 'N', email: `${'e'.repeat(309)}@example.com` }));
   await assertSucceeds(ask({ name: 'N'.repeat(200), email: `${'e'.repeat(308)}@example.com` }));
