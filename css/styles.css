@@ -2003,7 +2003,6 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .back-button svg,
 .record-buttons svg,
 .record-artist svg,
-.details-link svg,
 #random-details svg {
   flex: none;
   width: 18px;
@@ -2636,25 +2635,6 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .cd-art[data-art="disc"] .cd-lid { transform: translateY(115%); opacity: 0; }
 
 /* ---------- Ways into a record's page ---------- */
-
-.details-link {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  margin-top: 14px;
-  padding: 10px 14px;
-  border-color: transparent;
-  background: var(--accent-soft);
-  text-align: left;
-  white-space: normal;
-}
-
-.details-link:hover { background: color-mix(in srgb, var(--accent-soft) 70%, var(--accent)); }
-
-.details-link-text { display: grid; }
-.details-link-title { color: var(--accent-text); font-weight: 700; }
-.details-link-sub { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
-.details-link svg { color: var(--accent-text); }
 
 .pick-actions {
   display: flex;
