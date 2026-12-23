@@ -128,6 +128,20 @@
   }
 
   /*
+   * What a pressing's row in the picker says about it, as { vinyl, note }. vinyl is pressingVinyl's note.
+   * note is MusicBrainz's own note, or '' when the row says the same already. A note that names the
+   * color and more, like "shop exclusive red vinyl", stands in for vinyl, so the color shows once.
+   */
+  const VINYL_WORDS = ['vinyl', 'lp', 'record', 'disc', 'pressing', 'colored', 'coloured'];
+  const wordsOf = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  function pressingText(pressing, vinyl) {
+    const { title, date, country, labels, media, disambiguation: note } = pressing;
+    const said = new Set([...VINYL_WORDS, ...wordsOf([date, country, labels, media, vinyl].join(' '))]);
+    if (wordsOf(note).every((word) => said.has(word))) return { vinyl, note: '' };
+    return { vinyl: pressingVinyl({ title, disambiguation: note }).note ? '' : vinyl, note };
+  }
+
+  /*
    * An album's vinyl pressings, as musicbrainz.js getPressings lists them, grouped by how the disc
    * looks: the colors and pattern their notes name. Pressings noted as plain black, or with no color
    * noted, are left out, so an album of black pressings has no looks. One pressing stands for each
@@ -709,6 +723,7 @@
     parseHex,
     parseVinylText,
     pressingVinyl,
+    pressingText,
     pressingLooks,
     cleanLooks,
     analyzeLabelPhoto,

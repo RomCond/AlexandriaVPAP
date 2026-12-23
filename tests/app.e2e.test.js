@@ -3084,6 +3084,13 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
     await alt.locator('.pressing-front img.shown[src$="/release/rel-bl-alt/front-250"]').waitFor();
     await page.locator('.pressing-row', { hasText: 'DH01' }).locator('.pressing-front img').waitFor({ state: 'detached' });
 
+    // Each row shows MusicBrainz's note once, and the filter finds its words
+    assert.deepEqual(await page.locator('.pressing-row').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll('.pressing-note')].map((note) => note.textContent))),
+      [[], ['Red'], ['shop exclusive red vinyl'], ['Dirty Hit alternative cover']]);
+    await page.fill('#pressing-filter', 'alternative');
+    assert.equal(await page.locator('.pressing-row').count(), 1);
+    await page.fill('#pressing-filter', '');
+
     // Choosing it shows its cover in the dialog, then everywhere once saved
     await alt.getByRole('button', { name: 'This one' }).click();
     await page.locator(`#edit-cover img[src$="${OWN}500.jpg"]`).waitFor();

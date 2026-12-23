@@ -1102,7 +1102,7 @@
     const items = ((pressingLoad && pressingLoad.items) || [])
       .map((item) => ({ item, facts: pressingFacts(item, draftMedium()) }))
       .filter(({ item, facts }) => {
-        const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note}`);
+        const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note} ${item.disambiguation}`);
         return words.every((word) => text.includes(word));
       })
       .sort((a, b) => pressingOrder(a.item, b.item));
@@ -1113,16 +1113,16 @@
   function pressingRow(item, facts) {
     const chosen = item.id === vinylDraft.releaseId;
     const photo = h('div', { class: 'pressing-photo', 'aria-hidden': 'true' });
-    const note = facts.note
-      ? h('p', { class: 'pressing-note' }, ...(facts.colors.length ? [swatchDot(facts.colors)] : []), facts.note)
-      : null;
+    const { vinyl, note } = V.pressingText(item, facts.note);
+    const dot = facts.colors.length ? [swatchDot(facts.colors)] : [];
     const row = h('li', { class: `pressing-row${chosen ? ' chosen' : ''}` },
       item.front ? frontThumb(item.id) : null,
       photo,
       h('div', { class: 'pressing-text' },
         h('p', { class: 'pressing-when' }, meta(item.date || 'No date', item.country)),
         h('p', { class: 'muted small' }, meta(item.labels, item.media)),
-        note),
+        vinyl ? h('p', { class: 'pressing-note' }, ...dot, vinyl) : null,
+        note ? h('p', { class: 'pressing-note' }, ...(vinyl ? [] : dot), note) : null),
       h('button', { type: 'button', class: chosen ? 'small primary' : 'small', 'aria-pressed': String(chosen), onclick: () => choosePressing(item) }, chosen ? 'Yours' : 'This one'));
     if (item.extraArt) {
       photo.dataset.release = item.id;

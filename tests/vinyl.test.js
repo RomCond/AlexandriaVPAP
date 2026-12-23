@@ -229,6 +229,21 @@ test('a record shows its pressing\'s own front cover unless you chose the album 
 });
 
 // Pressings as musicbrainz.js getPressings lists them.
+test('a pressing\'s row shows its MusicBrainz note once, and only when it adds something', () => {
+  const row = (disambiguation, extra = {}) => {
+    const pressing = { title: 'Bleachers', date: '2024-03-08', country: 'US', labels: 'Dirty Hit DH02', media: '12" Vinyl', disambiguation, annotation: '', ...extra };
+    return V.pressingText(pressing, V.pressingVinyl(pressing).note);
+  };
+  assert.deepEqual(row(''), { vinyl: '', note: '' });
+  assert.deepEqual(row('Dirty Hit alternative cover'), { vinyl: '', note: 'Dirty Hit alternative cover' });
+  assert.deepEqual(row('blue marbled vinyl'), { vinyl: 'Blue marbled', note: '' });
+  assert.deepEqual(row('2024 Dirty Hit pressing'), { vinyl: '', note: '' }, 'the row has the year and the label');
+  assert.deepEqual(row('shop exclusive red vinyl'), { vinyl: '', note: 'shop exclusive red vinyl' }, 'the color shows once');
+  assert.deepEqual(row('mono', { annotation: 'Pressed on red vinyl.' }), { vinyl: 'Red', note: 'mono' }, 'a color from the annotation stays beside the note');
+  // A CD's own note is what its row shows as it is.
+  assert.deepEqual(V.pressingText({ title: 'Aja', date: '2011', country: 'US', labels: '', media: 'CD', disambiguation: '2011 remaster' }, '2011 remaster'), { vinyl: '2011 remaster', note: '' });
+});
+
 const release = (id, date, country, disambiguation, extra = {}) => ({ id, title: 'Bleachers', date, country, labels: 'Dirty Hit', disambiguation, annotation: '', extraArt: false, ...extra });
 
 test('pressingLooks groups an album\'s pressings by how the disc looks, leaving out black ones', () => {
