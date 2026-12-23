@@ -1,0 +1,101 @@
+/* The new Random page, on top of the app's css/styles.css. */
+
+/* The box: both filters, the cover, and the buttons. */
+.picker {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 12px;
+  margin-bottom: 0;
+  padding: 14px;
+}
+.pick-filters { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pick-filters select { min-width: 0; }
+.slot { width: var(--slot-w, 104px); height: 104px; }
+.actions { display: grid; gap: 8px; }
+.actions .big { width: 100%; min-height: 0; padding-block: 0; }
+#random-details { flex: none; }
+.first #random-details { display: none; }
+
+[data-v="a"] .box-words { display: none; }
+
+/* B: the words are in the box, beside the cover. */
+[data-v="b"] .box-words { align-self: center; min-width: 0; }
+[data-v="b"] .actions { grid-column: 1 / -1; grid-template-columns: 1fr 1.5fr; }
+[data-v="b"] .actions .big { min-height: 48px; }
+[data-v="b"] .first .actions { grid-template-columns: 1fr; }
+[data-v="b"] #spin-btn { order: 2; }
+
+.box-words p, .now-words p { margin: 0; }
+.now-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; }
+.now-title { margin: 3px 0; font-size: 1.5rem; line-height: 1.18; overflow-wrap: break-word; text-wrap: balance; }
+.now-title.mid { font-size: 1.25rem; }
+.now-title.long { font-size: 1.02rem; line-height: 1.25; }
+.now-by { font-size: 1rem; line-height: 1.4; }
+.now-by span { display: block; font-size: 0.875rem; }
+.box-words .now-label { color: var(--accent-text); }
+.box-words .now-title { font-size: 1.2rem; }
+.box-words .now-title.mid { font-size: 1.02rem; }
+.box-words .now-title.long { font-size: 0.82rem; }
+.box-words .now-by span { color: var(--muted); }
+
+/* The lower half of the screen. The record's middle is on its bottom edge, so half of it shows. */
+.now { position: fixed; right: 0; left: 0; overflow: hidden; pointer-events: none; }
+.now-disc { position: absolute; border-radius: 50%; box-shadow: 0 0 24px -2px color-mix(in srgb, var(--tint, transparent) 60%, transparent); }
+@media (prefers-color-scheme: dark) {
+  .now { --tint: oklch(from var(--album) clamp(0.46, l, 0.7) c h); }
+}
+@media (prefers-color-scheme: light) { .now { --tint: var(--album); } }
+
+/* .now-turn is one flat layer, and the only thing that moves once a pick has settled. */
+.now-turn, .now-light { position: absolute; inset: 0; border-radius: 50%; }
+.now-turn { animation: disc-turn 10s linear infinite; will-change: transform; }
+.still .now-turn { animation: none; }
+.now-turn canvas { display: block; width: 100%; height: 100%; }
+.now-turn.vinyl-disc { --vinyl: #14171f; --vinyl-groove: #2a2f3b; overflow: visible; }
+.now-turn.vinyl-disc::after { content: none; }
+/* A thin light rim, so a black record keeps its edge on the dark page. */
+.now-turn .disc-spin { animation: none; will-change: auto; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.24); }
+.now-turn .disc-label { inset: 34%; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18); }
+.now-turn .disc-label .cover-art { inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 1; }
+.now-turn .disc-label::after { width: 4.5%; }
+.now-light { background: conic-gradient(from 292deg, transparent 0 1%, rgb(255 255 255 / 0.13) 6%, transparent 12% 24%, rgb(255 255 255 / 0.1) 30%, transparent 36%); }
+[data-medium="cd"] .now-light { background: conic-gradient(from 285deg, transparent 0 1%, rgb(150 220 255 / 0.16) 4%, rgb(255 255 255 / 0.3) 7%, rgb(255 200 235 / 0.14) 10%, transparent 15% 25%, rgb(255 235 190 / 0.1) 29%, rgb(255 255 255 / 0.22) 32%, rgb(170 210 255 / 0.1) 35%, transparent 39%); }
+
+[data-medium="cd"] .now-light::after { content: ''; position: absolute; inset: 43.6%; border-radius: 50%; background: var(--bg); }
+
+/* The patch is on the disc, so it never shows past its rim, and fades out before the label. */
+.now-patch { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(ellipse var(--patch-x) var(--patch-y) at 50% 18.5%, var(--patch) 0 58%, transparent 100%); }
+[data-v="b"] .now-patch { display: none; }
+
+/* A: the words stay still over the turning record, on a soft patch of its own color. */
+.now-words { position: absolute; right: 0; left: 0; display: grid; align-content: center; justify-items: center; padding: 0 30px; color: var(--on); text-align: center; }
+.now-words > * { max-width: 420px; }
+[data-v="b"] .now-words { display: none; }
+/* On a very short screen the year and format are left to Details. */
+.short .now-words .now-by span { display: none; }
+
+/* The cover: a sleeve, or a CD's case in two halves with the disc between them. It rests on .slot. */
+.now-tray, .now-front { position: absolute; transform-origin: 0 0; }
+.now-tray { z-index: 3; }
+.now-tray.over { z-index: 5; }
+.now-front { z-index: 6; }
+.opening .now { z-index: 4; }
+.now-front .sleeve { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: var(--surface-2); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 4px 14px rgb(0 0 0 / 0.35); }
+.now-front .sleeve-empty { font-size: 2.4rem; }
+.now-front .cover { position: absolute; inset: 0; }
+
+@media (max-width: 359px) { .view-title { font-size: 1.25rem; } .now-title.long { font-size: 0.86rem; } }
+@media (min-width: 700px) {
+  [data-v] .picker { grid-template-columns: auto 1fr 170px; align-items: center; column-gap: 18px; padding: 16px; }
+  [data-v="a"] .pick-filters { grid-column: 2; grid-row: 1; }
+  [data-v="a"] .slot { grid-row: 1; }
+  [data-v="b"] .pick-filters { grid-column: 1 / -1; }
+  [data-v="b"] .actions { grid-column: 3; grid-template-columns: 1fr; }
+  [data-v="b"] #spin-btn { order: 0; }
+  [data-v] .actions .big { min-height: 48px; }
+  .now-title, .now-title.mid { font-size: 2rem; }
+  .now-title.long { font-size: 1.5rem; }
+  .now-words > * { max-width: 560px; }
+}
+@media (prefers-reduced-motion: reduce) { .now-turn { animation: none !important; } }
