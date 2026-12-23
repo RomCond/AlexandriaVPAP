@@ -155,6 +155,8 @@ test('discStyle draws each pattern, the same way each time for a record', () => 
   const look = (vinyl) => V.discLook({ id: 'r', vinyl });
   assert.equal(V.discStyle(look(null)).props['--vinyl-color'], 'var(--vinyl)', 'plain black keeps the theme black');
   assert.equal(V.discStyle(look(null)).props['--vinyl-pattern'], 'none');
+  assert.equal(V.discStyle(look(null)).props['--vinyl-edge'], 'var(--black-edge)', 'only plain black has an edge on dark covers');
+  assert.equal(V.discStyle(look({ color: '#c8102e', pattern: 'solid' })).props['--vinyl-edge'], 'none');
   const splatter = V.discStyle(look({ color: '#f2f2f2', pattern: 'splatter' }), 'r1');
   assert.match(splatter.props['--vinyl-pattern'], /^url\("data:image\/svg\+xml,/);
   assert.equal(splatter.props['--vinyl-pattern'], V.discStyle(look({ color: '#f2f2f2', pattern: 'splatter' }), 'r1').props['--vinyl-pattern']);

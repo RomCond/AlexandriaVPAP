@@ -1407,6 +1407,8 @@ button.wished {
   --vinyl-color: var(--vinyl);
   --vinyl-lines: var(--vinyl-groove);
   --vinyl-pattern: none;
+  --vinyl-edge: none;
+  --black-edge: none;
   --disc-label: var(--label, var(--accent));
   --disc-hole: var(--bg);
   --disc-grooves: radial-gradient(circle closest-side, transparent 0 37%, #000 38.5% 95.5%, transparent 96.5%);
@@ -1420,6 +1422,17 @@ button.wished {
   inset: 0;
   border-radius: 50%;
   background: var(--vinyl-pattern) center / 100% 100% no-repeat, var(--vinyl-color);
+  box-shadow: var(--vinyl-edge);
+}
+
+/* In dark mode, black vinyl on Random and a record's page has a faint light edge, so it doesn't melt
+   into the background of a dark cover. The lighter the cover's main color (--label), the fainter the
+   edge, down to none. */
+@media (prefers-color-scheme: dark) {
+  .stage-disc,
+  .art-disc {
+    --black-edge: inset 0 0 0 1px oklch(from var(--label, #fff) 1 0 0 / clamp(0, 0.5 - l, 0.14));
+  }
 }
 
 .disc-spin::before,

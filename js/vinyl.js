@@ -619,7 +619,7 @@
     const random = seeded(`${seed}|${pattern}|${color}|${color2}`);
     const light = isLight(color);
     const clear = pattern === 'clear';
-    // Plain black vinyl keeps the theme's own black and grooves.
+    // Plain black vinyl keeps the theme's own black and grooves, and has an edge on dark covers.
     const black = color === BLACK && pattern === 'solid';
     const props = {
       '--vinyl-color': black ? 'var(--vinyl)' : clear ? `${color}8c` : color,
@@ -628,6 +628,7 @@
       '--vinyl-lines': black ? 'var(--vinyl-groove)'
         : TWO_COLOR.includes(pattern) && pattern !== 'splatter' ? '#8080802e'
           : `${mix(color, light ? '#000000' : '#ffffff', light ? 0.12 : 0.1)}${clear ? '50' : '80'}`,
+      '--vinyl-edge': black ? 'var(--black-edge)' : 'none',
       '--vinyl-pattern': pattern === 'splatter' ? splatterLayer(color2, random)
         : pattern === 'split' ? splitLayer(color, color2, random)
           : FIELDS[pattern] ? paintedLayer(pattern, color, color2, seed) : 'none',
