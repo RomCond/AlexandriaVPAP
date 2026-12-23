@@ -78,15 +78,15 @@ test('artists go together as the collection groups them, and the rest are everyo
   assert.equal(stats.group([...many(7, (i) => record(`Artist ${i}`))], 'artist').groups.at(-1).name, 'Everyone else (1 artist)');
 });
 
-test('decades run newest first, fold the oldest into Older, and leave out records with no year', () => {
-  const years = [2024, 2021, 2015, 2011, 2010, 2003, 1994, 1997, 1985, 1979, 1968, 1959, 1957];
+test('decades: the biggest first, the newer first in a tie, the smallest folded into Other decades, and no year left out', () => {
+  const years = [2024, 2015, 2011, 2003, 1994, 1997, 1991, 1985, 1982, 1970, 1973, 1975, 1979, 1961, 1964, 1968, 1957, 1959];
   const records = [...years.map((year) => record('A', { year })), record('B'), record('C', { year: null })];
   const result = stats.group(records, 'decade');
-  assert.equal(result.counted, 13);
+  assert.equal(result.counted, 18);
   assert.equal(result.missing.length, 2);
   assert.deepEqual(rows(result), [
-    ['2020s', 2, 15], ['2010s', 3, 23], ['2000s', 1, 8], ['1990s', 2, 15], ['1980s', 1, 8], ['1970s', 1, 8], ['Older', 3, 23],
-  ]);
+    ['1970s', 4, 22], ['1990s', 3, 17], ['1960s', 3, 17], ['2010s', 2, 11], ['1980s', 2, 11], ['1950s', 2, 11], ['Other decades', 2, 11],
+  ], 'the 2020s and 2000s are folded, and the older 1950s are not');
   assert.equal(result.groups.at(-1).size, 2);
 });
 
