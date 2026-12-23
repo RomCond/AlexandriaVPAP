@@ -836,7 +836,7 @@
     $('#add-heading').textContent = `Add a ${item}`;
     $('#add-find').textContent = `Find a ${item}`;
     $('#manual-submit').textContent = `Add ${item}`;
-    $('#add-hint').textContent = `Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the ${cd ? 'case' : 'sleeve'}. Results show up as you type. Only ${item}s are listed, plus studio albums that aren't confirmed on ${WORDS[oneMedium()].noun} yet.`;
+    $('#add-hint').textContent = `Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the ${cd ? 'case' : 'sleeve'}. Results show up as you type. Only ${item}s are listed, plus ${cd ? 'studio albums, EPs, soundtracks and mixtapes' : 'studio albums'} that aren't confirmed on ${WORDS[oneMedium()].noun} yet.`;
     $('#small-records-field').hidden = cd;
   }
 
@@ -1838,12 +1838,15 @@
     return value ? h('div', { class: 'fact' }, h('dt', {}, name), h('dd', {}, value)) : null;
   }
 
+  // Whether MusicBrainz has no CD of an album you keep on CD, like one that only came out as a download.
+  const noCds = (record, state) => S.mediumOf(record) === 'cd' && !record.releaseId && state.status === 'ready' && state.data.pressings === 0;
+
   // Your pressing, or a CD's edition, as a list of facts to check against the sleeve.
   function pressingCard(record, state) {
     const { noun, release: word } = WORDS[S.mediumOf(record)];
     const title = `Your ${word}`;
     const canChoose = Boolean(record.releaseGroupId);
-    const change = canChoose
+    const change = canChoose && !noCds(record, state)
       ? h('button', { type: 'button', class: 'link small', id: 'record-change-pressing', onclick: () => choosePressingFor(record) }, record.releaseId ? 'Change' : 'Choose')
       : null;
     const vinyl = S.mediumOf(record) === 'vinyl' ? factRow('Vinyl', vinylText(record)) : null;
@@ -1852,7 +1855,7 @@
       const count = data && data.pressings;
       const why = !canChoose
         ? `Added by hand, so there is no ${word} to show. Add the album from search to link it to MusicBrainz.`
-        : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, `${noun} ${word}`)} of this album.` : ''}`;
+        : noCds(record, state) ? 'MusicBrainz lists no CDs of this album.' : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, `${noun} ${word}`)} of this album.` : ''}`;
       return card('record-pressing', title, change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, vinyl));
     }
     if (state.status === 'loading') return card('record-pressing', title, change, placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, vinyl));
@@ -1895,7 +1898,7 @@
     }
     const release = state.data.release;
     if (!release || !groups.length) return card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, 'MusicBrainz lists no tracks for this album yet.'));
-    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} ${WORDS[S.mediumOf(record)].release}.`.replace(' · ', ' ')) : null;
+    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} ${noCds(record, state) ? 'release' : WORDS[S.mediumOf(record)].release}.`.replace(' · ', ' ')) : null;
     return card('record-tracks', 'Tracklist', null, from,
       h('div', { class: `sides${groups.length > 1 ? '' : ' one'}` }, groups.map((group) => h('section', { class: 'side', 'aria-label': group.label || 'Tracks' },
         group.label ? h('h3', { class: 'side-head' }, h('span', {}, group.label), h('span', { class: 'side-len' }, mb.duration(group.length))) : null,

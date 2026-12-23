@@ -29,6 +29,13 @@
   // so an album's best score gets this times the natural log of its pressings on top.
   const PRESSINGS_WEIGHT = 5;
 
+  // Many soundtracks, EPs and mixtapes only came out as downloads, and people burn those to CD. So a
+  // search for CDs shows them too, marked "CD not confirmed". See rankOnCd for these numbers.
+  const DOWNLOAD_KINDS = ['Soundtrack', 'Mixtape/Street'];
+  const DOWNLOAD_PENALTY = 25;
+  const SOUNDTRACK_PENALTY = 25;
+  const NAMED_WEIGHT = 60;
+
   // The formats that count for each medium, and the words the search index has for them: MusicBrainz
   // stores each format there as a single squashed, lowercase word ('12" Vinyl' becomes "12vinyl"), so
   // searching for plain "vinyl" would miss most pressings. For vinyl, Flexi-disc and VinylDisc (a
@@ -181,6 +188,16 @@
       .join(' ');
   }
 
+  // A search or a title without words like "soundtrack" or "ost", which soundtracks' titles spell in
+  // different ways or leave out. "Original" and the like go only along with one of those.
+  const SOUNDTRACK = /\b(?:(?:the|original|official|video|game|motion|picture|movie|film)\s+)*(?:sound ?tracks?|ost)\b/gi;
+  const withoutSoundtrack = (text) => plain(text.replace(SOUNDTRACK, ' '));
+
+  // Soundtracks with every word of a name in the title or the artist, and at least one in the title.
+  function soundtrackQuery(name) {
+    return `(secondarytype:soundtrack^0 AND release:(${terms(name, true)}) AND ${everyWord(['release', 'artist'], name)})^4`;
+  }
+
   // 8 to 14 digits (spaces and dashes allowed) is a barcode. Shorter numbers are titles like "1989".
   function looksLikeBarcode(text) {
     return /^\d{8,14}$/.test(text.replace(/[\s-]/g, ''));
@@ -314,6 +331,46 @@
     return best && { id: best.id, name: best.name };
   }
 
+  const studioAlbum = (group) => group['primary-type'] === 'Album' && !(group['secondary-types'] || []).length;
+  const isSoundtrack = (group) => (group['secondary-types'] || []).includes('Soundtrack');
+  // What a search for CDs shows without a CD, besides studio albums. Live albums, compilations and
+  // remixes still need one.
+  const mayBeBurned = (group) => ['Album', 'EP'].includes(group['primary-type'])
+    && (group['secondary-types'] || []).every((type) => DOWNLOAD_KINDS.includes(type));
+
+  /*
+   * What a search for CDs sorts by: `known`, the rank from the match and the pressings, except that
+   * - an album with no CD goes DOWNLOAD_PENALTY down, unless it's a studio album
+   * - a soundtrack with a word of the name in its title goes SOUNDTRACK_PENALTY down when none was
+   *   asked for, since soundtrackQuery lifts those
+   * - a soundtrack whose title is just the name typed goes NAMED_WEIGHT up, since albums by an artist
+   *   of that name match better: "celeste" is a game and a few singers
+   * - without asking for a soundtrack, neither kind passes the CD with the most pressings of those
+   *   titled just what was typed, so "thriller" lists Michael Jackson's before the film's
+   */
+  function rankOnCd(albums, { known, countOf, name, asked }) {
+    const [namesake] = asked ? [] : albums
+      .filter((album) => album.listed && !isSoundtrack(album.group) && plain(album.groupTitle) === name)
+      .sort((a, b) => countOf(b) - countOf(a));
+    const typed = new Set(name.split(' '));
+    return (album) => {
+      const soundtrack = isSoundtrack(album.group);
+      const download = !album.listed && !studioAlbum(album.group);
+      if (!download && !soundtrack) return known(album);
+      const named = soundtrack && withoutSoundtrack(album.groupTitle) === name;
+      const lifted = soundtrack && plain(album.groupTitle).split(' ').some((word) => typed.has(word));
+      const own = known(album) + (named ? NAMED_WEIGHT : 0) - (download ? DOWNLOAD_PENALTY : 0) - (lifted && !asked ? SOUNDTRACK_PENALTY : 0);
+      return namesake && countOf(namesake) > countOf(album) ? Math.min(own, known(namesake) - (named ? 1 : 2)) : own;
+    };
+  }
+
+  // Whether every word of a search is in a text, with the last one half typed or a typo, as in everyWord.
+  function hasEveryWord(text, name) {
+    const words = plain(text).split(' ');
+    return name.split(' ').every((word, i, all) => words.some((found) => found === word
+      || (i === all.length - 1 && found.startsWith(word)) || (word.length >= 4 && editDistance(word, found) <= 1)));
+  }
+
   // ---------- Public calls ----------
 
   /*
@@ -323,7 +380,9 @@
    * expanded edition gets its own line, like in the discography.
    * Anything needs a release on the medium to show, except studio albums: MusicBrainz is often missing
    * pressings of albums that have them, so those show anyway with listed: false ("Vinyl not
-   * confirmed"). The year is the earliest vinyl pressing, or the earliest release when there's none.
+   * confirmed"). On CD, soundtracks, EPs and mixtapes with every word of the search in their title,
+   * artist or note show that way too, and soundtracks are found by name whether or not "soundtrack" or
+   * "ost" was typed. The year is the earliest vinyl pressing, or the earliest release when there's none.
    * On CD it is always the earliest release, since albums from before CDs came out on them years
    * later. 45s and 10" records count only when small is on.
    * Resolves to { results, artist }, where artist is the one artistInResults names, or null.
@@ -331,8 +390,15 @@
   async function searchReleaseGroups(text, signal, small, medium = 'vinyl') {
     // Results matching every word, in the title, the artist or a release note like "blue album", rank
     // well above those matching only some.
-    const words = `${field('release', text, true)} OR ${field('artist', text, true)} OR ${everyWord(['release', 'artist', 'comment'], text)}^4`;
-    const query = `(${words}) AND (${formatQuery(medium, small)} OR primarytype:album)`;
+    const words = [field('release', text, true), field('artist', text, true), `${everyWord(['release', 'artist', 'comment'], text)}^4`];
+    const allowed = [formatQuery(medium, small), 'primarytype:album'];
+    const name = withoutSoundtrack(text);
+    const asked = name !== plain(text);
+    if (medium === 'cd') {
+      if (name) words.push(soundtrackQuery(name));
+      allowed.push('primarytype:ep^0'); // ^0 keeps EPs from scoring higher for being fewer
+    }
+    const query = `(${words.join(' OR ')}) AND (${allowed.join(' OR ')})`;
     const data = await get('release', { query, limit: 100 }, signal);
 
     // Every release counts here, on any medium, as a sign of how well known the album is.
@@ -344,12 +410,13 @@
       const seen = pressings.get(group.id) || { count: 0, score: 0 };
       pressings.set(group.id, { count: seen.count + 1, score: Math.max(seen.score, release.score || 0) });
       const listed = countsFor(medium, formatsOf(release), small);
-      const studio = group['primary-type'] === 'Album' && !(group['secondary-types'] || []).length;
+      const studio = studioAlbum(group);
 
       const groupTitle = group.title || release.title;
       const words = `${release.title || ''} ${release.disambiguation || ''}`;
       const edition = DELUXE_WORDS.test(words) && !DELUXE_WORDS.test(groupTitle) ? (/\bdeluxe\b/i.test(words) ? 'Deluxe' : 'Expanded') : null;
-      if (!listed && (edition || !studio)) continue;
+      const download = medium === 'cd' && mayBeBurned(group) && hasEveryWord(`${groupTitle} ${words} ${creditName(release['artist-credit'])}`, name || plain(text));
+      if (!listed && (edition || !(studio || download))) continue;
 
       const key = edition ? `${group.id}:deluxe` : group.id;
       const album = albums.get(key) || { group, groupTitle, edition, credit: release['artist-credit'], score: 0, listed: false, listedDate: '', anyDate: '' };
@@ -365,10 +432,11 @@
     }
 
     const dateOf = (album) => (album.listed && medium === 'vinyl' ? album.listedDate : album.anyDate) || '';
-    const rank = (album) => {
+    const known = (album) => {
       const { count, score } = pressings.get(album.group.id);
       return score + PRESSINGS_WEIGHT * Math.log(count);
     };
+    const rank = medium === 'cd' ? rankOnCd([...albums.values()], { known, name, asked, countOf: (album) => pressings.get(album.group.id).count }) : known;
     const results = [...albums.values()]
       .sort((a, b) => rank(b) - rank(a)
         || b.score - a.score
