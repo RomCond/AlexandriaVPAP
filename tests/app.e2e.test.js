@@ -944,7 +944,7 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await openTab(page, 'wishlist');
     assert.equal(await text(page, '#collection-heading'), 'Your wishlist');
     assert.deepEqual(await page.locator('#collection-list .record-title').allTextContents(), ['The Bends (Deluxe Edition)']);
-    await page.locator('#collection-list .result').getByRole('button', { name: 'Got it' }).click();
+    await page.locator('#collection-list .wish').getByRole('button', { name: 'Got it' }).click();
     await page.locator('#wishlist-empty').waitFor();
     assert.equal(await text(page, '#nav-count'), '7');
     await openTab(page, 'discography');
@@ -970,11 +970,14 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.locator('#toast.show', { hasText: 'Copied 2 titles' }).waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'Radiohead - Creep (1992)\nRadiohead - Pablo Honey (1993)');
 
-    // Remove from the wishlist, then undo
+    // Remove from the wishlist on the record's page, a tap on its row away, then undo
     await missingRow('Creep').getByRole('button', { name: 'Wishlist', exact: true }).click();
     await openTab(page, 'collection');
     await openTab(page, 'wishlist');
-    await page.locator('#collection-list .result', { hasText: 'Creep' }).getByRole('button', { name: 'Remove' }).click();
+    assert.deepEqual(await page.locator('#collection-list .wish button').allInnerTexts(), ['Creep\nRadiohead · 1992', 'Got it']);
+    await page.locator('#collection-list .wish .record').click();
+    await page.click('#record-remove');
+    await page.waitForFunction(() => location.hash === '#wishlist');
     await page.locator('#wishlist-empty').waitFor();
     await page.locator('#toast .toast-action').click();
     assert.deepEqual(await page.locator('#collection-list .record-title').allTextContents(), ['Creep']);
@@ -2335,7 +2338,7 @@ test('a wish made from a barcode keeps its pressing through Got it, and goes on 
     await openTab(page, 'collection');
     await openTab(page, 'wishlist');
     for (const title of ['Kid A', 'Pablo Honey']) {
-      await page.locator('#collection-list .result', { hasText: title }).getByRole('button', { name: 'Got it' }).click();
+      await page.locator('#collection-list .wish', { hasText: title }).getByRole('button', { name: 'Got it' }).click();
       await page.locator('#toast.show', { hasText: `Added ${title}` }).waitFor();
     }
     assert.deepEqual((await savedList(page, 'records')).map(exact), [['Double LP', 'rel-kida'], ['CD', 'rel-pablo-cd']]);
@@ -2379,7 +2382,7 @@ test('Add it by hand puts a record on the wishlist', { skip: !chromium && 'playw
 
     await openTab(page, 'collection');
     await openTab(page, 'wishlist');
-    await page.locator('#collection-list .result', { hasText: 'Tago Mago' }).getByRole('button', { name: 'Got it' }).click();
+    await page.locator('#collection-list .wish', { hasText: 'Tago Mago' }).getByRole('button', { name: 'Got it' }).click();
     await toastSays(page, 'Added Tago Mago');
     assert.deepEqual((await savedList(page, 'records')).map(facts), [['Can', 'Tago Mago', 1971, 'Double LP', 'Original sleeve']]);
     assert.deepEqual(errors, []);
@@ -2908,11 +2911,11 @@ test('a record\'s page opens from the collection, Random and the wishlist, and B
     assert.equal(await text(page, '.pick-title'), 'Rumours', 'the same pick');
     assert.equal(await page.locator('#random-details').isVisible(), true);
 
-    // Wishlist: a Details link beside Remove. Only the album is known, so the app browses its
+    // Wishlist: tapping the cover or title opens the page. Only the album is known, so the app browses its
     // releases and shows the earliest vinyl one's tracklist.
     await openTab(page, 'collection');
     await openTab(page, 'wishlist');
-    await page.locator('#collection-list .result', { hasText: 'Random Access Memories' }).getByRole('button', { name: 'Details' }).click();
+    await page.locator('#collection-list .wish', { hasText: 'Random Access Memories' }).locator('.cover').click();
     await onRecordPage(page, 'ram');
     await recordReady(page);
     assert.equal(await text(page, '#record-back'), 'Wishlist');
@@ -3636,7 +3639,7 @@ test('the switch shows vinyl, CDs or both on the collection, the wishlist, Rando
     assert.ok(await page.locator('#colors-btn').isHidden() && await page.locator('#shelf-btn').isHidden(), 'the vinyl tools are gone');
     assert.deepEqual([await text(page, '#count-collection'), await text(page, '#count-wishlist')], ['2', '1']);
     await openTab(page, 'wishlist');
-    assert.match(await text(page, '#collection-list'), /^R\nOK Computer\nRadiohead · 1997\nDetails/);
+    assert.match(await text(page, '#collection-list'), /^R\nOK Computer\nRadiohead · 1997\nGot it$/);
     await page.reload();
     assert.equal(await switchShows(page), 'All Vinyl [CD]', 'remembered on this device');
 
