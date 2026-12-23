@@ -653,15 +653,13 @@
   }
 
   function wishRow(wish, showArtist) {
-    return h('li', { class: 'result' },
-      cover(wish, 'sm'),
-      h('div', { class: 'result-text' },
-        h('span', { class: 'record-title' }, wish.title),
-        h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year, mediumName(wish))),
-        h('span', { class: 'row-links' },
-          h('button', { type: 'button', class: 'link small inline-link', onclick: () => openRecord(wish.id) }, 'Details'),
-          h('button', { type: 'button', class: 'link small inline-link', onclick: () => unwishWithUndo(wish) }, 'Remove'))),
-      h('button', { type: 'button', onclick: () => gotWish(wish) }, 'Got it'));
+    return h('li', { class: 'wish' },
+      h('button', { type: 'button', class: 'record', onclick: () => openRecord(wish.id) },
+        cover(wish, 'sm'),
+        h('span', { class: 'record-text' },
+          h('span', { class: 'record-title' }, wish.title),
+          h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year, mediumName(wish))))),
+      h('button', { type: 'button', class: 'small', onclick: () => gotWish(wish) }, 'Got it'));
   }
 
   // A wish from Discography is a plain LP or CD, and takes the format chosen under "Add as". One
