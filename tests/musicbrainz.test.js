@@ -318,6 +318,9 @@ test('a soundtrack comes first when one is asked for, and below a well-known alb
   const ids = async (text) => (await mb.search(text, undefined, { medium: 'cd' })).results.map((r) => r.releaseGroupId);
   assert.deepEqual(await ids('skylark ost'), ['ost', 'fan', 'famous']);
   assert.deepEqual(await ids('skylark'), ['famous', 'ost', 'fan']);
+
+  t.mock.method(globalThis, 'fetch', async () => jsonResponse({ releases: [{ ...pressing('r1', famous), 'artist-credit': [{ name: 'OST', artist: { id: 'ost', name: 'OST' } }] }] }));
+  assert.equal((await mb.search('skylark ost', undefined, { medium: 'cd' })).artist, null, '"ost" is not an artist here');
 });
 
 test('a search on CD finds a soundtrack by name, whatever word for soundtrack was typed', async (t) => {

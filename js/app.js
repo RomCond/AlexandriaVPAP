@@ -1841,6 +1841,9 @@
   // Whether MusicBrainz has no CD of an album you keep on CD, like one that only came out as a download.
   const noCds = (record, state) => S.mediumOf(record) === 'cd' && !record.releaseId && state.status === 'ready' && state.data.pressings === 0;
 
+  // What the tracklist and photos are from when you haven't said which pressing you have.
+  const sourceWord = (record, state) => (noCds(record, state) ? 'release' : WORDS[S.mediumOf(record)].release);
+
   // Your pressing, or a CD's edition, as a list of facts to check against the sleeve.
   function pressingCard(record, state) {
     const { noun, release: word } = WORDS[S.mediumOf(record)];
@@ -1898,7 +1901,7 @@
     }
     const release = state.data.release;
     if (!release || !groups.length) return card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, 'MusicBrainz lists no tracks for this album yet.'));
-    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} ${noCds(record, state) ? 'release' : WORDS[S.mediumOf(record)].release}.`.replace(' · ', ' ')) : null;
+    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} ${sourceWord(record, state)}.`.replace(' · ', ' ')) : null;
     return card('record-tracks', 'Tracklist', null, from,
       h('div', { class: `sides${groups.length > 1 ? '' : ' one'}` }, groups.map((group) => h('section', { class: 'side', 'aria-label': group.label || 'Tracks' },
         group.label ? h('h3', { class: 'side-head' }, h('span', {}, group.label), h('span', { class: 'side-len' }, mb.duration(group.length))) : null,
@@ -1953,7 +1956,7 @@
         h('a', { href: mb.releaseImageUrl(release.id, photo.id, 1200), target: '_blank', rel: 'noopener', 'aria-label': `${photoCaption(photo, cd)}, opens large` },
           h('img', { src: mb.releaseImageUrl(release.id, photo.id, 250), alt: '', loading: 'lazy', decoding: 'async' })),
         h('span', { class: 'photo-caption' }, photoCaption(photo, cd))))),
-      record.releaseId ? null : h('p', { class: 'muted small' }, `Photos of the ${WORDS[S.mediumOf(record)].release} the tracklist is from.`));
+      record.releaseId ? null : h('p', { class: 'muted small' }, `Photos of the ${sourceWord(record, detail.state)} the tracklist is from.`));
   }
 
   // One line of links out: "More on Discogs, Wikipedia and MusicBrainz."

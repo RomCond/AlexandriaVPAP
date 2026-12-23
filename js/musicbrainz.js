@@ -458,7 +458,8 @@
         formatHint: null,
         media: '',
       }));
-    return { results, artist: artistInResults(data.releases || [], text) };
+    // "ost" in a search for CDs isn't the band OST.
+    return { results, artist: artistInResults(data.releases || [], medium === 'cd' && name ? name : text) };
   }
 
   // The releases with a barcode on the medium asked for (45s and 10" only when small is on). A release
