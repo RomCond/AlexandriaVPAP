@@ -1,5 +1,7 @@
 # Random pick: showing the cover sooner
 
+Since then, the Random page chooses the next record ahead of time and loads its cover while you look at the current one, so the times below apply only when you pick faster than that. The cover sizes work as described here.
+
 Iteration 1 measured the first hop and compared options. Iteration 2 measured the archive.org hops, built what the user chose, and measured the result before and after.
 
 ## How it is now

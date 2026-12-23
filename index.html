@@ -169,27 +169,25 @@
     <!-- Random -->
     <section id="view-random" class="view" aria-labelledby="random-heading" hidden>
       <h1 id="random-heading" class="view-title">What should I play?</h1>
-      <div class="card random-card">
-        <div class="toolbar two">
+      <div class="card pick-box">
+        <div class="pick-filters">
           <select id="random-format" aria-label="Format"></select>
           <select id="random-artist" aria-label="Artist"></select>
         </div>
-        <div class="stage" id="spin-stage">
-          <div class="stage-disc vinyl-disc" id="spin-disc"><div class="disc-spin"><div class="disc-label"></div></div></div>
-          <div class="stage-sleeve" id="spin-sleeve"><span class="sleeve-empty">?</span></div>
-          <div id="spin-case" hidden></div>
-        </div>
-        <div class="pick" id="spin-meta" aria-live="polite">
-          <p class="muted">Can't decide? Let your shelf choose.</p>
-        </div>
-        <p class="status" id="random-status" role="status" hidden></p>
+        <!-- The pick's cover. js/app.js draws it, and the record below. -->
+        <div class="pick-cover" id="pick-cover"></div>
         <div class="pick-actions">
-          <button type="button" class="big" id="random-details" hidden>
+          <button type="button" class="primary big" id="spin-btn">Pick a record</button>
+          <button type="button" class="big" id="random-details" disabled>
             <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg>
             Details
           </button>
-          <button type="button" class="primary big" id="spin-btn">Pick a record</button>
         </div>
+      </div>
+      <div class="visually-hidden" id="spin-meta" aria-live="polite"></div>
+      <!-- The big record. Swiping or dragging it picks another. -->
+      <div class="pick-area" id="pick-area">
+        <p class="status" id="random-status" role="status" hidden></p>
       </div>
     </section>
 
@@ -392,6 +390,7 @@
   <script src="js/xlsx.js"></script>
   <script src="js/vinyl.js"></script>
   <script src="js/cd.js"></script>
+  <script src="js/random.js"></script>
   <script src="js/store.js"></script>
   <script src="js/stats.js"></script>
   <script src="js/sync-config.js"></script>

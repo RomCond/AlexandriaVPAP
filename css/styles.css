@@ -1283,7 +1283,7 @@ button.wished {
 
 .cover-sm { width: 56px; }
 .cover-md { width: 72px; }
-.cover-lg { width: 100%; border-radius: 0; }
+.cover-lg, .cover-pick { width: 100%; border-radius: 0; }
 
 .cover-ph {
   position: absolute;
@@ -1305,6 +1305,7 @@ button.wished {
 .cover-grid { width: 100%; }
 
 .cover-lg .cover-ph,
+.cover-pick .cover-ph,
 .cover-grid .cover-ph {
   align-content: end;
   justify-items: start;
@@ -1316,9 +1317,11 @@ button.wished {
 }
 
 .cover-lg .cover-ph::before,
+.cover-pick .cover-ph::before,
 .cover-grid .cover-ph::before { display: none; }
 
-.cover-grid .cover-ph { padding: 9%; }
+.cover-grid .cover-ph,
+.cover-pick .cover-ph { padding: 9%; }
 .cover-grid .sleeve-title { font-size: 0.8rem; }
 .cover-grid .sleeve-artist { display: none; }
 
@@ -1347,7 +1350,273 @@ button.wished {
 
 /* ---------- Random ---------- */
 
-.random-card { text-align: center; }
+/* A box with the filters, the cover and the buttons, and under it the top half of a big record, whose
+   middle is on the bottom edge of the screen, or of the tabs on a phone. The record fills the height
+   that's left, and on a phone runs off both sides. On a very short screen the page scrolls. */
+#view-random {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--header-h, 57px) - var(--bottom-edge) - 20px);
+  min-height: calc(100dvh - var(--header-h, 57px) - var(--bottom-edge) - 20px);
+  margin-bottom: -72px; /* the space other pages leave for the Undo message */
+}
+
+.pick-box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 12px;
+  margin-bottom: 20px;
+  padding: 14px;
+}
+
+.pick-filters {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* As wide as a CD's case, which is wider than a sleeve, so the buttons stay where they are. The covers
+   slide inside it, with a little room around it for their shadow. */
+.pick-cover {
+  position: relative;
+  width: 118px;
+  height: 104px;
+  clip-path: inset(-6px);
+}
+
+.pick-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.pick-actions .big { min-height: 48px; padding: 0 8px; }
+#random-details:disabled { opacity: 0.4; }
+
+.pick-art {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  will-change: transform;
+}
+
+.pick-art[data-medium="cd"] { width: 118px; }
+
+.pick-sleeve {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 5px rgb(0 0 0 / 0.35);
+}
+
+.pick-art .cover { position: absolute; inset: 0; border-radius: 0; }
+.cover-pick .sleeve-title { font-size: 0.8rem; }
+.cover-pick .sleeve-artist { display: none; }
+
+.sleeve-empty {
+  color: var(--muted);
+  font-family: var(--font-heading);
+  font-size: 2.4rem;
+}
+
+/* The small case. It opens where it is (js/app.js openCase), with its disc between tray and lid. */
+.pick-art .cd-tray { isolation: isolate; box-shadow: 0 1px 5px rgb(0 0 0 / 0.4); }
+.pick-art .cd-lid { z-index: 1; container-type: size; }
+.pick-art .cd-face { transform: translateZ(2px); }
+.pick-art .cd-face.inside { transform: translateZ(1px) rotateY(180deg); }
+
+.pick-inside {
+  position: absolute;
+  top: 2%;
+  left: 14.6%;
+  height: 96%;
+  opacity: 0;
+}
+
+.pick-area {
+  position: relative;
+  flex: 1 0 170px;
+  width: var(--page-w, 100vw);
+  margin-left: calc(50% - var(--page-w, 100vw) / 2);
+  overflow: hidden;
+  container-type: size;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom; /* side to side is a swipe; the rest is the browser's */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pick-area.dragging { cursor: grabbing; }
+.pick-area > * { pointer-events: none; }
+
+/* A message lies over the top of the record, so nothing moves to make room. */
+.pick-area .status {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  transform: translateX(-50%);
+  box-shadow: var(--shadow);
+}
+
+.big-disc {
+  --tint: var(--album);
+  position: absolute;
+  top: 0;
+  left: calc(50% - 100cqh);
+  width: 200cqh;
+  height: 200cqh;
+  border-radius: 50%;
+  box-shadow: 0 0 24px -2px color-mix(in srgb, var(--tint) 60%, transparent);
+  will-change: transform;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* The cover's color, kept off black so it shows around a record of a dark cover. */
+  .big-disc { --tint: oklch(from var(--album) clamp(0.46, l, 0.7) c h); }
+}
+
+/* The next record rolls in over the old one. */
+.big-disc { z-index: 2; }
+.big-disc[data-pick="now"] { z-index: 1; }
+.big-disc[data-pick="old"] { z-index: 0; }
+.big-disc.has-album { transition: none; } /* a color that fades would paint the whole disc each frame */
+/* The next record waits just past the side, already drawn. */
+.big-disc.waiting { left: calc(100% + 40px); }
+
+.big-roll, .big-light {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.big-roll { will-change: transform; }
+
+.big-print {
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+/* Light that stays still while the record turns, and a thin light rim, so black vinyl keeps its edge on
+   the dark page. */
+.big-light {
+  background: conic-gradient(from 292deg, transparent 0 1%, rgb(255 255 255 / 0.13) 6%, transparent 12% 24%, rgb(255 255 255 / 0.1) 30%, transparent 36%);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.24);
+}
+
+.big-disc.black .big-light { box-shadow: var(--black-edge, inset 0 0 0 1.5px rgb(255 255 255 / 0.24)); }
+
+.big-disc[data-medium="cd"] .big-light {
+  background: conic-gradient(from 285deg, transparent 0 1%, rgb(150 220 255 / 0.16) 4%, rgb(255 255 255 / 0.3) 7%, rgb(255 200 235 / 0.14) 10%, transparent 15% 25%, rgb(255 235 190 / 0.1) 29%, rgb(255 255 255 / 0.22) 32%, rgb(170 210 255 / 0.1) 35%, transparent 39%);
+  box-shadow: none;
+}
+
+/* The hole, over the light. */
+.big-disc[data-medium="cd"] .big-light::after {
+  content: "";
+  position: absolute;
+  inset: 43.6%;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+/* Behind the words, a soft patch of the disc's own color. It ends inside the rim and above the label. */
+.big-patch {
+  --reach: min(75cqw, 72cqh, 460px);
+  position: absolute;
+  top: 6cqh;
+  left: calc(50% - var(--reach));
+  width: calc(2 * var(--reach));
+  height: 62cqh;
+  background: radial-gradient(ellipse closest-side, var(--patch, transparent) 0 62%, transparent 100%);
+}
+
+/* What fades or slides has a layer of its own, so dragging paints nothing again. */
+.big-patch, .big-words { will-change: opacity; }
+
+.big-words {
+  position: absolute;
+  top: 7%;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: 60%;
+  padding: 0 30px;
+  text-align: center;
+}
+
+.big-words p { max-width: min(100%, 420px); margin: 0; }
+
+.big-now {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.big-words .big-title {
+  margin: 3px 0;
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-tracking);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.big-title.medium { font-size: 1.25rem; }
+.big-title.long { font-size: 1.02rem; line-height: 1.25; }
+.big-artist { line-height: 1.4; }
+.big-meta, .big-notes { font-size: 0.875rem; }
+
+.big-notes, .big-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.big-notes { font-style: italic; }
+.big-words .big-hint { margin-top: 10px; font-size: 0.8rem; }
+
+/* On a very short screen only the title and artist fit. Details has the rest. */
+@container (max-height: 239px) {
+  .big-meta, .big-notes, .big-hint { display: none; }
+  .big-words .big-title { -webkit-line-clamp: 3; }
+}
+
+@media (max-width: 359px) {
+  #random-heading { font-size: 1.25rem; }
+  .big-words .big-title.long { font-size: 0.86rem; }
+}
+
+@media (min-width: 700px) {
+  .pick-box { grid-template-columns: auto minmax(0, 1fr) 170px; align-items: center; column-gap: 18px; padding: 16px; }
+  .pick-filters { grid-column: 2; grid-row: 1; }
+  .pick-cover { grid-row: 1; }
+  .big-words p { max-width: 560px; }
+  .big-words .big-title, .big-title.medium { font-size: 2rem; }
+  .big-words .big-title.long { font-size: 1.5rem; }
+}
 
 /* ---------- Album color ---------- */
 /* Behind a record you're looking at, the card fades down from the cover's main color.
@@ -1361,74 +1630,9 @@ button.wished {
 
 .has-album { transition: --album 0.6s ease; }
 
-.random-card.has-album {
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--album) var(--album-strong), var(--surface)) 0,
-    color-mix(in srgb, var(--album) var(--album-soft), var(--surface)) 190px,
-    var(--surface) 340px);
-}
-
 #edit-dialog.has-album {
   background: linear-gradient(180deg, color-mix(in srgb, var(--album) 30%, var(--surface)) 0, var(--surface) 150px);
 }
-
-/* The disc peeks out past the sleeve far enough to show part of its label as it turns. */
-/* The record slides out of the sleeve far enough to show about half its label. */
-.stage {
-  position: relative;
-  width: min(100%, 370px);
-  aspect-ratio: 1.542;
-  margin: 22px auto 14px;
-}
-
-.stage-sleeve {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 64.9%;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--surface-2);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.2);
-}
-
-.stage-sleeve .cover-lg {
-  position: absolute;
-  inset: 0;
-}
-
-.sleeve-empty {
-  color: var(--muted);
-  font-family: var(--font-heading);
-  font-size: 4rem;
-}
-
-.stage-disc {
-  position: absolute;
-  top: 3.9%;
-  right: 0;
-  width: 59.7%;
-}
-
-/* On a phone there is no room beside the sleeve, so the record runs off the card's edge. */
-@media (max-width: 480px) {
-  .random-card { overflow: hidden; }
-  .stage { width: 100%; aspect-ratio: 1.418; }
-  .stage-sleeve { width: 70.5%; }
-  .stage-disc { right: -7%; width: 65%; }
-}
-
-/* A slow turn, so the label and the vinyl's pattern pass by. The sleeve and the sheen stay still. */
-.stage-disc .disc-spin {
-  animation: disc-turn 6s linear infinite;
-  will-change: transform;
-}
-
-@keyframes disc-turn { to { transform: rotate(360deg); } }
 
 /* A record drawn from its look (js/vinyl.js renderDisc): the vinyl's color with its pattern, grooves
    over both, and the label, all in .disc-spin, which can turn. A soft sheen stays still on top, like
@@ -1505,19 +1709,6 @@ button.wished {
   background: var(--disc-hole);
   transform: translate(-50%, -50%);
 }
-
-.stage.spinning .stage-disc { animation: disc-out 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.stage.spinning .stage-sleeve { animation: sleeve-in 0.35s ease-out; }
-
-.pick {
-  min-height: 3.5em;
-  margin-bottom: 16px;
-}
-
-.pick p { margin: 2px 0; }
-.pick-title { font-size: 1.5rem; overflow-wrap: anywhere; }
-.pick-artist { font-size: 1.1rem; }
-.pick-notes { font-style: italic; }
 
 /* ---------- Discography ---------- */
 
@@ -2647,9 +2838,6 @@ button.swatch.auto:hover { background: var(--surface-2); }
 
 .tile:hover .peek .cover { box-shadow: 0 0 0 2px var(--accent); }
 
-/* On Random, the case has the whole stage. */
-.stage[data-medium="cd"] { aspect-ratio: auto; }
-
 /* On a CD's page, the artwork has the same three states as a record's, with the case in place of the sleeve. */
 .record-art.cd-art { aspect-ratio: 1.6; white-space: normal; }
 
@@ -2667,14 +2855,6 @@ button.swatch.auto:hover { background: var(--surface-2); }
 
 /* ---------- Ways into a record's page ---------- */
 
-.pick-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.pick-actions .big { flex: 1 1 0; width: auto; }
-#random-details { flex: 0 1 40%; }
-
 .row-links {
   display: flex;
   flex-wrap: wrap;
@@ -2687,16 +2867,6 @@ button.swatch.auto:hover { background: var(--surface-2); }
 /* ---------- Motion ---------- */
 
 @keyframes spin { to { transform: rotate(360deg); } }
-
-@keyframes disc-out {
-  from { transform: translateX(-60%) rotate(-220deg); }
-  to { transform: translateX(0) rotate(0); }
-}
-
-@keyframes sleeve-in {
-  from { opacity: 0.4; transform: scale(0.96); }
-  to { opacity: 1; transform: none; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

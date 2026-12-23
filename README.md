@@ -11,7 +11,7 @@ The app used to be called Record Catalog.
 - **Import a list.** If your records are already in a note or a spreadsheet, tap **Import** on the Collection page and paste the list or choose the file. The app then looks each record up on MusicBrainz in the background. See [Importing records](#importing-records).
 - **Browse the collection.** The buttons next to the search box switch between covers, three across on a phone, and a slim list. The app remembers your choice. Records are grouped under the first letter of the artist's name, ignoring a leading "The". On a list of more than 20 records sorted by artist or title, a strip of letters shows on the right side. Tap a letter, or slide a finger along the strip, to jump to it. **Filter** opens the format filter and the sort order: artist, recently added, year (grouped by decade), genre or title. Sorted by genre, records group under their genre and sort by artist within it. See [Genres](#genres). Tap a record to open its page.
 - **Look at a record.** Each record has its own page, with the sleeve and the record pulled out in its vinyl's color, or a CD's case with the disc out, the tracklist, credits, photos and links. See [Record pages](#record-pages).
-- **Pick one at random.** You can limit the pick to a format or an artist. The app avoids repeating any of your last five picks. The background behind the pick is a gradient from the main color of its cover, and the top of a record's edit screen uses the same gradient. The record beside the sleeve spins in its vinyl's color. A CD's case opens, lets the disc out and closes behind it.
+- **Pick one at random.** You can limit the pick to a format or an artist. The app avoids repeating any of your last five picks. A big record in the pick's vinyl color, or its CD, turns on the lower half of the screen. Tap **Pick another**, or swipe the record. See [The Random page](#the-random-page).
 - **Show the vinyl's color.** Pick your pressing from the album's vinyl pressings on MusicBrainz, or pick the color yourself. See [Vinyl colors and pressings](#vinyl-colors-and-pressings). For a whole collection, **Find colored pressings** lists only the albums that came out in color, and **Scan my shelf** sets each record's pressing from its barcode. See [Finding colored pressings](#finding-colored-pressings) and [Scan my shelf](#scan-my-shelf).
 - **See what you're missing.** Pick an artist, and the app compares their discography with your collection. It lists what you have and what you're missing, and **Copy list** puts the missing titles on your clipboard to take to the record store. Tap **Got it** when you find one, or **Wishlist** to save it for later. See [How the missing list works](#how-the-missing-list-works).
 - **See your shelf at a glance.** The Stats tab draws your collection as a colored record, or a silver disc for CDs, split by genre, artist or decade. See [Stats](#stats).
@@ -30,7 +30,7 @@ The switch next to the name shows **All**, **Vinyl** or **CD**, and the collecti
 
 On CD, search looks up CD releases, a CD's page and edit screen say "edition" where a record's say "pressing", and there is no vinyl color. **Find colored pressings** and **Scan my shelf** are about vinyl, so they don't show. On a record's page, the switch takes you back to the list.
 
-CDs show in a clear jewel case. On Random and on a CD's page the case opens, the disc slides out and keeps turning, and the case closes behind it, in 1.7 seconds. If your device is set to reduce motion, the case goes straight to that last picture and the disc stays still.
+CDs show in a clear jewel case. On a CD's page the case opens, the disc slides out and keeps turning, and the case closes behind it, in 1.7 seconds. On Random, a small case opens and closes in the box while the big disc rolls in. If your device is set to reduce motion, the case goes straight to that last picture and the disc stays still.
 
 The disc is a photo of the real one when the Cover Art Archive has one, and plain silver when it doesn't. Your edition's photo comes first. Without one, the app uses another CD edition of the album, since they nearly always share a design: the one closest in year and country, trying at most five. It cuts the disc out of the photo, and stays with silver when it can't tell where the disc is. The disc starts silver and the photo fades in. The app looks for a photo only when a CD is on Random or on its page, and keeps the answer on the device for four weeks, along with the page's details. It doesn't sync.
 
@@ -153,6 +153,22 @@ The app adds the records all at once, then looks up each one on MusicBrainz for 
 
 The panel above the collection lists the records the app couldn't match. They have no cover or year. Tap one to fix its artist or title, and the app looks it up again. **Dismiss** hides the list.
 
+## The Random page
+
+The box on top has the format and artist filters, the pick's cover, **Pick another** and **Details**. Under it, the top half of a big record fills the rest of the screen and turns once every 10 seconds, with the title, artist, year and format on it. The record has its pressing's vinyl color, or the one you chose, and its label shows the album's cover. A CD is a big silver disc, with a photo of the real one when there is one. Before the first pick the record is plain and still.
+
+There are three ways to pick another:
+
+- Tap **Pick another**. The old record rolls off to the left, and the new one rolls in from the right.
+- Swipe the record left or right, or drag it with a mouse. It follows your finger, with the next one coming in behind it. Let go past about a quarter of the screen's width, or flick it, and the next one is picked. Let go sooner and it rolls back. Swiping up and down still scrolls the page, and swipes that start at the very edge of the screen are left to the phone.
+- Press the left or right arrow key.
+
+A line under the title says you can swipe, until the first time you do on that device.
+
+The app chooses the next record ahead of time and loads its cover, its pressing's colors and a CD's photo, so it's there when you swipe. It chooses again if you change a filter or the switch, or edit or delete that record, and a record you never saw doesn't count among the last five picks. When only one record matches, it moves a little and rolls back.
+
+If your device is set to reduce motion, nothing turns or rolls, and one pick fades into the next.
+
 ## Record pages
 
 Tap a record in the collection to open its own page. So does tapping one on the wishlist, and **Details** beside **Pick another** on the Random page. The page shows the sleeve with the record pulled out, in its vinyl's color and with its label. Tap the artwork to put the record back in the sleeve, again to show the record on its own, and again to show both. Below come the title, the artist (a link to the discography), year, format, sides, running time and genres, then your pressing's facts (release date and country, label, catalog number, barcode, format and vinyl color), the tracklist with two sides to a row, the credits, your notes, photos of the sleeve and labels, and links to Discogs, Wikipedia and MusicBrainz. **Edit**, at the top, opens the edit screen, for a wrong artist, title or year, the format, notes, genre, pressing and vinyl color. Lists of records that need fixing open it straight away: no genre or year yet in Stats, not matched after an import, and not matched in Discography. **Discography** is beside **Edit**, and **Move to wishlist** and **Delete** sit at the bottom; Delete takes you back with Undo. The page is its own address, `#record/<id>`, so Back, Android's back gesture and the browser's back button return to the same spot in the list, and Random keeps its pick. When you haven't said which pressing you have, the tracklist comes from the album's earliest vinyl pressing, or its earliest CD for a CD. A CD's page works the same way, with its case in place of the sleeve.
@@ -161,7 +177,7 @@ A record's page asks MusicBrainz for one release lookup, plus one browse of the 
 
 ## Vinyl colors and pressings
 
-The record beside the sleeve on the Random page is drawn in its vinyl's color, with its center label. In a record's edit screen, **Which pressing do I have?** lists the album's vinyl pressings from MusicBrainz with their date, country, label and catalog number, the color MusicBrainz notes for each, like "Blue marbled", and a photo of the disc where the Cover Art Archive has one. Photos load only as you scroll to them, and the list takes a filter. Picking your pressing colors the vinyl from that note and shows the pressing's own label: the photo cropped to the label where the app can find it in the photo, or else the label's color read from it. A record added by barcode already names its pressing, so the app looks up its colors after adding it. You can also pick the color yourself: black, a row of common colors or any other, as solid, splatter, marbled or clear. Your choice always wins over the pressing's, and **Auto** goes back to the pressing. Without a pressing or a color of your own, the vinyl is black and the label takes the cover's main color. MusicBrainz notes the color for about a third of vinyl pressings from 2010 on, and almost never before 2000, when nearly all records were black.
+The record on the Random page is drawn in its vinyl's color, and so is the one on a record's page, with its center label. In a record's edit screen, **Which pressing do I have?** lists the album's vinyl pressings from MusicBrainz with their date, country, label and catalog number, the color MusicBrainz notes for each, like "Blue marbled", and a photo of the disc where the Cover Art Archive has one. Photos load only as you scroll to them, and the list takes a filter. Picking your pressing colors the vinyl from that note and shows the pressing's own label: the photo cropped to the label where the app can find it in the photo, or else the label's color read from it. A record added by barcode already names its pressing, so the app looks up its colors after adding it. You can also pick the color yourself: black, a row of common colors or any other, as solid, splatter, marbled or clear. Your choice always wins over the pressing's, and **Auto** goes back to the pressing. Without a pressing or a color of your own, the vinyl is black and the label takes the cover's main color. MusicBrainz notes the color for about a third of vinyl pressings from 2010 on, and almost never before 2000, when nearly all records were black.
 
 The app looks up a pressing's colors and label once, keeps them with the record, and syncs them. A lookup doesn't count as a change you made, so a color you picked on another device always wins.
 
@@ -224,7 +240,7 @@ The app saves each discography you open and shows the saved copy at once next ti
 
 ## Covers
 
-Covers load at 500px in lists and the cover grid, and at 1200px for the random pick. Those sizes keep them sharp on phone screens. When the collection has already loaded a cover, or its color is already saved, the random pick shows the 500px cover first and fades the 1200px one in over it. A cover the collection has loaded shows straight away.
+Covers load at 500px in lists and the cover grid, and at 1200px for the random pick and a record's page. Those sizes keep them sharp on phone screens. When the collection has already loaded a cover, or its color is already saved, those two show the 500px cover first and fade the 1200px one in over it. A cover the collection has loaded shows straight away. While Random is open, the next pick's cover loads ahead.
 
 A record whose pressing has its own front cover shows that one instead. See [Pressing covers](#pressing-covers).
 
@@ -237,6 +253,7 @@ index.html            page markup for every view
 css/styles.css        styles, light and dark
 js/vinyl.js           a disc's look: vinyl color from pressing notes, the label from a disc photo
 js/cd.js              a CD's case, and how it opens
+js/random.js          choosing the next random pick, and how records roll and follow a finger
 js/store.js           records, backups, caching, and the matching logic
 js/stats.js           groups the collection by genre, artist or decade for the Stats tab
 js/xlsx.js            reads the sheets of an Excel file

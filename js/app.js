@@ -8,6 +8,7 @@
   const S = Alexandria.store;
   const V = Alexandria.vinyl;
   const CD = Alexandria.cd;
+  const R = Alexandria.random;
   const mb = Alexandria.mb;
   const scanner = Alexandria.scanner;
   const store = S.createStore(browserStorage());
@@ -206,15 +207,16 @@
   }
 
   // Cover Art Archive sizes in pixels, about 3x the size shown so covers stay sharp on phone screens.
-  const COVER_SIZES = { sm: 500, md: 500, grid: 500, lg: 1200 };
+  const COVER_SIZES = { sm: 500, md: 500, grid: 500, lg: 1200, pick: 1200 };
   // Covers that have loaded once show straight away when a list is drawn again, instead of fading in.
   const loadedCovers = new Set();
 
   // Cover art from the Cover Art Archive, over a placeholder for when there is none: a vinyl label
-  // for thumbnails, a plain sleeve with the title for the big random pick and the collection's covers.
-  function cover(item, size) {
+  // for thumbnails, a plain sleeve with the title for the random pick, a record's page and the collection.
+  // onLoad gets each image as it loads. With it, covers load before they're on screen.
+  function cover(item, size, onLoad) {
     const box = h('div', { class: `cover cover-${size}`, 'aria-hidden': 'true' });
-    const placeholder = size === 'lg' || size === 'grid'
+    const placeholder = size !== 'sm' && size !== 'md'
       ? h('div', { class: 'cover-ph' }, h('span', { class: 'sleeve-title' }, item.title), h('span', { class: 'sleeve-artist' }, item.artist))
       : h('div', { class: 'cover-ph' });
     placeholder.style.setProperty('--label', labelColor(item));
@@ -222,7 +224,7 @@
     if (coverUrl(item, 500)) {
       const url = (px) => coverUrl(item, px);
       const add = (px, fallback) => {
-        const img = h('img', { src: url(px), alt: '', loading: 'lazy', decoding: 'async' });
+        const img = h('img', { alt: '', loading: onLoad ? 'eager' : 'lazy', decoding: 'async', src: url(px) });
         const show = () => {
           img.classList.add('shown');
           box.classList.add('loaded');
@@ -231,6 +233,7 @@
         img.addEventListener('load', () => {
           loadedCovers.add(img.src);
           show();
+          if (onLoad) onLoad(img);
         });
         // Without this size, try the fallback, then leave the placeholder showing.
         img.addEventListener('error', () => {
@@ -240,7 +243,7 @@
         box.append(img);
       };
       const px = COVER_SIZES[size];
-      // The big random pick lays its sharp cover over the 500px one, which shows first: at once when
+      // The random pick and a record's page lay the sharp cover over the 500px one, which shows first: at once when
       // the collection has already loaded it, or sooner because it is smaller. While the cover's
       // color is still being read, though, a third download slowed the sharp cover by about half a
       // second on 4G, so then it asks for 1200px alone (docs/investigations/random-cover-speed.md).
@@ -534,7 +537,7 @@
   // A CD's cover in a closed case.
   const closedCase = (record) => h('div', { class: 'cd-closed', 'aria-hidden': 'true' }, cover(record, 'grid'));
 
-  // Puts a CD's cover on the case that opens, on Random and its page.
+  // Puts a CD's cover on the case that opens, on its page.
   function paintCase(cd, record) {
     CD.setArt(cd, cover(record, 'lg'));
     cd.dataset.cover = coverUrl(record, 500) || '';
@@ -550,25 +553,35 @@
    */
   const DISC_TRIES = 5;
 
+  const discKey = (record) => (detailsKey(record) ? `disc:${detailsKey(record)}` : null);
+
+  // Which photo to use, { release, image, crop }, or null for none. One that isn't known yet is looked
+  // for after a wait, unless wanted() says no by then.
+  async function discPhoto(record, wanted, wait) {
+    const key = discKey(record);
+    if (!key) return null;
+    let found = store.getDetails(key);
+    if (!found) {
+      await pause(wait);
+      found = wanted() ? await findDiscPhoto(record, wanted) : null;
+      if (found) store.saveDetails(key, found);
+    }
+    return found ? found.photo : null;
+  }
+
   async function showDisc(cd, record) {
-    const key = detailsKey(record) && `disc:${detailsKey(record)}`;
+    const key = discKey(record);
     if (cd.dataset.disc === String(key)) return;
     cd.dataset.disc = key;
     CD.setDisc(cd, null);
     if (!key) return;
     const asked = () => cd.dataset.disc === key;
-    let found = store.getDetails(key);
-    if (!found) {
-      // Reading a photo takes a moment, so it waits for the case to finish opening. A case that has
-      // gone by then, as when picking again and again, asks for nothing.
-      await pause(CD.LENGTH * 1000);
-      const wanted = () => asked() && cd.getClientRects().length > 0;
-      found = wanted() ? await findDiscPhoto(record, wanted) : null;
-      if (found) store.saveDetails(key, found);
-      else if (asked() && !wanted()) delete cd.dataset.disc; // looked for again when the case is back on screen
-    }
-    const { photo } = found || {};
+    // Reading a photo takes a moment, so it waits for the case to finish opening. A case that has gone
+    // by then asks for nothing, and it's looked for again when the case is back on screen.
+    const wanted = () => asked() && cd.getClientRects().length > 0;
+    const photo = await discPhoto(record, wanted, CD.LENGTH * 1000);
     if (photo && asked()) CD.setDisc(cd, { url: mb.releaseImageUrl(photo.release, photo.image, 500), crop: photo.crop });
+    else if (!store.getDetails(key) && asked() && !wanted()) delete cd.dataset.disc;
   }
 
   // { photo: { release, image, crop } }, with photo null when no edition has a photo to use. Null when
@@ -1491,128 +1504,523 @@
 
   // ---------- Random ----------
 
-  const recentPicks = [];
+  /*
+   * The big record under the box, whose top half fills the rest of the screen. A pick is drawn as a
+   * `sheet`: its disc and its words on the record area, and its cover in the box. The next record is
+   * chosen and drawn ahead of time, waiting out of view, so it can follow a finger in at once.
+   * js/random.js has the choosing and the movement. Only transforms and opacity move, and each disc is
+   * one flat picture, so it stays smooth on a phone.
+   */
+  const picker = R.createPicker(S.pickRandom);
+  const ROLL_MS = 950;
+  const FADE_MS = 300; // the whole change, with reduced motion
+  const TURN_MS = 10000; // one turn of the record
+  const DISC_PIXELS = 1600; // the most a disc's picture measures, however big and sharp the screen
+  const SCREEN_EDGE = 24; // where Android's own Back swipe starts
+  const SLIDE = 130; // how far a cover moves in the box, a little more than a CD case's width
+  const stillness = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let pickId = null;
+  let sheet = null; // what's showing: the pick, or the blank page before one
+  let nextSheet = null;
+  let leaving = null; // the old one, while it rolls away
+  let rolling = []; // the animations under way
+  let drag = null; // { id, startX, startY, x, moving, times }
+  let waiting = null; // the timer that draws the next one
+  let outOfDate = false; // something changed while a record was moving
+
+  const area = () => $('#pick-area');
+  // The width without a scroll bar, for the record, which goes from side to side.
+  const pageWidth = () => document.documentElement.style.setProperty('--page-w', `${document.documentElement.clientWidth}px`);
+  const currentPick = () => (pickId && store.get(pickId)) || null;
+  const filtersNow = () => [chosen, $('#random-format').value, $('#random-artist').value].join('|');
+  const allNow = () => shown(store.all());
+  function poolNow() {
+    const format = $('#random-format').value;
+    const artistKey = $('#random-artist').value;
+    return allNow().filter((r) => (!format || r.format === format) && (!artistKey || S.normArtist(r.artist) === artistKey));
+  }
 
   // The button names what it picks, and a pick the switch now leaves out goes.
   function renderRandom() {
-    const records = shown(store.all());
-    const current = pickId && store.get(pickId);
-    if (current && !shown([current]).length) clearPick();
-    else if (current && Boolean(pickCase) !== (S.mediumOf(current) === 'cd')) showPick(current); // its format changed
-    if (pickCase && currentView() === 'random') showDisc(pickCase, current);
-    if (!pickId && $('#spin-stage').dataset.medium !== emptyMedium()) showBlank();
-    $('#spin-btn').textContent = pickId ? 'Pick another' : `Pick ${wordFor(records) === 'album' ? 'an' : 'a'} ${wordFor(records)}`;
+    const records = allNow();
+    let current = currentPick();
+    if (current && !shown([current]).length) {
+      pickId = null;
+      current = null;
+    }
+    $('#spin-btn').textContent = current ? 'Pick another' : `Pick ${wordFor(records) === 'album' ? 'an' : 'a'} ${wordFor(records)}`;
+    $('#random-details').disabled = !current;
     const select = $('#random-artist');
     const previous = select.value;
     const artists = S.collectionArtists(records);
     select.replaceChildren(h('option', { value: '' }, 'Any artist'), ...artists.map((a) => h('option', { value: a.key }, a.name)));
     select.value = artists.some((a) => a.key === previous) ? previous : '';
-  }
-
-  // The stage holds a sleeve and its record, or a CD's case.
-  function setStage(medium) {
-    const cd = medium === 'cd';
-    $('#spin-stage').dataset.medium = medium;
-    $('#spin-disc').hidden = cd;
-    $('#spin-sleeve').hidden = cd;
-    $('#spin-case').hidden = !cd;
-    if (pickCase) CD.stop(pickCase);
-    pickCase = null;
-    $('#spin-case').replaceChildren();
-  }
-
-  // Before the first pick: a blank sleeve, or a blank case when the switch says CD.
-  function showBlank() {
-    const blank = () => h('span', { class: 'sleeve-empty' }, '?');
-    setStage(emptyMedium());
-    $('#spin-sleeve').replaceChildren(blank());
-    if (emptyMedium() === 'vinyl') return;
-    const cd = CD.draw({});
-    CD.setArt(cd, blank());
-    $('#spin-case').append(cd);
-  }
-
-  function clearPick() {
-    pickId = null;
-    delete $('#spin-sleeve').dataset.cover;
-    V.renderDisc($('#spin-disc'), V.discLook({}), '');
-    $('#view-random .random-card').classList.remove('has-album');
-    $('#spin-stage').style.removeProperty('--label');
-    $('#spin-meta').replaceChildren(h('p', { class: 'muted' }, "Can't decide? Let your shelf choose."));
-    $('#random-details').hidden = true;
-  }
-
-  function spin() {
-    const all = shown(store.all());
-    const format = $('#random-format').value;
-    const artistKey = $('#random-artist').value;
-    const pool = all.filter((r) => (!format || r.format === format) && (!artistKey || S.normArtist(r.artist) === artistKey));
-    if (!pool.length) {
-      setStatus('#random-status', all.length ? `No ${wordFor(all)}s match those filters.` : `Add some ${wordFor(all)}s first, then come back for a pick.`, 'error');
+    sayPick(current);
+    if (currentView() !== 'random') {
+      endMove();
+      clearTimeout(waiting);
       return;
     }
-    setStatus('#random-status', '');
-
-    const pick = S.pickRandom(pool, recentPicks);
-    // Avoid repeating the last few picks, as long as there are other records to choose from.
-    recentPicks.push(pick.id);
-    while (recentPicks.length > Math.min(5, pool.length - 1)) recentPicks.shift();
-    showPick(pick);
+    pageWidth();
+    if (drag || rolling.length) outOfDate = true;
+    else refreshSheets();
   }
 
-  let pickId = null;
-  let pickCase = null; // the case on the stage, when the pick is a CD
+  // Draws the pick again when something about it changed, and gets the next one ready.
+  function refreshSheets() {
+    outOfDate = false;
+    const current = currentPick();
+    if (!sheet || sheet.key !== sheetKey(current)) {
+      const old = sheet;
+      sheet = drawSheet(current, old);
+      if (old) {
+        if (old.record && current && old.record.id === current.id) sheet.spin.currentTime = old.spin.currentTime;
+        removeSheet(old);
+      }
+      showSheet(sheet);
+    }
+    getNextReady();
+  }
 
-  function showPick(record) {
-    const stage = $('#spin-stage');
-    pickId = record.id;
-    setStage(S.mediumOf(record));
-    if (S.mediumOf(record) === 'cd') {
-      pickCase = CD.draw(record);
-      $('#spin-case').append(pickCase);
+  // Drawing a disc takes a moment, so it waits until nothing else is going on.
+  function getNextReady() {
+    clearTimeout(waiting);
+    if (nextSheet && !nextStands()) dropNext();
+    if (!nextSheet) waiting = setTimeout(() => !drag && !rolling.length && currentView() === 'random' && ensureNext(), 150);
+  }
+
+  function dropNext() {
+    if (nextSheet) removeSheet(nextSheet);
+    nextSheet = null;
+  }
+
+  // Whether the record drawn as the next one is still the one to pick, and still looks like that.
+  function nextStands() {
+    const record = picker.next(poolNow(), filtersNow());
+    return Boolean(nextSheet && record && record.id === nextSheet.record.id && sheetKey(record) === nextSheet.key);
+  }
+
+  // The next record's sheet, drawn now if it isn't yet. Null when there's nothing else to pick.
+  function ensureNext() {
+    clearTimeout(waiting);
+    if (nextStands()) return nextSheet;
+    dropNext();
+    const record = picker.next(poolNow(), filtersNow());
+    if (!record) return null;
+    nextSheet = drawSheet(record);
+    nextSheet.disc.classList.add('waiting');
+    for (const part of [nextSheet.words, nextSheet.patch, nextSheet.cover]) part.style.opacity = 0;
+    nextSheet.spin.pause();
+    area().append(nextSheet.disc, nextSheet.words);
+    $('#pick-cover').append(nextSheet.cover);
+    return nextSheet;
+  }
+
+  // ---------- Random: drawing a pick ----------
+
+  // Everything that changes how a pick is drawn, so it's drawn again only when it has to be.
+  function sheetKey(record) {
+    const size = area().clientHeight;
+    if (!record) return `${emptyMedium()}|${size}`;
+    return JSON.stringify([record.id, record.title, record.artist, record.year, record.notes, formatText(record), S.mediumOf(record), coverUrl(record, 500), V.discLook(record).vinyl, size]);
+  }
+
+  // `old` is the same pick's sheet from before, whose pictures are kept, so they don't blink.
+  function drawSheet(record, old = null) {
+    const medium = record ? S.mediumOf(record) : emptyMedium();
+    const canvas = h('canvas', { class: 'big-print' });
+    const roll = h('div', { class: 'big-roll' }, canvas);
+    const patch = h('div', { class: 'big-patch' });
+    const disc = h('div', { class: 'big-disc', 'aria-hidden': 'true', 'data-medium': medium }, roll, h('div', { class: 'big-light' }), patch);
+    const words = h('div', { class: 'big-words', 'aria-hidden': 'true' }, ...pickWords(record));
+    const box = h('div', { class: 'pick-art', 'aria-hidden': 'true', 'data-medium': medium });
+    const made = { key: sheetKey(record), record, disc, roll, patch, words, cover: box, pictures: null, lid: null, inside: null, gone: false, spin: null };
+    const width = area().clientHeight * 2; // the disc's, on the page
+    canvas.width = Math.max(1, Math.min(DISC_PIXELS, Math.round(width * (window.devicePixelRatio || 1))));
+    canvas.height = canvas.width;
+    made.spin = canvas.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: TURN_MS, iterations: Infinity });
+    if (!record || stillness.matches) made.spin.cancel();
+
+    // The cover in the box, the sharpest copy of it loaded so far, which the label shows, and a CD's photo.
+    const of = record && [record.id, record.title, medium, coverUrl(record, 500)].join('|');
+    const pictures = old && of && old.pictures.of === of ? old.pictures : { of, art: null, photo: null, paint: null };
+    made.pictures = pictures;
+    pictures.front = pictures.front || (record ? cover(record, 'pick', (img) => {
+      if (pictures.art && pictures.art.naturalWidth >= img.naturalWidth) return;
+      pictures.art = img;
+      if (medium === 'vinyl') pictures.paint();
+    }) : h('span', { class: 'sleeve-empty' }, '?'));
+    const { front } = pictures;
+    if (medium === 'cd') {
+      const parts = CD.draw(record || {});
+      made.lid = parts.querySelector('.cd-lid');
+      CD.setArt(made.lid, front);
+      made.inside = h('canvas', { class: 'pick-inside', width: 240, height: 240 });
+      box.append(parts.querySelector('.cd-tray'), made.inside, made.lid);
+      pictures.paint = () => {
+        CD.paintDisc(canvas, pictures.photo);
+        CD.paintDisc(made.inside, pictures.photo);
+        inkWords(made, averageOf(canvas), true, 10); // silver, a little brighter than its print
+      };
+      if (record && !pictures.photo) {
+        bigDiscPhoto(record, () => !made.gone).then((found) => {
+          if (!found || made.gone) return;
+          pictures.photo = found;
+          pictures.paint();
+        });
+      }
+    } else {
+      box.append(h('div', { class: 'pick-sleeve' }, front));
+      const look = V.discLook(record || {});
+      const { color, pattern } = look.vinyl;
+      const black = color === V.COLORS.black && pattern === 'solid';
+      disc.classList.toggle('black', black);
+      disc.dataset.vinyl = [pattern, color, look.vinyl.color2].filter(Boolean).join(' ');
+      inkWords(made, black ? [20, 23, 31] : [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)), pattern !== 'solid');
+      pictures.paint = () => V.paintDisc(canvas, look, record ? record.id : '', {
+        scale: canvas.width / width,
+        cover: pictures.art,
+        labelColor: disc.style.getPropertyValue('--label') || undefined,
+      });
     }
-    paintPickDisc();
-    fillPressing(record);
-    delete $('#spin-sleeve').dataset.cover;
-    paintPickCover();
-    stage.classList.remove('spinning');
-    void stage.offsetWidth; // restart the animation
-    stage.classList.add('spinning');
-    if (pickCase) {
-      showDisc(pickCase, record);
-      CD.open(pickCase);
+    if (record) {
+      for (const part of [disc, box]) part.style.setProperty('--label', labelColor(record));
+      tintWithAlbum(disc, record, (color) => {
+        for (const part of [disc, box]) part.style.setProperty('--label', color);
+        if (medium === 'vinyl' && !pictures.art && !made.gone) pictures.paint();
+      });
+      fillPressing(record);
     }
-    $('#spin-meta').replaceChildren(
+    pictures.paint();
+    return made;
+  }
+
+  function pickWords(record) {
+    const hint = store.getPref('swipedRandom', false) ? null
+      : h('p', { class: 'big-hint' }, window.matchMedia('(pointer: coarse)').matches ? 'Swipe the record to pick another' : 'Drag the record to pick another');
+    if (!record) return [h('p', { class: 'big-title' }, "Can't decide?"), h('p', { class: 'big-artist' }, 'Let your shelf choose.')];
+    const size = record.title.length > 34 ? ' long' : record.title.length > 14 ? ' medium' : '';
+    return [
+      h('p', { class: 'big-now' }, 'Now playing'),
+      h('p', { class: `big-title${size}` }, record.title),
+      h('p', { class: 'big-artist' }, record.artist),
+      h('p', { class: 'big-meta' }, meta(record.year, formatText(record))),
+      record.notes ? h('p', { class: 'big-notes' }, record.notes) : null,
+      hint,
+    ].filter(Boolean);
+  }
+
+  // The words' color and the patch behind them, for a disc of this color.
+  function inkWords({ words, patch }, color, busy, least) {
+    const { ink, patch: under, cover: opacity } = R.wordColors(color, busy, least);
+    words.style.color = `rgb(${ink.join(' ')})`;
+    patch.style.setProperty('--patch', `rgb(${under.join(' ')} / ${opacity})`);
+  }
+
+  // A CD's main color between its rim and its middle, from a small copy.
+  function averageOf(canvas) {
+    const size = 24;
+    const small = h('canvas', { width: size, height: size });
+    const ctx = small.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(canvas, 0, 0, size, size);
+    const { data } = ctx.getImageData(0, 0, size, size);
+    const sum = [0, 0, 0];
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const from = Math.hypot(((i / 4) % size) - 11.5, Math.floor(i / 4 / size) - 11.5);
+      if (from < 5 || from > 11) continue;
+      count += 1;
+      for (let c = 0; c < 3; c++) sum[c] += data[i + c];
+    }
+    return sum.map((v) => Math.round(v / count));
+  }
+
+  // The photo of the real disc for the big one, { img, crop }, at 1200px or else the 500px one the crop
+  // was read from. Null without one.
+  async function bigDiscPhoto(record, wanted) {
+    const photo = await discPhoto(record, wanted, 400);
+    if (!photo || !wanted()) return null;
+    const load = (px) => loadImage(mb.releaseImageUrl(photo.release, photo.image, px));
+    const img = await load(1200).catch(() => load(500)).catch(() => null);
+    return img && { img, crop: photo.crop };
+  }
+
+  function showSheet(made) {
+    made.disc.classList.remove('waiting');
+    for (const part of [made.disc, made.cover, made.words]) part.dataset.pick = 'now';
+    for (const part of [made.disc, made.roll, made.cover]) part.style.transform = '';
+    for (const part of [made.words, made.patch, made.cover]) part.style.opacity = '';
+    if (!made.disc.isConnected) {
+      area().append(made.disc, made.words);
+      $('#pick-cover').append(made.cover);
+    }
+  }
+
+  function removeSheet(made) {
+    made.gone = true;
+    made.spin.cancel();
+    for (const part of [made.disc, made.words, made.cover]) part.remove();
+  }
+
+  // The pick in words for screen readers, which hear it once when it changes. The ones on the record
+  // are only for the eyes.
+  function sayPick(record) {
+    const said = $('#spin-meta');
+    const lines = record ? [
       h('h2', { class: 'pick-title' }, record.title),
       h('p', { class: 'pick-artist' }, record.artist),
       h('p', { class: 'pick-meta' }, meta(record.year, formatText(record))),
-      ...(record.notes ? [h('p', { class: 'pick-notes' }, record.notes)] : []));
+      ...(record.notes ? [h('p', { class: 'pick-notes' }, record.notes)] : []),
+    ] : [h('p', {}, "Can't decide? Let your shelf choose.")];
+    const text = JSON.stringify(lines.map((line) => line.textContent));
+    if (said.dataset.text === text) return;
+    said.dataset.text = text;
+    said.replaceChildren(...lines);
+  }
+
+  // ---------- Random: picking another ----------
+
+  // The button and the arrow keys. way is -1 to roll left, 1 to roll right.
+  function pickAnother(way = -1) {
+    endMove();
+    const next = ensureNext();
+    if (!next) {
+      sayNoOther();
+      nudge(way);
+      return;
+    }
+    rollOver(way, { from: 0, ms: ROLL_MS, far: Math.max(area().clientHeight * 2, reach()) + SCREEN_EDGE, ease: R.glide });
+  }
+
+  // Why there's nothing else to pick.
+  function sayNoOther() {
+    const all = allNow();
+    if (!all.length) setStatus('#random-status', `Add some ${wordFor(all)}s first, then come back for a pick.`, 'error');
+    else if (!poolNow().length) setStatus('#random-status', `No ${wordFor(all)}s match those filters.`, 'error');
+    else setStatus('#random-status', `That's the only ${wordFor(poolNow())} ${filtersNow().endsWith('||') ? 'you have' : 'that matches'}.`);
+  }
+
+  // How far a record goes to be out of view, with the next one just coming in at the other side.
+  const reach = () => (area().clientWidth + area().clientHeight * 2) / 2;
+
+  /*
+   * Makes the next record the pick, and rolls it in from where the finger left it, or from the side.
+   * `at` gives the place at each share of the time, in pixels, or `ease` the share of the way.
+   */
+  function rollOver(way, { from, ms, far, at, ease }) {
+    const next = nextSheet;
+    picker.take(next.record.id);
+    pickId = next.record.id;
+    leaving = sheet;
+    sheet = next;
+    nextSheet = null;
+    setStatus('#random-status', '');
     $('#spin-btn').textContent = 'Pick another';
-    $('#random-details').hidden = false;
+    $('#random-details').disabled = false;
+    sayPick(currentPick());
+    for (const part of [leaving.disc, leaving.cover, leaving.words]) part.dataset.pick = 'old';
+    showSheet(next);
+    if (stillness.matches) {
+      const fade = (parts, frames) => parts.map((part) => part.animate(frames, { duration: FADE_MS, fill: 'both' }));
+      rolling = [
+        ...fade([next.disc, next.cover, next.words], [{ opacity: 0 }, { opacity: 1 }]),
+        ...fade([leaving.cover, leaving.words], [{ opacity: 1 }, { opacity: 0 }]),
+      ];
+    } else {
+      next.spin.play();
+      const place = at || ((t) => from + (way * far - from) * ease(t));
+      play(leaving, next, stepsOf(ms, place, way, far), ms);
+      openCase(next, ms);
+    }
+    whenOver(rolling[0]);
   }
 
-  // The disc beside the sleeve, in the pick's vinyl color with its label. With no label photo or
-  // label color, the label takes the cover's color through --label, which showPick sets.
-  function paintPickDisc() {
-    const record = pickId && store.get(pickId);
-    if (record && !pickCase) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
+  // Rolls back to where it was, from x pixels away.
+  function rollBack(x, speed) {
+    const far = reach();
+    const { ms, at } = R.finish(x, 0, speed);
+    const way = Math.sign(x);
+    if (!ms || stillness.matches) return endMove();
+    play(sheet, nextSheet, stepsOf(ms, at, way, far), ms);
+    whenOver(rolling[0]);
   }
 
-  // The pick's sleeve, drawn again when the cover it shows changes, as when its pressing's own front
-  // cover is found. The card behind the record fades from the cover's main color, and the record's
-  // label matches it.
-  function paintPickCover() {
-    const record = pickId && store.get(pickId);
-    if (!record) return;
-    const sleeve = $('#spin-sleeve');
-    const shown = coverUrl(record, 500) || '';
-    if (sleeve.dataset.cover === shown) return;
-    sleeve.dataset.cover = shown;
-    const stage = $('#spin-stage');
-    stage.style.setProperty('--label', labelColor(record));
-    tintWithAlbum($('#view-random .random-card'), record, (color) => stage.style.setProperty('--label', color));
-    if (pickCase) paintCase(pickCase, record);
-    else sleeve.replaceChildren(cover(record, 'lg'));
+  // A little way and back, when there's nothing else to pick.
+  function nudge(way) {
+    if (stillness.matches || !sheet) return;
+    const most = way * Math.min(36, area().clientWidth * 0.08);
+    play(sheet, null, stepsOf(420, (t) => most * Math.sin(Math.PI * t), way, reach()), 420);
+    whenOver(rolling[0]);
+  }
+
+  // What a move looks like, about 60 times a second. place(t) is how far along it is, in pixels. At 0 it
+  // still leans the way it's going, which says on which side the next record is.
+  function stepsOf(ms, place, way, far) {
+    const count = Math.max(2, Math.round(ms / 16));
+    return Array.from({ length: count }, (_, i) => R.look(place(i / (count - 1)) || way * 0.01, far, area().clientHeight));
+  }
+
+  // Moves the parts of both sheets through `steps`, which are R.look()s, evenly over ms.
+  function play(old, next, steps, ms) {
+    rolling = [];
+    const run = (part, frames) => rolling.push(part.animate(frames, { duration: ms, fill: 'both' }));
+    for (const [made, side] of [[old, 'old'], [next, 'next']]) {
+      if (!made) continue;
+      run(made.disc, steps.map((step) => ({ transform: shift(step[side].x) })));
+      run(made.roll, steps.map((step) => ({ transform: turned(step[side].turn) })));
+      run(made.cover, steps.map((step) => ({ transform: shift(step[side].cover * SLIDE), opacity: 1 })));
+      run(made.words, steps.map((step) => ({ opacity: step[side].words })));
+      run(made.patch, steps.map((step) => ({ opacity: step[side].patch })));
+    }
+  }
+  const shift = (x) => `translateX(${x.toFixed(2)}px)`;
+  const turned = (deg) => `rotate(${deg.toFixed(3)}deg)`;
+
+  // A CD's small case opens and shuts as it arrives, and its disc is gone from it: it's the big one.
+  // The lid stops short of the box's edge and of the buttons.
+  function openCase({ lid, inside }, ms) {
+    if (!lid) return;
+    const timing = { delay: ms * 0.62, duration: Math.max(360, ms * 0.38), fill: 'both' };
+    const shut = 'perspective(1100px) rotateY(0deg)';
+    const opening = lid.animate([{ transform: shut, easing: 'ease-out' }, { transform: 'perspective(1100px) rotateY(-78deg)', easing: 'ease-in-out' }, { transform: shut }], timing);
+    inside.animate([{ opacity: 1 }, { opacity: 1, offset: 0.42 }, { opacity: 0, offset: 0.58 }, { opacity: 0 }], timing);
+    opening.onfinish = () => opening.cancel();
+  }
+
+  function whenOver(animation) {
+    if (animation) animation.onfinish = () => rolling[0] === animation && endMove();
+  }
+
+  // Puts everything where it ends up, at once when it was still moving.
+  function endMove() {
+    if (rolling.length) {
+      rolling.forEach((animation) => animation.cancel());
+      rolling = [];
+    }
+    if (leaving) removeSheet(leaving);
+    leaving = null;
+    if (drag) {
+      drag = null;
+      area().classList.remove('dragging');
+    }
+    if (!sheet) return;
+    showSheet(sheet);
+    if (nextSheet) putAway(nextSheet);
+    if (currentView() !== 'random') return;
+    if (outOfDate) refreshSheets();
+    else getNextReady();
+  }
+
+  function putAway(made) {
+    made.disc.classList.add('waiting');
+    made.disc.style.transform = made.roll.style.transform = made.cover.style.transform = '';
+    for (const part of [made.words, made.patch, made.cover]) part.style.opacity = 0;
+    made.spin.pause();
+  }
+
+  // ---------- Random: swiping ----------
+
+  // Shows both records `x` pixels along, under the finger.
+  function dragTo(x) {
+    drag.shown = nextSheet ? Math.max(-reach(), Math.min(reach(), x)) : R.give(x, area().clientWidth);
+    if (stillness.matches) return;
+    const step = R.look(drag.shown || 0.01, reach(), area().clientHeight);
+    for (const [made, side] of [[sheet, 'old'], [nextSheet, 'next']]) {
+      if (!made) continue;
+      made.disc.style.transform = shift(step[side].x);
+      made.roll.style.transform = turned(step[side].turn);
+      made.cover.style.transform = shift(step[side].cover * SLIDE);
+      made.cover.style.opacity = 1;
+      made.words.style.opacity = step[side].words;
+      made.patch.style.opacity = step[side].patch;
+    }
+  }
+
+  function startDrag(event) {
+    if (drag && event.pointerId !== drag.id) return letGo(false); // a second finger: a pinch, not a swipe
+    if (!event.isPrimary || event.button !== 0) return;
+    const width = document.documentElement.clientWidth;
+    if (event.pointerType !== 'mouse' && (event.clientX < SCREEN_EDGE || event.clientX > width - SCREEN_EDGE)) return;
+    drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: 0, shown: 0, moving: false, trail: [] };
+  }
+
+  const START = 8; // pixels before it counts as a swipe
+
+  function moveDrag(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    const [dx, dy] = [event.clientX - drag.startX, event.clientY - drag.startY];
+    if (!drag.moving) {
+      if (Math.hypot(dx, dy) < START) return;
+      if (Math.abs(dx) <= Math.abs(dy)) { // up or down is for the page
+        drag = null;
+        return;
+      }
+      const started = drag;
+      endMove(); // a quick second swipe: the last one lands now
+      drag = started;
+      drag.moving = true;
+      drag.startX += Math.sign(dx) * START; // so it doesn't jump as it starts
+      area().setPointerCapture(drag.id);
+      area().classList.add('dragging');
+      if (ensureNext()) {
+        nextSheet.disc.classList.remove('waiting');
+        if (!stillness.matches) nextSheet.spin.play();
+      }
+    }
+    drag.x = event.clientX - drag.startX;
+    drag.trail.push([event.timeStamp, drag.x]);
+    while (drag.trail.length > 2 && event.timeStamp - drag.trail[0][0] > 90) drag.trail.shift();
+    if (!drag.frame) drag.frame = requestAnimationFrame(() => {
+      if (!drag) return;
+      drag.frame = 0;
+      dragTo(drag.x);
+    });
+  }
+
+  // How fast it was going just before it was let go, in pixels a millisecond. None after a pause.
+  function speedOf({ trail }, now) {
+    if (trail.length < 2 || now - trail[trail.length - 1][0] > 70) return 0;
+    const [[from, x0], [to, x1]] = [trail[0], trail[trail.length - 1]];
+    return to > from ? (x1 - x0) / (to - from) : 0;
+  }
+
+  function letGo(finished, now = 0) {
+    if (!drag) return;
+    const done = drag;
+    if (!done.moving) {
+      drag = null;
+      return;
+    }
+    cancelAnimationFrame(done.frame);
+    dragTo(done.x);
+    const x = done.shown;
+    const speed = finished ? speedOf(done, now) : 0;
+    drag = null;
+    area().classList.remove('dragging');
+    // The next record may have been edited or deleted since the finger went down.
+    const way = finished && nextStands() ? R.swipe(done.x, speed, area().clientWidth) : 0;
+    if (!way) {
+      if (finished && !nextSheet && R.swipe(done.x, speed, area().clientWidth)) sayNoOther();
+      rollBack(x, nextSheet ? speed : 0);
+      return;
+    }
+    if (!store.getPref('swipedRandom', false)) {
+      store.setPref('swipedRandom', true);
+      for (const made of [sheet, nextSheet]) made.words.querySelectorAll('.big-hint').forEach((hint) => hint.remove());
+    }
+    const { ms, at } = R.finish(x, way * reach(), speed);
+    rollOver(way, { from: x, ms: Math.max(ms, 16), far: reach(), at });
+  }
+
+  // Left and right pick another too, unless a menu, a field or a window has the keyboard.
+  function onRandomKey(event) {
+    const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!way || currentView() !== 'random' || event.defaultPrevented || event.repeat) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target.closest('select, input, textarea, [contenteditable]') || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    pickAnother(way);
   }
 
   // ---------- Record page ----------
@@ -3797,8 +4205,11 @@
   rail.addEventListener('pointermove', onRailPointer);
   rail.addEventListener('pointerup', endRailPointer);
   rail.addEventListener('pointercancel', endRailPointer);
-  // The A to Z letters stay below the header, whose height depends on the screen width.
-  const headerHeight = () => document.documentElement.style.setProperty('--header-h', `${$('.app-header').offsetHeight}px`);
+  // The A to Z letters and Random's record stay below the header, whose height depends on the screen width.
+  const headerHeight = () => {
+    document.documentElement.style.setProperty('--header-h', `${$('.app-header').offsetHeight}px`);
+    pageWidth();
+  };
   headerHeight();
   window.addEventListener('resize', headerHeight);
   $('#filter-format').addEventListener('change', renderCollection);
@@ -3848,12 +4259,26 @@
   });
   $('#add-format').addEventListener('change', (e) => store.setPref(WORDS[oneMedium()].addFormat, e.target.value));
 
-  $('#spin-btn').addEventListener('click', spin);
-  $('#random-details').addEventListener('click', () => pickId && store.get(pickId) && openRecord(pickId));
-  // The record slides out once per pick, not again each time you come back to Random.
-  $('#spin-stage').addEventListener('animationend', (e) => {
-    if (e.animationName === 'disc-out') e.currentTarget.classList.remove('spinning');
-  });
+  $('#spin-btn').addEventListener('click', () => pickAnother());
+  $('#random-details').addEventListener('click', () => currentPick() && openRecord(pickId));
+  for (const id of ['#random-format', '#random-artist']) {
+    $(id).addEventListener('change', () => {
+      setStatus('#random-status', '');
+      endMove();
+    });
+  }
+  area().addEventListener('pointerdown', startDrag);
+  area().addEventListener('pointermove', moveDrag);
+  area().addEventListener('pointerup', (e) => drag && e.pointerId === drag.id && letGo(true, e.timeStamp));
+  // The browser took the finger over, or lost it.
+  for (const gone of ['pointercancel', 'lostpointercapture']) area().addEventListener(gone, (e) => drag && e.pointerId === drag.id && letGo(false));
+  document.addEventListener('keydown', onRandomKey);
+  // The record is as big as the space left for it, so a turned phone or a resized window draws it again.
+  let areaTimer = null;
+  new ResizeObserver(() => {
+    clearTimeout(areaTimer);
+    areaTimer = setTimeout(() => currentView() === 'random' && renderRandom(), 120);
+  }).observe(area());
 
   $('#disco-artist').addEventListener('change', (e) => {
     const artist = S.collectionArtists(store.all()).find((a) => a.key === e.target.value);
@@ -3871,12 +4296,9 @@
     renderResults();
     renderDiscography();
     renderRandom();
-    paintPickDisc();
-    paintPickCover();
     if (currentView() === 'discography') renderDiscoArtists();
     if (currentView() === 'record') renderRecordPage();
     if (currentView() === 'stats') renderStats();
-    $('#random-details').hidden = !(pickId && store.get(pickId));
   }
 
   store.onChange(() => {
