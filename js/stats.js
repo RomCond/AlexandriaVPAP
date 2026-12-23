@@ -36,20 +36,20 @@
       },
       other: (groups) => `Everyone else (${plural(groups, 'artist')})`,
     },
-    // Decades run newest first, so the ones past the sixth fold into Older.
     decade: {
       of: (record) => {
         const year = store.parseYear(record.year);
         if (!year) return null;
         const decade = Math.floor(year / 10) * 10;
-        return { key: String(decade), name: `${decade}s`, order: -decade };
+        return { key: String(decade), name: `${decade}s` };
       },
-      other: () => 'Older',
+      other: () => 'Other decades',
     },
   };
 
   const largestFirst = (a, b) => b.count - a.count || a.name.localeCompare(b.name);
-  const byOrder = (a, b) => a.order - b.order;
+  // Two decades of the same size go newest first.
+  const largestDecadeFirst = (a, b) => b.count - a.count || b.key - a.key;
 
   /*
    * The records grouped one way: { view, counted, missing, groups }. counted is how many records are
@@ -72,7 +72,7 @@
       if (!byKey.has(found.key)) byKey.set(found.key, { ...found, count: 0 });
       byKey.get(found.key).count += 1;
     }
-    const all = [...byKey.values()].sort(view === 'decade' ? byOrder : largestFirst);
+    const all = [...byKey.values()].sort(view === 'decade' ? largestDecadeFirst : largestFirst);
     const counted = records.length - missing.length;
     const shown = all.length > TOP ? all.slice(0, TOP) : all;
     const rest = all.slice(shown.length);

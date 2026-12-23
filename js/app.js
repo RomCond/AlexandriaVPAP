@@ -2562,6 +2562,7 @@
   const CHART_LABEL = CHART_RIM * 0.36;
   const SLICE_GAP = 0.012; // radians of bare vinyl between two wedges
   const SLICE_OUT = 7; // how far a selected wedge moves out from the middle
+  const CHART_TEXT = 94; // the widest the small line in the middle can be and stay inside the label
   const STATS_MISSING = { genre: 'no genre', decade: 'no year' };
 
   let statsSelected = null; // the key of the selected group, '' for the folded one, null for none
@@ -2764,7 +2765,11 @@
     if (!big) return;
     const counted = statsGroups.reduce((sum, g) => sum + g.count, 0);
     big.textContent = group ? Alexandria.stats.percentText(group) : counted;
-    body.querySelector('.chart-small').textContent = group ? `${centerName(group, statsBy())} · ${group.count}` : counted === 1 ? statsWord : `${statsWord}s`;
+    const small = body.querySelector('.chart-small');
+    small.textContent = group ? `${centerName(group, statsBy())} · ${group.count}` : counted === 1 ? statsWord : `${statsWord}s`;
+    small.style.fontSize = '';
+    const width = small.getComputedTextLength();
+    if (width > CHART_TEXT) small.style.fontSize = `${(parseFloat(getComputedStyle(small).fontSize) * CHART_TEXT / width).toFixed(2)}px`;
     const selected = statsGroups.find((g) => g.key === statsSelected);
     $('#stats-tip').textContent = selected ? `${selected.name} is selected. Tap it again to clear` : `Tap a slice or a row to see it on the ${chosen === 'cd' ? 'disc' : 'record'}`;
   }

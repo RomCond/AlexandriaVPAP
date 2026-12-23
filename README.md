@@ -199,7 +199,7 @@ To choose a record's genre yourself, open the record, tap **Edit** and type it i
 
 ## Stats
 
-The Stats tab shows your collection as a record, with one colored wedge per group from the label to the rim. The switch at the top groups records by genre, artist or decade. The six biggest genres or artists get their own colors, and the rest share one grey wedge. Decades run newest first, and the ones before the sixth share the grey wedge as Older. The list under the record, or beside it on a wider screen, gives each group's name, count and share, so no group is told apart by color alone. The label in the middle shows how many records are counted.
+The Stats tab shows your collection as a record, with one colored wedge per group from the label to the rim. The switch at the top groups records by genre, artist or decade. The biggest group comes first. The six biggest get their own colors, and the rest share one grey wedge. When two decades have the same number of records, the newer one comes first. The list under the record, or beside it on a wider screen, gives each group's name, count and share, so no group is told apart by color alone. The label in the middle shows how many records are counted.
 
 Tap a wedge or its row to select it: the wedge moves out, the others dim, and the label shows its share. Tap it again to clear it. With a mouse, pointing at a wedge or a row shows the same. Wedges and rows can be reached with the keyboard too.
 

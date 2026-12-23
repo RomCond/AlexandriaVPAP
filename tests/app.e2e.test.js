@@ -3379,6 +3379,7 @@ test('Stats shows the collection by genre, artist and decade, and a tap selects 
     const { context, page, errors } = await openApp(browser, { setup: seed, viewport: { width: 390, height: 844 } });
     const rows = () => page.locator('.stats-row').evaluateAll((els) => els.map((el) => el.innerText.replace(/\s+/g, ' ').trim()));
     const center = () => page.locator('.chart-label text').allTextContents();
+    const smallWidth = () => page.locator('.chart-small').evaluate((el) => el.getComputedTextLength());
     const noSideScroll = async (where) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, `no sideways scroll on ${where}`);
 
     await page.locator('.tabs a[href="#stats"]').waitFor();
@@ -3432,12 +3433,20 @@ test('Stats shows the collection by genre, artist and decade, and a tap selects 
     assert.equal(await page.locator('.stats-missing').count(), 0, 'every record has an artist');
     await page.locator('.slice >> nth=6').click();
     assert.deepEqual(await center(), ['19%', 'Everyone else · 5']);
+    assert.ok(await smallWidth() < 95, 'it shrinks to stay inside the label');
     await noSideScroll('Stats by artist');
 
-    // Decade: newest first, the oldest folded into Older, and the record with no year left out.
+    // Decade: the biggest first, the smallest folded into Other decades, and the record with no year left out.
     await page.click('#stats-switch [data-by="decade"]');
-    assert.deepEqual((await rows()).map((row) => row.replace(/ · .*/, '')), ['2020s', '2010s', '2000s', '1990s', '1980s', '1970s', 'Older']);
+    assert.deepEqual((await rows()).map((row) => row.replace(/ \d+%$/, '')), [
+      '2010s · 7', '1970s · 5', '2000s · 4', '1990s · 4', '2020s · 3', '1980s · 1', 'Other decades · 2',
+    ]);
+    assert.deepEqual(await page.locator('.slice').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
+      await page.locator('.stats-row').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))), 'the wedges go in the same order as the rows');
     assert.deepEqual(await center(), ['26', 'records'], 'switching clears the selection');
+    await page.locator('.slice >> nth=6').click();
+    assert.deepEqual(await center(), ['8%', 'Other decades · 2']);
+    assert.ok(await smallWidth() < 95, 'it shrinks to stay inside the label');
     assert.equal(await text(page, '#stats-missing-btn'), '1 record has no year yet');
     await noSideScroll('Stats by decade');
 
