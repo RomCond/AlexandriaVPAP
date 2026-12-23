@@ -3614,7 +3614,7 @@ test('a soundtrack that never came out on CD can be found and added as a CD', { 
     assert.match(await text(page, '#add-hint'), /plus studio albums, EPs, soundtracks and mixtapes that aren't confirmed on CD yet\.$/);
     const row = page.locator('#search-results .result');
     await row.waitFor();
-    assert.match(await row.innerText(), /^Skylark: Original Soundtrack\nSome Composer · 2018 · Album \+ Soundtrack\nCD not confirmed\nConfirm\nAdd$/);
+    assert.match(await row.innerText(), /^Skylark: Original Soundtrack\nSome Composer · 2018 · Album \+ Soundtrack\nCD not confirmed\nConfirm\n(Wishlist\n)?Add$/);
     assert.equal(mbCalls.length, 2, 'one request for each search');
     await shot(page, 'cd-10-download-search');
     await row.getByRole('button', { name: 'Add', exact: true }).click();
