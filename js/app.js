@@ -7,6 +7,7 @@
 
   const S = Alexandria.store;
   const V = Alexandria.vinyl;
+  const CD = Alexandria.cd;
   const mb = Alexandria.mb;
   const scanner = Alexandria.scanner;
   const store = S.createStore(browserStorage());
@@ -42,6 +43,64 @@
   }
 
   const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
+
+  // What the app calls things on each medium: `noun` is the medium within a sentence, `item` one of
+  // them, and `release` one version of an album. addFormat is where the format chosen under "Add as"
+  // is saved.
+  const WORDS = {
+    vinyl: { name: 'Vinyl', noun: 'vinyl', item: 'record', release: 'pressing', addFormat: 'addFormat' },
+    cd: { name: 'CD', noun: 'CD', item: 'CD', release: 'edition', addFormat: 'addFormatCd' },
+  };
+  const ofMedium = (items, medium) => items.filter((item) => S.mediumOf(item) === medium);
+  // The media some records are on.
+  const mediaOf = (items) => S.MEDIA.filter((medium) => items.some((item) => S.mediumOf(item) === medium));
+  // "14 records and 13 CDs", or just the one there is.
+  const countEach = (items) => mediaOf(items).map((medium) => plural(ofMedium(items, medium).length, WORDS[medium].item)).join(' and ') || plural(0, 'record');
+
+  /*
+   * The switch in the header says which records every screen shows. Add and Discography work on one
+   * medium at a time, so there it offers only Vinyl and CD, starting from the one picked last, and
+   * the choice stays as it was until you tap one. To drop All, take it out of CHOICES.
+   */
+  const CHOICES = ['all', ...S.MEDIA];
+  const ONE_MEDIUM_VIEWS = ['add', 'discography'];
+  const saved = (pref, options, fallback) => {
+    const value = store.getPref(pref, fallback);
+    return options.includes(value) ? value : fallback;
+  };
+  let lastMedium = saved('lastMedium', S.MEDIA, 'vinyl');
+  let chosen = saved('medium', CHOICES, CHOICES.includes('all') ? 'all' : lastMedium);
+  // The medium Add and Discography work on. Opened from an album, the screen starts on that album's
+  // medium, which its history entry keeps, so Back finds it again.
+  const oneMedium = () => {
+    const opened = ONE_MEDIUM_VIEWS.includes(currentView()) && (history.state || {}).medium;
+    return opened || (chosen === 'all' ? lastMedium : chosen);
+  };
+  const shown = (items) => (chosen === 'all' ? items : ofMedium(items, chosen));
+
+  // What an empty screen is about: CDs when the switch says so, and otherwise vinyl.
+  const emptyMedium = () => (chosen === 'cd' ? 'cd' : 'vinyl');
+
+  // The word for some records: "record", "CD", or "album" when both are among them.
+  function wordFor(items) {
+    const media = mediaOf(items);
+    return media.length > 1 ? 'album' : WORDS[media[0] || emptyMedium()].item;
+  }
+  // "14 records", "13 CDs", or "27 albums" when both are counted.
+  const countOf = (items) => plural(items.length, wordFor(items));
+
+  // Whether the collection or the wishlist has a CD, so All has two kinds to tell apart. Worked out
+  // once each time they change, not for every record.
+  let hasCds = false;
+  const checkForCds = () => {
+    hasCds = [...store.all(), ...store.wishlist()].some((record) => S.mediumOf(record) === 'cd');
+  };
+  // On All, what a record is on, in words. Null when there's nothing to tell apart, and for older
+  // formats that are neither, like a cassette.
+  const mediumName = (record) => (chosen === 'all' && hasCds && S.FORMATS[S.mediumOf(record)].includes(record.format) ? WORDS[S.mediumOf(record)].name : null);
+  // A record's format, as "Vinyl · LP" on All. "Double CD" says it already.
+  const formatText = (record) => meta(!record.format.includes('CD') && mediumName(record), record.format);
+
   const compare = (a, b) => a.localeCompare(b);
   const byYear = (a, b) => (a.year ?? 9999) - (b.year ?? 9999);
   const typeLabel = (item) => [item.primaryType, ...(item.secondaryTypes || [])].filter(Boolean).join(' + ');
@@ -197,27 +256,35 @@
 
   // 45s and 10" records are left out unless the person turns them on, on the Add page or in the discography.
   const smallRecords = () => store.getPref('smallRecords', false);
-  const offeredFormats = () => S.FORMATS.filter((format) => smallRecords() || !S.SMALL_FORMATS.includes(format));
+  const offeredFormats = (medium) => S.FORMATS[medium].filter((format) => smallRecords() || !S.SMALL_FORMATS.includes(format));
 
-  // Fills a format menu and keeps its current choice. Filter menus (the ones with an "any" option)
-  // also list formats already used in the collection, like an older CD, so those can still be found.
-  function fillFormatSelect(select, anyLabel) {
+  // Fills a format menu with the formats of some media, grouped when there's more than one, and keeps
+  // its current choice. Filter menus (the ones with an "any" option) also list formats already used in
+  // the collection, like an older cassette, so those can still be found.
+  function fillFormatSelect(select, media, anyLabel) {
     const previous = select.value;
-    let formats = offeredFormats();
-    if (anyLabel) formats = [...new Set([...formats, ...store.all().map((record) => record.format).filter(Boolean)])];
-    const options = formats.map((format) => h('option', { value: format }, format));
-    if (anyLabel) options.unshift(h('option', { value: '' }, anyLabel));
-    select.replaceChildren(...options);
-    if (formats.includes(previous)) select.value = previous;
+    const groups = media.map((medium) => {
+      const used = anyLabel ? ofMedium(store.all(), medium).map((record) => record.format) : [];
+      const formats = [...new Set([...offeredFormats(medium), ...used])].map((format) => h('option', { value: format }, format));
+      return media.length > 1 ? h('optgroup', { label: WORDS[medium].name }, formats) : formats;
+    }).flat();
+    select.replaceChildren(...(anyLabel ? [h('option', { value: '' }, anyLabel)] : []), ...groups);
+    if ([...select.options].some((option) => option.value === previous)) select.value = previous;
   }
 
+  // The format new records on a medium get, from "Add as" on the Add page.
+  const addFormat = (medium) => saved(WORDS[medium].addFormat, offeredFormats(medium), S.FORMATS[medium][0]);
+
   function fillFormatSelects() {
-    fillFormatSelect($('#filter-format'), 'All formats');
-    fillFormatSelect($('#random-format'), 'Any format');
-    fillFormatSelect($('#add-format'));
-    fillFormatSelect($('#import-format'));
-    fillFormatSelect($('#manual-form').elements.format);
-    fillFormatSelect($('#edit-form').elements.format);
+    const owned = mediaOf(shown(store.all()));
+    const filters = owned.length ? owned : [emptyMedium()];
+    fillFormatSelect($('#filter-format'), filters, 'All formats');
+    fillFormatSelect($('#random-format'), filters, 'Any format');
+    fillFormatSelect($('#add-format'), [oneMedium()]);
+    $('#add-format').value = addFormat(oneMedium());
+    fillFormatSelect($('#import-format'), S.MEDIA);
+    fillFormatSelect($('#manual-form').elements.format, [oneMedium()]);
+    fillFormatSelect($('#edit-form').elements.format, S.MEDIA);
   }
 
   function ensureOption(select, value) {
@@ -278,7 +345,9 @@
       toast(e.message);
       return null;
     }
-    toast(`Added ${record.title}`, {
+    // One the switch leaves out, like a CD's barcode scanned while adding vinyl, says where it went.
+    const medium = S.mediumOf(record);
+    toast(`Added ${record.title}${medium === oneMedium() ? '' : ` to your ${WORDS[medium].item}s`}`, {
       label: 'Undo',
       run: () => {
         store.remove(record.id);
@@ -288,23 +357,20 @@
     return record;
   }
 
-  // Under a release MusicBrainz lists no vinyl pressing for: "Vinyl not confirmed" with a Confirm
-  // button, or "Vinyl confirmed by you" with Undo once you have. Nothing when you own it on vinyl.
-  function vinylNote(key, title, label = 'Vinyl not confirmed') {
+  // Under a release MusicBrainz doesn't list on a medium: "Vinyl not confirmed" with a Confirm button,
+  // or "Vinyl confirmed by you" with Undo once you have. Nothing when you own it on that medium.
+  function confirmNote(key, title, medium, label = `${WORDS[medium].name} not confirmed`) {
     if (!key) return null;
-    if (store.confirmedByYou(key)) {
-      return h('span', { class: 'vinyl-note' }, h('span', {}, 'Vinyl confirmed by you'),
-        h('button', { type: 'button', class: 'link small', onclick: () => setVinylConfirmed(key, title, false) }, 'Undo'));
-    }
-    if (store.isVinylConfirmed(key)) return null;
-    return h('span', { class: 'vinyl-note' }, h('span', {}, label),
-      h('button', { type: 'button', class: 'link small', onclick: () => setVinylConfirmed(key, title, true) }, 'Confirm'));
+    const button = (text, on) => h('button', { type: 'button', class: 'link small', onclick: () => setConfirmed(key, title, medium, on) }, text);
+    if (store.confirmedByYou(key)) return h('span', { class: 'vinyl-note' }, h('span', {}, `${WORDS[medium].name} confirmed by you`), button('Undo', false));
+    if (store.isConfirmed(key)) return null;
+    return h('span', { class: 'vinyl-note' }, h('span', {}, label), button('Confirm', true));
   }
 
-  function setVinylConfirmed(key, title, on) {
-    const change = (yes) => (yes ? store.confirmVinyl(key) : store.unconfirmVinyl(key));
+  function setConfirmed(key, title, medium, on) {
+    const change = (yes) => (yes ? store.confirm(key) : store.unconfirm(key));
     change(on);
-    toast(on ? `Confirmed ${title} on vinyl` : `Removed your vinyl confirmation for ${title}`, { label: 'Undo', run: () => change(!on) });
+    toast(on ? `Confirmed ${title} on ${WORDS[medium].noun}` : `Removed your confirmation for ${title} on ${WORDS[medium].noun}`, { label: 'Undo', run: () => change(!on) });
   }
 
   function wishWithUndo(input) {
@@ -380,13 +446,60 @@
       else link.removeAttribute('aria-current');
     }
     if (view !== 'record') leaveRecordPage();
+    renderSwitch();
+    if (ONE_MEDIUM_VIEWS.includes(view)) drawOneMedium();
     if (view === 'collection') renderCollection();
-    if (view === 'random') renderRandomFilters();
+    if (view === 'random') renderRandom();
     if (view === 'discography') renderDiscoArtists();
     if (view === 'stats') renderStats();
     if (view === 'record') renderRecordPage(true);
     if (view === 'colors') openColorFinder();
     window.scrollTo(0, scrollSpots.get(currentEntry) || 0);
+  }
+
+  // ---------- The switch between vinyl and CD ----------
+
+  function renderSwitch() {
+    const single = ONE_MEDIUM_VIEWS.includes(currentView());
+    const on = single ? oneMedium() : chosen;
+    for (const button of $('#media-switch').children) {
+      button.hidden = single && button.dataset.medium === 'all';
+      button.setAttribute('aria-pressed', String(button.dataset.medium === on));
+    }
+  }
+
+  // One record's page and the colored pressing finder aren't lists the switch can change, so from them
+  // it goes to the list behind.
+  function choose(next) {
+    if ((history.state || {}).medium) history.replaceState({ ...history.state, medium: null }, '');
+    chosen = next;
+    store.setPref('medium', next);
+    if (next !== 'all') {
+      lastMedium = next;
+      store.setPref('lastMedium', next);
+    }
+    if (currentView() === 'record') location.hash = recordFrom();
+    else if (currentView() === 'colors') location.hash = 'collection';
+    renderSwitch();
+    drawOneMedium();
+    renderAll();
+    loadAllGroups();
+  }
+
+  // Add and Discography, for the medium they work on now.
+  function drawOneMedium() {
+    fillFormatSelects();
+    renderAdd();
+    if (currentView() === 'add') searchAgain();
+    renderDiscography();
+  }
+
+  // Opens Discography from an album, on that album's medium. The switch's own choice stays as it is.
+  function openDiscography(medium) {
+    location.hash = 'discography';
+    history.replaceState({ ...history.state, medium }, '');
+    renderSwitch();
+    drawOneMedium();
   }
 
   // ---------- Collection and wishlist ----------
@@ -406,22 +519,135 @@
     return compare(S.fold(x), S.fold(y));
   }
 
+
   function recordRow(record, showArtist) {
     return h('li', {},
       h('button', { type: 'button', class: 'record', onclick: () => openEditor(record.id) },
         cover(record, 'sm'),
         h('span', { class: 'record-text' },
           h('span', { class: 'record-title' }, record.title),
-          h('span', { class: 'record-meta' }, meta(showArtist && record.artist, record.year, record.format)))));
+          h('span', { class: 'record-meta' }, meta(showArtist && record.artist, record.year, formatText(record))))));
   }
 
-  // A record in the cover view: its cover, with the title and artist underneath.
-  function recordTile(record) {
+  // A CD's cover in a closed case.
+  const closedCase = (record) => h('div', { class: 'cd-closed', 'aria-hidden': 'true' }, cover(record, 'grid'));
+
+  // Puts a CD's cover on the case that opens, on Random and its page.
+  function paintCase(cd, record) {
+    CD.setArt(cd, cover(record, 'lg'));
+    cd.dataset.cover = coverUrl(record, 500) || '';
+  }
+
+  /*
+   * A CD's disc shows a photo of the real one from the Cover Art Archive, or plain silver without one.
+   * Your edition's photo comes first. Editions of an album nearly always share their disc's design, so
+   * without one it's another CD edition's: the one the page's tracklist is from, then the ones most
+   * like it. Which photo it is, or that there is none, is kept with the page's details on this device,
+   * under "disc:". It isn't on the record, where versions of the app that don't know it would drop it
+   * and sync the record back and forth. Nothing is looked up for the cover grid.
+   */
+  const DISC_TRIES = 5;
+
+  async function showDisc(cd, record) {
+    const key = detailsKey(record) && `disc:${detailsKey(record)}`;
+    if (cd.dataset.disc === String(key)) return;
+    cd.dataset.disc = key;
+    CD.setDisc(cd, null);
+    if (!key) return;
+    const asked = () => cd.dataset.disc === key;
+    let found = store.getDetails(key);
+    if (!found) {
+      // Reading a photo takes a moment, so it waits for the case to finish opening. A case that has
+      // gone by then, as when picking again and again, asks for nothing.
+      await pause(CD.LENGTH * 1000);
+      const wanted = () => asked() && cd.getClientRects().length > 0;
+      found = wanted() ? await findDiscPhoto(record, wanted) : null;
+      if (found) store.saveDetails(key, found);
+      else if (asked() && !wanted()) delete cd.dataset.disc; // looked for again when the case is back on screen
+    }
+    const { photo } = found || {};
+    if (photo && asked()) CD.setDisc(cd, { url: mb.releaseImageUrl(photo.release, photo.image, 500), crop: photo.crop });
+  }
+
+  // { photo: { release, image, crop } }, with photo null when no edition has a photo to use. Null when
+  // that isn't known, because the archive didn't answer or the case left the screen.
+  async function findDiscPhoto(record, wanted) {
+    let tries = 0;
+    let failed = false;
+    async function tryRelease(release) {
+      const { discs } = await releaseArt(release);
+      for (const image of discs) {
+        if (tries >= DISC_TRIES || !wanted()) return null;
+        tries += 1;
+        const pixels = pixelsOf(await loadImage(mb.releaseImageUrl(release, image, 500)));
+        const crop = pixels && CD.findDisc(pixels);
+        if (crop) return { release, image, crop };
+      }
+      return null;
+    }
+    const tried = new Set();
+    async function firstOf(releases) {
+      for (const release of releases) {
+        if (tries >= DISC_TRIES || tried.size >= DISC_TRIES || !wanted()) return null;
+        if (tried.has(release)) continue;
+        tried.add(release);
+        try {
+          const photo = await tryRelease(release);
+          if (photo) return photo;
+        } catch (e) {
+          failed = true;
+        }
+      }
+      return null;
+    }
+    try {
+      let photo = record.releaseId ? await firstOf([record.releaseId]) : null;
+      if (!photo && record.releaseGroupId && wanted()) {
+        const { editions, releaseId } = await cdEditions(record.releaseGroupId);
+        photo = await firstOf(mb.editionsWithPhotos(editions, record.releaseId || releaseId));
+      }
+      return photo || (wanted() && !failed) ? { photo } : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // An album's CD editions, asked for once while the app is open: a CD's page wants them for its
+  // tracklist and for its disc.
+  const cdEditionLists = new Map();
+  function cdEditions(releaseGroupId) {
+    if (!cdEditionLists.has(releaseGroupId)) {
+      const list = mb.pickAlbumRelease(releaseGroupId, { medium: 'cd' });
+      cdEditionLists.set(releaseGroupId, list);
+      list.catch(() => cdEditionLists.delete(releaseGroupId));
+    }
+    return cdEditionLists.get(releaseGroupId);
+  }
+
+  // A record's sleeve with its disc peeking out, in its vinyl's color, in a box the size of a CD's
+  // case. The disc is drawn in the CSS, which has its own black for plain black vinyl.
+  function peekingSleeve(record) {
+    const { color, color2, pattern } = V.discLook(record).vinyl;
+    const box = h('div', { class: `peek${mediumName(record) ? '' : ' no-disc'}`, 'aria-hidden': 'true' }, cover(record, 'grid'));
+    if (V.TWO_COLOR.includes(pattern)) {
+      const stops = pattern === 'split' ? `${color} 50%, ${color2} 50%` : `${color} 25%, ${color2} 55%, ${color} 85%`;
+      box.style.setProperty('--peek-vinyl', `linear-gradient(${stops})`);
+    } else if (pattern === 'clear') {
+      box.style.setProperty('--peek-vinyl', `${color}70`);
+    } else if (color !== V.COLORS.black) {
+      box.style.setProperty('--peek-vinyl', color);
+    }
+    return box;
+  }
+
+  // A record in the cover view: its cover, with the title and artist underneath. `peek` shows the disc too.
+  function recordTile(record, peek) {
     return h('li', {},
       h('button', { type: 'button', class: 'tile', onclick: () => openEditor(record.id) },
-        cover(record, 'grid'),
+        S.mediumOf(record) === 'cd' ? closedCase(record) : peek ? peekingSleeve(record) : cover(record, 'grid'),
         h('span', { class: 'tile-title' }, record.title),
-        h('span', { class: 'tile-artist' }, record.artist)));
+        h('span', { class: 'tile-artist' }, record.artist),
+        mediumName(record) && h('span', { class: 'visually-hidden' }, mediumName(record))));
   }
 
   function wishRow(wish, showArtist) {
@@ -429,7 +655,7 @@
       cover(wish, 'sm'),
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, wish.title),
-        h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year)),
+        h('span', { class: 'record-meta' }, meta(showArtist && wish.artist, wish.year, mediumName(wish))),
         h('span', { class: 'row-links' },
           h('button', { type: 'button', class: 'link small inline-link', onclick: () => openRecord(wish.id) }, 'Details'),
           h('button', { type: 'button', class: 'link small inline-link', onclick: () => unwishWithUndo(wish) }, 'Remove'))),
@@ -438,7 +664,7 @@
 
   // Moves a wishlist record into the collection, in the format chosen under "Add as".
   function gotWish(wish) {
-    addWithUndo({ ...wish, id: null, addedAt: null, format: $('#add-format').value });
+    addWithUndo({ ...wish, id: null, addedAt: null, format: addFormat(S.mediumOf(wish)) });
   }
 
   // The collection shows as covers (grid) or as a list. The wishlist is always a list, since its
@@ -465,13 +691,28 @@
     return '';
   }
 
+  // What an empty list says. The shelf is empty only when there's nothing on either medium.
+  function renderEmpty() {
+    const word = WORDS[emptyMedium()].item;
+    $('#collection-empty-title').textContent = store.all().length || chosen === 'cd' ? `No ${word}s yet` : 'Your shelf is empty';
+    $('#collection-empty-text').textContent = `Search by artist, album or barcode and add a ${word} in one tap.`;
+    $('#collection-empty-add').textContent = `Add your first ${word}`;
+    $('#wishlist-empty-title').textContent = store.wishlist().length ? `No ${word}s on your wishlist yet` : 'Nothing on your wishlist yet';
+    $('#wishlist-empty-text').textContent = `Open an artist's discography and tap Wishlist on the ${word}s you're hunting for.`;
+  }
+
   function renderCollection() {
     const wishlistMode = currentRoute() === 'wishlist';
-    const records = store.all();
-    const all = wishlistMode ? store.wishlist() : records;
+    const records = shown(store.all());
+    const wishes = shown(store.wishlist());
+    const all = wishlistMode ? wishes : records;
     $('#nav-count').textContent = records.length;
     $('#count-collection').textContent = records.length;
-    $('#count-wishlist').textContent = store.wishlist().length;
+    $('#count-wishlist').textContent = wishes.length;
+    renderEmpty();
+    // Both are about vinyl.
+    $('#colors-btn').hidden = chosen === 'cd';
+    $('#shelf-btn').hidden = chosen === 'cd' || !scanner.supported();
     $('#collection-heading').textContent = wishlistMode ? 'Your wishlist' : 'Your collection';
     for (const link of document.querySelectorAll('.segmented a')) {
       if (link.getAttribute('href') === (wishlistMode ? '#wishlist' : '#collection')) link.setAttribute('aria-current', 'page');
@@ -500,6 +741,11 @@
     filterButton.replaceChildren('Filter', ...(format ? [h('span', { class: 'count' }, '1')] : []));
     filterButton.classList.toggle('active', Boolean(format));
 
+    const word = wordFor(all);
+    $('#filter-text').placeholder = `Search ${word}s`;
+    $('#filter-text').setAttribute('aria-label', `Search your ${word}s`);
+    $('#view-switch').setAttribute('aria-label', `Show ${word}s as`);
+
     const list = all
       .filter((r) => !format || r.format === format)
       .filter((r) => !query || S.fold(`${r.artist} ${r.title} ${r.notes} ${r.year || ''} ${S.primaryGenre(r) || ''}`).includes(query))
@@ -507,13 +753,13 @@
 
     const artistCount = S.collectionArtists(all).length;
     $('#collection-summary').textContent = list.length === all.length
-      ? `${plural(all.length, 'record')} by ${plural(artistCount, 'artist')}`
-      : `Showing ${list.length} of ${plural(all.length, 'record')}`;
+      ? `${countOf(all)} by ${plural(artistCount, 'artist')}`
+      : `Showing ${list.length} of ${countOf(all)}`;
 
     const target = $('#collection-list');
     target.className = view === 'grid' ? 'grid-view' : 'list-view';
     if (!list.length) {
-      target.replaceChildren(h('p', { class: 'muted center' }, 'No records match that search.'));
+      target.replaceChildren(h('p', { class: 'muted center' }, `No ${word}s match that search.`));
       renderRail([]);
       return;
     }
@@ -528,11 +774,13 @@
       if (!sections.has(key)) sections.set(key, []);
       sections.get(key).push(record);
     }
-    const row = wishlistMode ? (r) => wishRow(r, true) : view === 'grid' ? recordTile : (r) => recordRow(r, true);
+    // With vinyl and CDs together, every record in the grid shows its disc, whatever the filter leaves.
+    const peek = mediaOf(records).length > 1;
+    const row = wishlistMode ? (r) => wishRow(r, true) : view === 'grid' ? (r) => recordTile(r, peek) : (r) => recordRow(r, true);
     const listClass = wishlistMode ? 'results card' : view === 'grid' ? 'tiles' : 'records compact card';
     target.replaceChildren(...[...sections].map(([key, group]) => h('section', { class: 'shelf-section', 'data-section': key },
       key ? h('h2', { class: 'section-title' }, key) : null,
-      h('ul', { class: listClass }, group.map(row)))));
+      h('ul', { class: listClass }, group.map((r) => row(r))))));
     // The letters down the side are for long lists in alphabetical order.
     renderRail(!wishlistMode && list.length > 20 && (sort === 'artist' || sort === 'title') ? [...sections.keys()] : []);
   }
@@ -581,6 +829,17 @@
     for (const el of event.currentTarget.children) el.classList.remove('on');
   }
 
+  // The Add page's words, for a record or a CD.
+  function renderAdd() {
+    const cd = oneMedium() === 'cd';
+    const { item } = WORDS[oneMedium()];
+    $('#add-heading').textContent = `Add a ${item}`;
+    $('#add-find').textContent = `Find a ${item}`;
+    $('#manual-submit').textContent = `Add ${item}`;
+    $('#add-hint').textContent = `Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the ${cd ? 'case' : 'sleeve'}. Results show up as you type. Only ${item}s are listed, plus studio albums that aren't confirmed on ${WORDS[oneMedium()].noun} yet.`;
+    $('#small-records-field').hidden = cd;
+  }
+
   // A search result or discography line for an album you have shows the cover your record shows.
   const withOwnCover = (item, record) => (record ? { ...item, releaseId: record.releaseId, pressing: record.pressing, albumCover: record.albumCover } : item);
 
@@ -600,6 +859,8 @@
     fields.format.value = record.format;
     fields.notes.value = record.notes;
     fillGenreField(record);
+    $('#edit-heading').textContent = `Edit ${WORDS[S.mediumOf(record)].item}`;
+    $('#edit-details-sub').textContent = `Tracklist, ${WORDS[S.mediumOf(record)].release}, credits, photos`;
     delete $('#edit-cover').dataset.cover;
     const dialog = $('#edit-dialog');
     dialog.classList.remove('has-album');
@@ -659,6 +920,9 @@
   // The album's pressings in the picker: { items, done, controller }.
   let pressingLoad = null;
 
+  // The medium of the format chosen in the dialog, saved or not.
+  const draftMedium = () => S.mediumOf({ format: $('#edit-form').elements.format.value });
+
   function openVinylEditor(record) {
     vinylDraft = { releaseId: record.releaseId, pressing: record.pressing, vinyl: record.vinyl, albumCover: record.albumCover };
     stopPressingLoad();
@@ -669,19 +933,36 @@
     renderVinylEditor();
   }
 
-  const draftRecord = () => ({ ...store.get(editingId), ...vinylDraft });
+  // Switching the format to the other medium starts over with no pressing chosen, and back again
+  // brings the saved one back.
+  function onEditFormat() {
+    const record = store.get(editingId);
+    if (!record || draftMedium() === $('#edit-dialog').dataset.medium) return;
+    openVinylEditor(draftMedium() === S.mediumOf(record) ? record : { ...record, releaseId: null, pressing: null });
+  }
+
+  const draftRecord = () => ({ ...store.get(editingId), ...vinylDraft, format: $('#edit-form').elements.format.value });
 
   function pressingSummary(record) {
+    const { release } = WORDS[S.mediumOf(record)];
     const pressing = V.pressingOf(record);
-    if (pressing) return meta(pressing.about || 'Your pressing', pressing.note);
-    if (record.releaseId) return 'Your pressing, from its barcode';
-    if (record.releaseGroupId) return 'Pressing not chosen. The vinyl shows black unless you pick a color.';
-    return 'Add this album from search to choose its pressing.';
+    if (pressing) return meta(pressing.about || `Your ${release}`, pressing.note);
+    if (record.releaseId) return `Your ${release}, from its barcode`;
+    if (!record.releaseGroupId) return `Add this album from search to choose its ${release}.`;
+    return S.mediumOf(record) === 'cd' ? 'Edition not chosen.' : 'Pressing not chosen. The vinyl shows black unless you pick a color.';
   }
 
   function renderVinylEditor() {
     const record = draftRecord();
     const look = V.discLook(record);
+    const medium = S.mediumOf(record);
+    const cd = medium === 'cd';
+    $('#edit-dialog').dataset.medium = medium;
+    $('#vinyl-heading').textContent = cd ? 'Edition' : 'Vinyl';
+    $('#edit-pressing-btn').textContent = `Which ${WORDS[medium].release} do I have?`;
+    $('#pressing-filter').setAttribute('aria-label', `Filter ${WORDS[medium].release}s`);
+    $('#edit-disc').hidden = cd;
+    $('#vinyl-choice').hidden = cd;
     V.renderDisc($('#edit-disc'), look, record.id);
     $('#edit-pressing-summary').textContent = pressingSummary(record);
     renderCoverChoice(record);
@@ -714,7 +995,7 @@
     const option = (albumCover, label) => h('button', {
       type: 'button', class: 'toggle', 'aria-pressed': String(Boolean(record.albumCover) === albumCover), onclick: () => setDraftCover(albumCover),
     }, label);
-    choice.replaceChildren(option(false, "Use this pressing's cover"), option(true, 'Use the album cover'));
+    choice.replaceChildren(option(false, `Use this ${WORDS[S.mediumOf(record)].release}'s cover`), option(true, 'Use the album cover'));
   }
 
   function setDraftCover(albumCover) {
@@ -792,18 +1073,20 @@
     const controller = new AbortController();
     const load = { items: [], done: false, controller };
     pressingLoad = load;
-    setStatus('#pressing-status', 'Loading pressings from MusicBrainz…');
+    const medium = draftMedium();
+    const { release } = WORDS[medium];
+    setStatus('#pressing-status', `Loading ${release}s from MusicBrainz…`);
     renderPressingList();
     try {
       await mb.getPressings(groupId, (items, { loaded, total }) => {
         if (pressingLoad !== load) return;
         load.items = items;
-        if (loaded < total) setStatus('#pressing-status', `Loading pressings… read ${loaded} of ${total} releases.`);
+        if (loaded < total) setStatus('#pressing-status', `Loading ${release}s… read ${loaded} of ${total} releases.`);
         renderPressingList();
-      }, { signal: controller.signal });
+      }, { signal: controller.signal, medium });
       if (pressingLoad !== load) return;
       load.done = true;
-      setStatus('#pressing-status', load.items.length ? '' : 'MusicBrainz lists no vinyl pressing of this album.');
+      setStatus('#pressing-status', load.items.length ? '' : `MusicBrainz lists no ${WORDS[medium].noun} ${release} of this album.`);
     } catch (e) {
       if (e.name !== 'AbortError' && pressingLoad === load) setStatus('#pressing-status', e.message, 'error');
     } finally {
@@ -817,7 +1100,7 @@
     const list = $('#pressing-list');
     const words = S.fold($('#pressing-filter').value).split(/\s+/).filter(Boolean);
     const items = ((pressingLoad && pressingLoad.items) || [])
-      .map((item) => ({ item, facts: pressingFacts(item) }))
+      .map((item) => ({ item, facts: pressingFacts(item, draftMedium()) }))
       .filter(({ item, facts }) => {
         const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note}`);
         return words.every((word) => text.includes(word));
@@ -865,7 +1148,7 @@
   }
 
   function choosePressing(item) {
-    const facts = pressingFacts(item);
+    const facts = pressingFacts(item, draftMedium());
     // Keep the label photo and front cover already looked up for this pressing.
     const kept = vinylDraft.pressing && vinylDraft.pressing.id === item.id ? vinylDraft.pressing : null;
     vinylDraft.releaseId = item.id;
@@ -880,7 +1163,7 @@
       renderVinylEditor();
     };
     if (!('front' in vinylDraft.pressing)) releaseArt(item.id).then(({ front }) => keep({ front }), () => {});
-    if (!vinylDraft.pressing.label) readLabel(item.id, facts.colors[0]).then((label) => keep({ label }), () => {});
+    if (!vinylDraft.pressing.label && draftMedium() === 'vinyl') readLabel(item.id, facts.colors[0]).then((label) => keep({ label }), () => {});
   }
 
   // Disc photos in the picker load only for rows scrolled into view, three at a time.
@@ -978,6 +1261,7 @@
   let searchTimer = null;
   let searchController = null;
   let lastQuery = '';
+  let searchedMedium = null; // what lastQuery looked for
 
   function searchText() {
     return $('#search-form').elements.q.value.trim();
@@ -1013,25 +1297,33 @@
     if (searchController) searchController.abort();
     const controller = new AbortController();
     searchController = controller;
+    const medium = oneMedium();
+    searchedMedium = medium;
     // The previous results stay up until the new ones arrive, so the list doesn't flicker while typing.
     setStatus('#search-status', mb.looksLikeBarcode(text) ? 'Looking up that barcode…' : 'Searching…', 'busy');
     try {
-      const { results: found, artist, hiddenNonVinyl, hiddenSmall, discogs, discogsAnswered } = await mb.search(text, controller.signal, { small: smallRecords() });
+      const { results: found, artist, hiddenOther, hiddenSmall, discogs, discogsAnswered } = await mb.search(text, controller.signal, { small: smallRecords(), medium });
       if (controller !== searchController) return;
-      results = found;
+      // What a barcode is on, when it's not the medium you're adding: one tap adds it as that. Discogs
+      // can name something MusicBrainz has nothing under, and then its name is the result.
+      const named = discogs && `${discogs.title} by ${discogs.artist}`;
+      const other = [found[0], discogs].map((item) => item && item.medium).find((on) => on && on !== medium);
+      const asOther = other && `on ${WORDS[other].noun}. You can add it as ${other === 'cd' ? 'a CD' : 'vinyl'}.`;
+      results = other && !found.length ? [{ ...discogs, listed: true }] : found;
       resultArtist = artist;
       const barcode = mb.looksLikeBarcode(text);
-      const named = discogs && `${discogs.title} by ${discogs.artist}`;
       let note = '';
       if (!found.length && hiddenSmall) note = 'That barcode is for a 45 or a 10" record. Turn on "Include 45s and 10" records" to add it.';
-      else if (!found.length && hiddenNonVinyl) note = 'That barcode is for a CD or cassette, not a vinyl record.';
-      else if (discogs && !discogs.vinyl) note = `Discogs lists that barcode as ${named}, but not on vinyl. Check the numbers, or search by name. Data from Discogs.`;
-      else if (discogs && found.length) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}, so here are matches for that. Data from Discogs.`;
-      else if (discogs) note = `MusicBrainz doesn't list this pressing. Discogs says it's ${named}, so it's filled in below to add by hand. Data from Discogs.`;
+      else if (!found.length && hiddenOther) note = "That barcode is for a cassette or another format the app doesn't keep.";
+      else if (other && discogs) note = `Discogs lists that barcode as ${named}, ${asOther} Data from Discogs.`;
+      else if (other) note = `MusicBrainz lists that barcode ${asOther}`;
+      else if (discogs && !discogs.medium) note = `Discogs lists that barcode as ${named}, but not on vinyl or CD. Check the numbers, or search by name. Data from Discogs.`;
+      else if (discogs && found.length) note = `MusicBrainz doesn't list this ${WORDS[medium].release}. Discogs says it's ${named}, so here are matches for that. Data from Discogs.`;
+      else if (discogs) note = `MusicBrainz doesn't list this ${WORDS[medium].release}. Discogs says it's ${named}, so it's filled in below to add by hand. Data from Discogs.`;
       else if (barcode && discogsAnswered) note = 'Neither MusicBrainz nor Discogs knows this barcode. Check the numbers under the bars, or type the artist and album instead.';
       else if (barcode && !found.length) note = "MusicBrainz doesn't know this barcode. Check the numbers under the bars, or type the artist and album instead.";
-      else if (!found.length) note = 'No vinyl records found. Try fewer words, check the spelling, or add it by hand below.';
-      if (discogs && discogs.vinyl && !found.length) prefillManual(discogs);
+      else if (!found.length) note = `No ${medium === 'cd' ? 'CDs' : 'vinyl records'} found. Try fewer words, check the spelling, or add it by hand below.`;
+      if (discogs && discogs.medium === medium && !found.length) prefillManual(discogs);
       setStatus('#search-status', note);
       renderResults();
     } catch (e) {
@@ -1049,7 +1341,7 @@
         type: 'button',
         class: 'artist-link',
         onclick: () => {
-          location.hash = 'discography';
+          openDiscography(oneMedium());
           loadDiscography(artist);
         },
       },
@@ -1058,28 +1350,48 @@
       h('span', { class: 'artist-action' }, 'See all albums')));
   }
 
-  function renderResults() {
-    $('#search-results').replaceChildren(...(resultArtist ? [artistRow(resultArtist)] : []), ...results.map((result) => h('li', { class: 'result' },
-      cover(withOwnCover(result, store.findCopy(result)), 'sm'),
+  // A search result as a record to add.
+  const resultInput = (result) => ({
+    artist: result.artist,
+    title: result.title,
+    year: result.year,
+    format: result.formatHint || addFormat(result.medium),
+    artistId: result.artistId,
+    releaseGroupId: result.releaseGroupId,
+    releaseId: result.releaseId,
+  });
+
+  function resultRow(result) {
+    const input = resultInput(result);
+    const copy = store.findCopy(input);
+    return h('li', { class: 'result' },
+      cover(withOwnCover(result, copy), 'sm'),
       h('div', { class: 'result-text' },
         h('span', { class: 'record-title' }, result.title),
-        h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media, store.findWish(result) && 'On your wishlist')),
-        result.vinyl === false ? vinylNote(S.vinylKey(result.releaseGroupId, result.deluxe), result.title) : null),
-      store.findCopy(result)
+        h('span', { class: 'record-meta' }, meta(result.artist, result.year, typeLabel(result), result.media, store.findWish(input) && 'On your wishlist')),
+        result.listed ? null : confirmNote(S.releaseKey(result.releaseGroupId, result.deluxe, result.medium), result.title, result.medium)),
+      copy
         ? h('button', { type: 'button', disabled: true }, 'In collection')
-        : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, 'Add'))));
+        : h('button', { type: 'button', class: 'primary', onclick: () => addFromResult(result) }, result.medium === oneMedium() ? 'Add' : `Add as ${WORDS[result.medium].noun}`));
+  }
+
+  // Runs the search on the page again when it was for the other medium. Its results go straight away,
+  // since they'd be added as the wrong thing.
+  function searchAgain() {
+    const text = searchText();
+    if (!text || !lastQuery || searchedMedium === oneMedium()) return;
+    results = [];
+    renderResults();
+    lastQuery = '';
+    if (readyToSearch(text)) runSearch(text);
+  }
+
+  function renderResults() {
+    $('#search-results').replaceChildren(...(resultArtist ? [artistRow(resultArtist)] : []), ...results.map(resultRow));
   }
 
   function addFromResult(result) {
-    const record = addWithUndo({
-      artist: result.artist,
-      title: result.title,
-      year: result.year,
-      format: result.formatHint || $('#add-format').value,
-      artistId: result.artistId,
-      releaseGroupId: result.releaseGroupId,
-      releaseId: result.releaseId,
-    });
+    const record = addWithUndo(resultInput(result));
     // A barcode names the exact pressing, so its colors can be looked up straight away.
     if (record) fillPressing(record);
   }
@@ -1164,21 +1476,62 @@
 
   const recentPicks = [];
 
-  function renderRandomFilters() {
+  // The button names what it picks, and a pick the switch now leaves out goes.
+  function renderRandom() {
+    const records = shown(store.all());
+    const current = pickId && store.get(pickId);
+    if (current && !shown([current]).length) clearPick();
+    else if (current && Boolean(pickCase) !== (S.mediumOf(current) === 'cd')) showPick(current); // its format changed
+    if (pickCase && currentView() === 'random') showDisc(pickCase, current);
+    if (!pickId && $('#spin-stage').dataset.medium !== emptyMedium()) showBlank();
+    $('#spin-btn').textContent = pickId ? 'Pick another' : `Pick ${wordFor(records) === 'album' ? 'an' : 'a'} ${wordFor(records)}`;
     const select = $('#random-artist');
     const previous = select.value;
-    const artists = S.collectionArtists(store.all());
+    const artists = S.collectionArtists(records);
     select.replaceChildren(h('option', { value: '' }, 'Any artist'), ...artists.map((a) => h('option', { value: a.key }, a.name)));
     select.value = artists.some((a) => a.key === previous) ? previous : '';
   }
 
+  // The stage holds a sleeve and its record, or a CD's case.
+  function setStage(medium) {
+    const cd = medium === 'cd';
+    $('#spin-stage').dataset.medium = medium;
+    $('#spin-disc').hidden = cd;
+    $('#spin-sleeve').hidden = cd;
+    $('#spin-case').hidden = !cd;
+    if (pickCase) CD.stop(pickCase);
+    pickCase = null;
+    $('#spin-case').replaceChildren();
+  }
+
+  // Before the first pick: a blank sleeve, or a blank case when the switch says CD.
+  function showBlank() {
+    const blank = () => h('span', { class: 'sleeve-empty' }, '?');
+    setStage(emptyMedium());
+    $('#spin-sleeve').replaceChildren(blank());
+    if (emptyMedium() === 'vinyl') return;
+    const cd = CD.draw({});
+    CD.setArt(cd, blank());
+    $('#spin-case').append(cd);
+  }
+
+  function clearPick() {
+    pickId = null;
+    delete $('#spin-sleeve').dataset.cover;
+    V.renderDisc($('#spin-disc'), V.discLook({}), '');
+    $('#view-random .random-card').classList.remove('has-album');
+    $('#spin-stage').style.removeProperty('--label');
+    $('#spin-meta').replaceChildren(h('p', { class: 'muted' }, "Can't decide? Let your shelf choose."));
+    $('#random-details').hidden = true;
+  }
+
   function spin() {
-    const all = store.all();
+    const all = shown(store.all());
     const format = $('#random-format').value;
     const artistKey = $('#random-artist').value;
     const pool = all.filter((r) => (!format || r.format === format) && (!artistKey || S.normArtist(r.artist) === artistKey));
     if (!pool.length) {
-      setStatus('#random-status', all.length ? 'No records match those filters.' : 'Add some records first, then come back for a pick.', 'error');
+      setStatus('#random-status', all.length ? `No ${wordFor(all)}s match those filters.` : `Add some ${wordFor(all)}s first, then come back for a pick.`, 'error');
       return;
     }
     setStatus('#random-status', '');
@@ -1191,10 +1544,16 @@
   }
 
   let pickId = null;
+  let pickCase = null; // the case on the stage, when the pick is a CD
 
   function showPick(record) {
     const stage = $('#spin-stage');
     pickId = record.id;
+    setStage(S.mediumOf(record));
+    if (S.mediumOf(record) === 'cd') {
+      pickCase = CD.draw(record);
+      $('#spin-case').append(pickCase);
+    }
     paintPickDisc();
     fillPressing(record);
     delete $('#spin-sleeve').dataset.cover;
@@ -1202,10 +1561,14 @@
     stage.classList.remove('spinning');
     void stage.offsetWidth; // restart the animation
     stage.classList.add('spinning');
+    if (pickCase) {
+      showDisc(pickCase, record);
+      CD.open(pickCase);
+    }
     $('#spin-meta').replaceChildren(
       h('h2', { class: 'pick-title' }, record.title),
       h('p', { class: 'pick-artist' }, record.artist),
-      h('p', { class: 'pick-meta' }, meta(record.year, record.format)),
+      h('p', { class: 'pick-meta' }, meta(record.year, formatText(record))),
       ...(record.notes ? [h('p', { class: 'pick-notes' }, record.notes)] : []));
     $('#spin-btn').textContent = 'Pick another';
     $('#random-details').hidden = false;
@@ -1215,7 +1578,7 @@
   // label color, the label takes the cover's color through --label, which showPick sets.
   function paintPickDisc() {
     const record = pickId && store.get(pickId);
-    if (record) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
+    if (record && !pickCase) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
   }
 
   // The pick's sleeve, drawn again when the cover it shows changes, as when its pressing's own front
@@ -1231,7 +1594,8 @@
     const stage = $('#spin-stage');
     stage.style.setProperty('--label', labelColor(record));
     tintWithAlbum($('#view-random .random-card'), record, (color) => stage.style.setProperty('--label', color));
-    sleeve.replaceChildren(cover(record, 'lg'));
+    if (pickCase) paintCase(pickCase, record);
+    else sleeve.replaceChildren(cover(record, 'lg'));
   }
 
   // ---------- Record page ----------
@@ -1267,19 +1631,29 @@
 
   // What the page knows about the record on screen. art is the artwork's state: 'out' (the sleeve
   // with the disc out), 'cover' (the disc back in the sleeve) or 'disc' (the sleeve gone).
-  const detail = { id: null, key: undefined, art: 'out', creditsOpen: false, state: null, controller: null };
+  // caseArt is a CD's artwork button, kept while the page draws again so the case doesn't open twice.
+  const detail = { id: null, key: undefined, art: 'out', caseArt: null, creditsOpen: false, state: null, controller: null };
   const ART_NEXT = { out: 'cover', cover: 'disc', disc: 'out' };
-  const ART_LABELS = {
-    out: 'Artwork: the sleeve with the record out. Press to put the record back in the sleeve.',
-    cover: 'Artwork: the sleeve. Press to show the record on its own.',
-    disc: 'Artwork: the record. Press to show the sleeve and the record together.',
+  const artLabel = (record) => {
+    const [case_, disc] = S.mediumOf(record) === 'cd' ? ['case', 'disc'] : ['sleeve', 'record'];
+    return {
+      out: `Artwork: the ${case_} with the ${disc} out. Press to put the ${disc} back in the ${case_}.`,
+      cover: `Artwork: the ${case_}. Press to show the ${disc} on its own.`,
+      disc: `Artwork: the ${disc}. Press to show the ${case_} and the ${disc} together.`,
+    }[detail.art];
   };
 
   function leaveRecordPage() {
     stopDetails();
     detail.id = null;
     detail.key = undefined;
+    dropCase();
     $('#record-glow').hidden = true;
+  }
+
+  function dropCase() {
+    if (detail.caseArt) CD.stop(detail.caseArt);
+    detail.caseArt = null;
   }
 
   function stopDetails() {
@@ -1287,10 +1661,11 @@
     detail.controller = null;
   }
 
-  // The cache key: the record's pressing, or its album when no pressing is chosen.
+  // The cache key: the record's pressing, or its album when no pressing is chosen. An album's CDs and
+  // vinyl show different releases.
   function detailsKey(record) {
     if (record.releaseId) return `release:${record.releaseId}`;
-    if (record.releaseGroupId) return `group:${record.releaseGroupId}`;
+    if (record.releaseGroupId) return `group:${S.releaseKey(record.releaseGroupId, false, S.mediumOf(record))}`;
     return null;
   }
 
@@ -1319,9 +1694,10 @@
       let releaseId = record.releaseId;
       let pressings = null;
       if (!releaseId) {
-        const picked = await mb.pickAlbumRelease(record.releaseGroupId, { signal });
+        const picked = await (S.mediumOf(record) === 'cd' ? cdEditions(record.releaseGroupId) : mb.pickAlbumRelease(record.releaseGroupId, { signal }));
+        if (signal.aborted) return;
         releaseId = picked.releaseId;
-        pressings = picked.vinylCount;
+        pressings = picked.pressings;
       }
       const release = releaseId ? await mb.getReleaseDetails(releaseId, { signal }) : null;
       let photos = [];
@@ -1410,21 +1786,39 @@
   // The artwork: the sleeve with the disc out beside it. A tap puts the disc back in the sleeve, the
   // next one slides the sleeve away and leaves the disc, and the next brings both back.
   function recordArt(record) {
-    const disc = h('div', { class: 'art-disc vinyl-disc' }, h('div', { class: 'disc-spin' }, h('div', { class: 'disc-label' })));
-    V.renderDisc(disc, V.discLook(record), record.id);
-    const art = h('button', {
+    const button = (className, ...children) => h('button', {
       type: 'button',
-      class: 'record-art',
+      class: `record-art${className}`,
       id: 'record-art',
       'data-art': detail.art,
-      'aria-label': ART_LABELS[detail.art],
+      'aria-label': artLabel(record),
       onclick: (e) => {
         detail.art = ART_NEXT[detail.art];
+        if (detail.caseArt) CD.settle(detail.caseArt);
         e.currentTarget.dataset.art = detail.art;
-        e.currentTarget.setAttribute('aria-label', ART_LABELS[detail.art]);
+        e.currentTarget.setAttribute('aria-label', artLabel(record));
       },
-    }, disc, h('div', { class: 'art-sleeve' }, cover(record, 'lg')));
-    return art;
+    }, ...children);
+    if (S.mediumOf(record) === 'cd') return caseArt(record, button);
+    dropCase();
+    const disc = h('div', { class: 'art-disc vinyl-disc' }, h('div', { class: 'disc-spin' }, h('div', { class: 'disc-label' })));
+    V.renderDisc(disc, V.discLook(record), record.id);
+    return button('', disc, h('div', { class: 'art-sleeve' }, cover(record, 'lg')));
+  }
+
+  // A CD's case opens as its page does. The same one stays while the page fills in, and changes its
+  // cover in place when the edition's own is found.
+  function caseArt(record, button) {
+    if (!detail.caseArt) {
+      const cd = CD.draw(record);
+      detail.caseArt = button(' cd-art', cd);
+      paintCase(cd, record);
+      requestAnimationFrame(() => detail.caseArt && detail.caseArt.contains(cd) && CD.open(cd));
+    }
+    const cd = detail.caseArt.firstElementChild;
+    if (cd.dataset.cover !== (coverUrl(record, 500) || '')) paintCase(cd, record);
+    showDisc(cd, record);
+    return detail.caseArt;
   }
 
   // The vinyl as you'd describe it: the pressing's note, like "Blue marbled", or the color you picked.
@@ -1444,25 +1838,27 @@
     return value ? h('div', { class: 'fact' }, h('dt', {}, name), h('dd', {}, value)) : null;
   }
 
-  // Your pressing, as a list of facts to check against the sleeve.
+  // Your pressing, or a CD's edition, as a list of facts to check against the sleeve.
   function pressingCard(record, state) {
+    const { noun, release: word } = WORDS[S.mediumOf(record)];
+    const title = `Your ${word}`;
     const canChoose = Boolean(record.releaseGroupId);
     const change = canChoose
       ? h('button', { type: 'button', class: 'link small', id: 'record-change-pressing', onclick: () => choosePressingFor(record) }, record.releaseId ? 'Change' : 'Choose')
       : null;
-    const vinyl = factRow('Vinyl', vinylText(record));
+    const vinyl = S.mediumOf(record) === 'vinyl' ? factRow('Vinyl', vinylText(record)) : null;
     if (!record.releaseId) {
       const data = state.status === 'ready' ? state.data : null;
       const count = data && data.pressings;
       const why = !canChoose
-        ? 'Added by hand, so there is no pressing to show. Add the album from search to link it to MusicBrainz.'
-        : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, 'vinyl pressing')} of this album.` : ''}`;
-      return card('record-pressing', 'Your pressing', change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, vinyl));
+        ? `Added by hand, so there is no ${word} to show. Add the album from search to link it to MusicBrainz.`
+        : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, `${noun} ${word}`)} of this album.` : ''}`;
+      return card('record-pressing', title, change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, vinyl));
     }
-    if (state.status === 'loading') return card('record-pressing', 'Your pressing', change, placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, vinyl));
+    if (state.status === 'loading') return card('record-pressing', title, change, placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, vinyl));
     const release = state.status === 'ready' && state.data.release;
-    if (!release) return card('record-pressing', 'Your pressing', change, h('dl', { class: 'facts' }, factRow('Pressing', (V.pressingOf(record) || {}).about), vinyl));
-    return card('record-pressing', 'Your pressing', change, h('dl', { class: 'facts' },
+    if (!release) return card('record-pressing', title, change, h('dl', { class: 'facts' }, factRow(word.charAt(0).toUpperCase() + word.slice(1), (V.pressingOf(record) || {}).about), vinyl));
+    return card('record-pressing', title, change, h('dl', { class: 'facts' },
       factRow('Released', meta(releaseDate(release.date), countryName(release.country))),
       factRow('Label', release.label),
       factRow('Catalog no.', release.catalog),
@@ -1499,7 +1895,7 @@
     }
     const release = state.data.release;
     if (!release || !groups.length) return card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, 'MusicBrainz lists no tracks for this album yet.'));
-    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} pressing.`.replace(' · ', ' ')) : null;
+    const from = !record.releaseId ? h('p', { class: 'muted small tracks-from' }, `From the ${meta(mb.yearOf(release.date), countryName(release.country))} ${WORDS[S.mediumOf(record)].release}.`.replace(' · ', ' ')) : null;
     return card('record-tracks', 'Tracklist', null, from,
       h('div', { class: `sides${groups.length > 1 ? '' : ' one'}` }, groups.map((group) => h('section', { class: 'side', 'aria-label': group.label || 'Tracks' },
         group.label ? h('h3', { class: 'side-head' }, h('span', {}, group.label), h('span', { class: 'side-len' }, mb.duration(group.length))) : null,
@@ -1537,8 +1933,8 @@
 
   const PHOTO_NAMES = { Front: 'Front', Back: 'Back', Medium: 'Label', Booklet: 'Booklet', Liner: 'Inner sleeve', Tray: 'Tray', Obi: 'Obi', Spine: 'Spine', Sticker: 'Sticker', Poster: 'Poster', 'Matrix/Runout': 'Run-out' };
 
-  function photoCaption(photo) {
-    const name = PHOTO_NAMES[photo.types[0]] || photo.types[0] || 'Photo';
+  function photoCaption(photo, cd) {
+    const name = (cd && photo.types[0] === 'Medium' && 'Disc') || PHOTO_NAMES[photo.types[0]] || photo.types[0] || 'Photo';
     const comment = photo.comment.trim();
     return comment && comment.length <= 24 ? `${name}, ${comment.charAt(0).toLowerCase()}${comment.slice(1)}` : name;
   }
@@ -1548,12 +1944,13 @@
     const photos = (data && data.photos) || [];
     const release = data && data.release;
     if (!photos.length || !release) return null;
-    return card('record-photos', 'Sleeve and labels', h('span', { class: 'muted small' }, plural(photos.length, 'photo')),
+    const cd = S.mediumOf(record) === 'cd';
+    return card('record-photos', cd ? 'Case and disc' : 'Sleeve and labels', h('span', { class: 'muted small' }, plural(photos.length, 'photo')),
       h('ul', { class: 'photo-row' }, photos.map((photo) => h('li', {},
-        h('a', { href: mb.releaseImageUrl(release.id, photo.id, 1200), target: '_blank', rel: 'noopener', 'aria-label': `${photoCaption(photo)}, opens large` },
+        h('a', { href: mb.releaseImageUrl(release.id, photo.id, 1200), target: '_blank', rel: 'noopener', 'aria-label': `${photoCaption(photo, cd)}, opens large` },
           h('img', { src: mb.releaseImageUrl(release.id, photo.id, 250), alt: '', loading: 'lazy', decoding: 'async' })),
-        h('span', { class: 'photo-caption' }, photoCaption(photo))))),
-      record.releaseId ? null : h('p', { class: 'muted small' }, 'Photos of the pressing the tracklist is from.'));
+        h('span', { class: 'photo-caption' }, photoCaption(photo, cd))))),
+      record.releaseId ? null : h('p', { class: 'muted small' }, `Photos of the ${WORDS[S.mediumOf(record)].release} the tracklist is from.`));
   }
 
   // One line of links out: "More on Discogs, Wikipedia and MusicBrainz."
@@ -1615,16 +2012,16 @@
   }
 
   function wishToCollection(wish) {
-    addWithUndo({ ...wish, addedAt: null, format: $('#add-format').value });
+    addWithUndo({ ...wish, addedAt: null, format: addFormat(S.mediumOf(wish)) });
   }
 
   function openArtist(record) {
     const inCollection = S.collectionArtists(store.all()).some((a) => a.key === S.normArtist(record.artist));
     if (inCollection || !record.artistId) {
-      goToDiscography(record.artist);
+      goToDiscography(record);
       return;
     }
-    location.hash = 'discography';
+    openDiscography(S.mediumOf(record));
     loadDiscography({ id: record.artistId, name: record.artist });
   }
 
@@ -1648,6 +2045,7 @@
     if (entering || detail.id !== id) {
       detail.id = id;
       detail.art = 'out';
+      dropCase();
       detail.creditsOpen = false;
       detail.key = undefined;
       if (!isWish) fillPressing(record);
@@ -1701,10 +2099,12 @@
 
   // ---------- Pressings ----------
 
-  // What a pressing's own text says about its vinyl, kept with the record.
-  function pressingFacts(pressing) {
+  // What a pressing's own text says about its vinyl, kept with the record. A CD's text has no vinyl
+  // color in it, so it's kept as it is, like "2011 remaster".
+  function pressingFacts(pressing, medium) {
     const about = meta(mb.yearOf(pressing.date), pressing.country, pressing.labels);
-    return { id: pressing.id, ...V.pressingVinyl(pressing), about, label: null };
+    const look = medium === 'cd' ? { colors: [], pattern: null, note: pressing.disambiguation } : V.pressingVinyl(pressing);
+    return { id: pressing.id, ...look, about, label: null };
   }
 
   // Each release's disc photo and front cover ids, { disc, front }, so the picker, the label lookup
@@ -1734,41 +2134,49 @@
   async function readLabel(releaseId, vinylColor) {
     const image = (await releaseArt(releaseId)).disc;
     if (!image) return { image: null, crop: null, color: null };
-    const img = await loadImage(V.labelPhotoUrl(releaseId, image));
+    const pixels = pixelsOf(await loadImage(V.labelPhotoUrl(releaseId, image)));
+    if (!pixels) return { image, crop: null, color: null };
+    const found = V.analyzeLabelPhoto(pixels, { vinylColor });
+    return { image, crop: found.crop, color: found.color };
+  }
+
+  // A loaded image's pixels, or null when the browser won't let the page read them.
+  function pixelsOf(img) {
     try {
       const canvas = document.createElement('canvas');
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0);
-      const found = V.analyzeLabelPhoto(ctx.getImageData(0, 0, canvas.width, canvas.height), { vinylColor });
-      return { image, crop: found.crop, color: found.color };
+      return ctx.getImageData(0, 0, canvas.width, canvas.height);
     } catch (e) {
-      return { image, crop: null, color: null };
+      return null;
     }
   }
 
   /*
    * Looks up a record's pressing in the background, when it's known and hasn't been looked up: its
    * vinyl color from MusicBrainz, then its own front cover and its label from the Cover Art Archive's
-   * one list of the release's images. Each part is kept with the record once found. A pressing chosen
-   * before the app kept front covers gets its front the same way. A failed lookup is tried again the
-   * next time the record shows.
+   * one list of the release's images. A CD has no label to look for. Each part is kept with the
+   * record once found. A pressing chosen before the app kept front covers gets its front the same way.
+   * A failed lookup is tried again the next time the record shows.
    */
   const filling = new Set();
   async function fillPressing(record) {
     if (!record.releaseId || filling.has(record.id)) return;
+    const medium = S.mediumOf(record);
     let pressing = V.pressingOf(record);
-    if (pressing && pressing.label && 'front' in pressing) return;
+    if (pressing && (pressing.label || medium === 'cd') && 'front' in pressing) return;
     filling.add(record.id);
     try {
       if (!pressing) {
-        pressing = pressingFacts(await mb.getPressing(record.releaseId));
+        pressing = pressingFacts(await mb.getPressing(record.releaseId), medium);
         store.setPressing(record.id, pressing);
       }
       const { front } = await releaseArt(record.releaseId);
       pressing = { ...pressing, front };
       store.setPressing(record.id, pressing);
+      if (medium === 'cd') return;
       const label = pressing.label || await readLabel(record.releaseId, pressing.colors[0]);
       store.setPressing(record.id, { ...pressing, label });
     } catch (e) {
@@ -1780,8 +2188,8 @@
 
   // ---------- Discography ----------
 
-  // { artist: { id, name }, groups, total, truncated, vinylComplete, allGroups, fetchedAt, loading }.
-  // loading is true until every release has been checked for vinyl.
+  // { artist: { id, name }, groups, total, truncated, releasesComplete, allGroups, fetchedAt, loading }.
+  // loading is true until every release has been checked for its formats.
   let disco = null;
   let discoToken = 0;
   let discoLoad = null; // stops the requests under way for the artist on screen
@@ -1800,14 +2208,17 @@
     const artists = S.collectionArtists(store.all());
     select.replaceChildren(
       h('option', { value: '' }, artists.length ? 'Choose an artist' : 'No artists yet'),
-      ...artists.map((a) => h('option', { value: a.key }, `${a.name} (${a.records.length})`)));
+      ...artists.map((a) => {
+        const owned = ofMedium(a.records, oneMedium()).length;
+        return h('option', { value: a.key }, owned ? `${a.name} (${owned})` : a.name);
+      }));
     select.value = artists.some((a) => a.key === previous) ? previous : '';
     select.disabled = !artists.length;
   }
 
-  function goToDiscography(name) {
-    location.hash = 'discography';
-    openCollectionArtist(name);
+  function goToDiscography(record) {
+    openDiscography(S.mediumOf(record));
+    openCollectionArtist(record.artist);
   }
 
   function mostCommon(values) {
@@ -1910,6 +2321,7 @@
     $('#disco-panel').setAttribute('aria-busy', 'false');
   }
 
+
   /*
    * A saved copy shows at once. Once it's a week old, or on Refresh, a new copy loads behind it and
    * takes its place when complete. Without one, the studio albums show after the first request and
@@ -1935,7 +2347,7 @@
         return;
       }
       showDiscography({ name: artist.name, ...progress.discography, fetchedAt: Date.now() }, artist, true);
-      discoStatus(progress.step === 'groups' ? 'Loading the rest of the discography' : 'Checking which releases came out on vinyl', progress);
+      discoStatus(progress.step === 'groups' ? 'Loading the rest of the discography' : `Checking which releases came out on ${WORDS[oneMedium()].noun}`, progress);
     };
     if (saved) {
       setStatus('#artist-status', 'Checking MusicBrainz for changes…', 'busy');
@@ -1957,7 +2369,7 @@
     loadAllGroups();
   }
 
-  // With Vinyl only off, the list also shows albums, EPs and singles that have no official release,
+  // With Vinyl only or CD only off, the list also shows albums, EPs and singles that have no official release,
   // mostly bootlegs. They're fetched the first time they're needed and kept with the discography.
   async function loadAllGroups() {
     if (!disco || disco.loading || disco.allGroups || store.getPref('vinylOnly', true) || discoLoad) return;
@@ -1993,29 +2405,30 @@
   function renderDiscography() {
     if (!disco) return;
     const enabled = enabledCategories();
-    const vinylOnly = store.getPref('vinylOnly', true);
-    const { items, unmatched } = S.compareDiscography(disco.groups, store.all(), disco.artist);
+    const medium = oneMedium();
+    const mediumOnly = store.getPref('vinylOnly', true);
+    const { items, unmatched } = S.compareDiscography(disco.groups, store.all(), disco.artist, medium);
 
     // Records you own always count. With "Vinyl only" on, a missing one needs an LP or 12" pressing on
-    // MusicBrainz, or a 45 or 10" one when those are turned on. Studio albums are the exception: they
-    // show even without one, marked "Vinyl not confirmed", because MusicBrainz is often missing the
-    // vinyl pressings of albums that have them. Deluxe editions still need one (many are digital only).
-    // A release you've confirmed, or own on vinyl, counts as having one. Until every release has
-    // been checked, no line says "Vinyl not confirmed".
+    // MusicBrainz, or a 45 or 10" one when those are turned on, and with "CD only" a CD. Studio albums
+    // are the exception: they show even without one, marked "Vinyl not confirmed", because MusicBrainz
+    // is often missing the vinyl pressings of albums that have them. Deluxe editions still need one
+    // (many are digital only). A release you've confirmed, or own on the medium, counts as having one.
+    // Until every release has been checked, no line says "Vinyl not confirmed".
     const small = smallRecords();
-    const listedOnVinyl = (item) => item.vinyl || (small && item.small);
-    const onVinyl = (item) => listedOnVinyl(item) || store.isVinylConfirmed(item.key);
+    const listed = (item) => item.listed || (small && item.small);
+    const onMedium = (item) => listed(item) || store.isConfirmed(item.key);
     const studioAlbum = (item) => item.edition === 'standard' && S.categoryOf(item.group) === 'album';
-    const eligible = items.filter((item) => !vinylOnly || item.records.length || onVinyl(item) || studioAlbum(item));
+    const eligible = items.filter((item) => !mediumOnly || item.records.length || onMedium(item) || studioAlbum(item));
     const countIn = (key) => eligible.filter((item) => S.categoryOf(item.group) === key).length;
 
     $('#disco-filters').replaceChildren(
       h('label', { class: 'toggle' },
-        h('input', { type: 'checkbox', checked: vinylOnly, onchange: (e) => { store.setPref('vinylOnly', e.target.checked); renderDiscography(); loadAllGroups(); } }),
-        'Vinyl only'),
-      h('label', { class: 'toggle' },
+        h('input', { type: 'checkbox', checked: mediumOnly, onchange: (e) => { store.setPref('vinylOnly', e.target.checked); renderDiscography(); loadAllGroups(); } }),
+        `${WORDS[medium].name} only`),
+      ...(medium === 'vinyl' ? [h('label', { class: 'toggle' },
         h('input', { type: 'checkbox', checked: small, onchange: (e) => setSmallRecords(e.target.checked) }),
-        '45s and 10"'),
+        '45s and 10"')] : []),
       h('span', { class: 'toggle-divider', 'aria-hidden': 'true' }),
       ...S.CATEGORIES.filter((category) => countIn(category.key)).map((category) => h('label', { class: 'toggle' },
         h('input', { type: 'checkbox', checked: enabled.has(category.key), onchange: (e) => toggleCategory(category.key, e.target.checked) }),
@@ -2036,7 +2449,7 @@
     if (!visible.length) {
       if (disco.loading) progress = 'Loading…';
       else if (!disco.groups.length) progress = 'MusicBrainz lists no releases for this artist yet.';
-      else if (vinylOnly && !eligible.length) progress = 'MusicBrainz lists no vinyl releases for this artist. Turn off Vinyl only to see everything.';
+      else if (mediumOnly && !eligible.length) progress = `MusicBrainz lists no ${medium === 'cd' ? 'CDs' : 'vinyl releases'} for this artist. Turn off ${WORDS[medium].name} only to see everything.`;
       else progress = 'Nothing of these types. Turn on another type below.';
     }
     $('#disco-name').textContent = disco.artist.name;
@@ -2045,7 +2458,7 @@
     $('#disco-updated').textContent = meta(
       !disco.loading && `Updated ${ago(disco.fetchedAt)}`,
       disco.truncated && `Showing the first ${disco.groups.length} of ${disco.total} releases`,
-      disco.vinylComplete === false && 'This artist has a huge number of releases, so a few may be missed');
+      disco.releasesComplete === false && 'This artist has a huge number of releases, so a few may be missed');
 
     const itemCover = (item) => cover(withOwnCover({ releaseGroupId: item.group.id, artist: disco.artist.name, title: item.title }, item.records[0]), 'sm');
 
@@ -2059,12 +2472,12 @@
         h('div', { class: 'result-text' },
           h('span', { class: 'record-title' }, item.title),
           h('span', { class: 'record-meta' }, meta(mb.yearOf(item.date), typeLabel(item.group))),
-          listedOnVinyl(item) || disco.loading ? null : vinylNote(item.key, item.title, item.small ? 'Only on 45 or 10"' : 'Vinyl not confirmed')),
+          listed(item) || disco.loading ? null : confirmNote(item.key, item.title, medium, item.small ? 'Only on 45 or 10"' : undefined)),
         h('div', { class: 'actions' },
           wish
             ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'On wishlist')
             : h('button', { type: 'button', class: 'small', onclick: () => wishWithUndo(input) }, 'Wishlist'),
-          h('button', { type: 'button', class: 'small', onclick: () => addWithUndo({ ...input, format: $('#add-format').value }) }, 'Got it')));
+          h('button', { type: 'button', class: 'small', onclick: () => addWithUndo({ ...input, format: addFormat(medium) }) }, 'Got it')));
     }));
     const missingEmpty = $('#disco-missing-empty');
     missingEmpty.hidden = missing.length > 0 || !visible.length;
@@ -2091,6 +2504,7 @@
       title: item.title,
       year: mb.yearOf(item.date),
       releaseGroupId: item.group.id,
+      format: S.FORMATS[oneMedium()][0],
     };
   }
 
@@ -2115,8 +2529,9 @@
 
   /*
    * The collection drawn as a colored record: one wedge per genre, artist or decade, from the label
-   * to the rim, with grooves pressed over them. The list beside it says the same in words, so no
-   * group is told apart by color alone. Tapping a wedge or its row selects it; tapping it again clears.
+   * to the rim, with grooves pressed over them. With only CDs it's a silver disc instead, with the
+   * wedges printed on it. The list beside it says the same in words, so no group is told apart by
+   * color alone. Tapping a wedge or its row selects it; tapping it again clears.
    */
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const CHART_SIZE = 320;
@@ -2130,6 +2545,7 @@
   let statsHovered = null;
   let statsMissingOpen = false;
   let statsGroups = [];
+  let statsWord = 'record'; // what the chart counts
   const statsBy = () => {
     const by = store.getPref('statsBy', 'genre');
     return Alexandria.stats.VIEWS.includes(by) ? by : 'genre';
@@ -2158,15 +2574,17 @@
   const sliceColor = (group, index) => (group.other ? 'var(--chart-other)' : `var(--chart-${index + 1})`);
 
   const percentWords = (group) => (Alexandria.stats.percentText(group) === '<1%' ? 'less than 1 percent' : `${group.percent} percent`);
-  const groupLabel = (group) => `${group.name}, ${plural(group.count, 'record')}, ${percentWords(group)}`;
+  const groupLabel = (group) => `${group.name}, ${plural(group.count, statsWord)}, ${percentWords(group)}`;
   // What the label in the middle calls a group: short enough to fit.
   function centerName(group, by) {
     const name = group.other && by === 'artist' ? 'Everyone else' : group.name;
     return name.length > 14 ? `${name.slice(0, 13).trim()}…` : name;
   }
 
-  function statsChart(result) {
+  function statsChart(result, cd) {
     const c = CHART_SIZE / 2;
+    // A CD's print leaves its silver showing at the rim and around the middle.
+    const [inner, outer] = cd ? [CHART_LABEL + 5, CHART_RIM - 7] : [CHART_LABEL, CHART_RIM];
     let angle = 0;
     const wedges = result.groups.map((group, index) => {
       const span = group.share * 2 * Math.PI;
@@ -2176,7 +2594,7 @@
       const out = `translate(${(SLICE_OUT * Math.sin(middle)).toFixed(2)}px, ${(-SLICE_OUT * Math.cos(middle)).toFixed(2)}px)`;
       return svg('path', {
         class: 'slice',
-        d: sector(CHART_LABEL, CHART_RIM, a0, Math.max(a0 + 0.002, a1)),
+        d: sector(inner, outer, a0, Math.max(a0 + 0.002, a1)),
         style: `--slice: ${sliceColor(group, index)}; --out: ${out}`,
         'data-key': group.key,
         tabindex: '0',
@@ -2192,9 +2610,20 @@
         onpointerleave: (e) => hoverGroup(e, null),
       });
     });
+    const label = svg('g', { class: 'chart-label', 'aria-hidden': 'true' },
+      svg('circle', { cx: c, cy: c, r: CHART_LABEL - 2 }),
+      svg('text', { class: 'chart-big', x: c, y: c - 2, 'text-anchor': 'middle' }),
+      svg('text', { class: 'chart-small', x: c, y: c + CHART_SIZE * 0.06, 'text-anchor': 'middle' }),
+      cd ? null : svg('circle', { class: 'chart-hole', cx: c, cy: c + CHART_SIZE * 0.095, r: 2.2 }));
+    const box = { viewBox: `0 0 ${CHART_SIZE} ${CHART_SIZE}`, role: 'group', 'aria-label': `Your ${statsWord}s by ${result.view}` };
+    if (cd) {
+      return h('div', { class: 'stats-cd' },
+        svg('svg', { class: 'stats-chart', ...box }, svg('g', { class: 'slices' }, wedges), label),
+        h('div', { class: 'stats-cd-light', 'aria-hidden': 'true' }));
+    }
     const grooves = [];
     for (let r = CHART_LABEL + 6; r < CHART_RIM - 3; r += 4.2) grooves.push(svg('circle', { cx: c, cy: c, r: r.toFixed(1) }));
-    return svg('svg', { class: 'stats-chart', viewBox: `0 0 ${CHART_SIZE} ${CHART_SIZE}`, role: 'group', 'aria-label': `Records by ${result.view}` },
+    return svg('svg', { class: 'stats-chart', ...box },
       svg('defs', {}, svg('linearGradient', { id: 'stats-sheen', x1: '0', y1: '0', x2: '1', y2: '1' },
         svg('stop', { offset: '0', 'stop-color': '#fff', 'stop-opacity': '0' }),
         svg('stop', { offset: '.5', 'stop-color': '#fff', 'stop-opacity': '.03' }),
@@ -2205,11 +2634,7 @@
       svg('g', { class: 'chart-sheen', 'aria-hidden': 'true' },
         svg('path', { d: sector(CHART_LABEL, CHART_RIM, -1.1, -0.35) }),
         svg('path', { d: sector(CHART_LABEL, CHART_RIM, 2.05, 2.8) })),
-      svg('g', { class: 'chart-label', 'aria-hidden': 'true' },
-        svg('circle', { cx: c, cy: c, r: CHART_LABEL - 2 }),
-        svg('text', { class: 'chart-big', x: c, y: c - 2, 'text-anchor': 'middle' }),
-        svg('text', { class: 'chart-small', x: c, y: c + CHART_SIZE * 0.06, 'text-anchor': 'middle' }),
-        svg('circle', { class: 'chart-hole', cx: c, cy: c + CHART_SIZE * 0.095, r: 2.2 })));
+      label);
   }
 
   function statsRow(group, index) {
@@ -2235,7 +2660,7 @@
     const missing = result.missing;
     if (!missing.length || !STATS_MISSING[result.view]) return null;
     const what = STATS_MISSING[result.view];
-    const line = `${plural(missing.length, 'record')} ${missing.length === 1 ? 'has' : 'have'} ${what} yet`;
+    const line = `${countOf(missing)} ${missing.length === 1 ? 'has' : 'have'} ${what} yet`;
     const list = [...missing].sort(SORTS.artist);
     return h('div', { class: 'stats-missing' },
       h('button', {
@@ -2254,8 +2679,9 @@
   }
 
   function renderStats() {
-    const records = store.all();
+    const records = shown(store.all());
     const by = statsBy();
+    statsWord = wordFor(records);
     for (const button of document.querySelectorAll('#stats-switch button')) button.setAttribute('aria-pressed', String(button.dataset.by === by));
     $('#stats-switch').hidden = !records.length;
     const body = $('#stats-body');
@@ -2266,8 +2692,8 @@
       statsGroups = [];
       body.replaceChildren(h('div', { class: 'empty' },
         h('h2', {}, 'Nothing to count yet'),
-        h('p', { class: 'muted' }, 'Add records to your collection and they show up here.'),
-        h('a', { class: 'button primary', href: '#add' }, 'Add a record')));
+        h('p', { class: 'muted' }, `Add ${statsWord}s to your collection and they show up here.`),
+        h('a', { class: 'button primary', href: '#add' }, `Add a ${statsWord}`)));
       return;
     }
     const result = Alexandria.stats.group(records, by);
@@ -2277,18 +2703,19 @@
     const totals = Alexandria.stats.totals(records);
     const fact = (n, word) => h('div', { class: 'stats-fact' }, h('b', {}, n), h('span', {}, word));
     const chart = result.counted
-      ? h('div', { class: 'stats-chart-wrap' }, statsChart(result))
-      : h('p', { class: 'muted center stats-none' }, by === 'genre' ? 'None of your records has a genre yet.' : 'None of your records has a year yet.');
+      ? h('div', { class: 'stats-chart-wrap' }, statsChart(result, chosen === 'cd'))
+      : h('p', { class: 'muted center stats-none' }, `None of your ${statsWord}s has a ${by === 'genre' ? 'genre' : 'year'} yet.`);
     body.replaceChildren(h('div', { class: 'stats-layout' },
       h('div', { class: 'card stats-chart-card' },
         chart,
+        mediaOf(records).length > 1 ? h('p', { class: 'stats-split' }, countEach(records)) : null,
         result.counted ? h('p', { class: 'stats-tip muted small', id: 'stats-tip', 'aria-live': 'polite' }) : null),
       h('div', { class: 'stats-side' },
         h('div', { class: 'card stats-list-card' },
-          result.counted ? h('ul', { class: 'stats-list', 'aria-label': `Records by ${by}` }, result.groups.map((g, i) => statsRow(g, i))) : null,
+          result.counted ? h('ul', { class: 'stats-list', 'aria-label': `Your ${statsWord}s by ${by}` }, result.groups.map((g, i) => statsRow(g, i))) : null,
           statsMissing(result)),
         h('div', { class: 'stats-facts' },
-          fact(totals.records, totals.records === 1 ? 'record' : 'records'),
+          fact(totals.records, totals.records === 1 ? statsWord : `${statsWord}s`),
           fact(totals.artists, totals.artists === 1 ? 'artist' : 'artists'),
           fact(totals.genres, totals.genres === 1 ? 'genre' : 'genres')))));
     paintStats();
@@ -2314,9 +2741,9 @@
     if (!big) return;
     const counted = statsGroups.reduce((sum, g) => sum + g.count, 0);
     big.textContent = group ? Alexandria.stats.percentText(group) : counted;
-    body.querySelector('.chart-small').textContent = group ? `${centerName(group, statsBy())} · ${group.count}` : counted === 1 ? 'record' : 'records';
+    body.querySelector('.chart-small').textContent = group ? `${centerName(group, statsBy())} · ${group.count}` : counted === 1 ? statsWord : `${statsWord}s`;
     const selected = statsGroups.find((g) => g.key === statsSelected);
-    $('#stats-tip').textContent = selected ? `${selected.name} is selected. Tap it again to clear` : 'Tap a slice or a row to see it on the record';
+    $('#stats-tip').textContent = selected ? `${selected.name} is selected. Tap it again to clear` : `Tap a slice or a row to see it on the ${chosen === 'cd' ? 'disc' : 'record'}`;
   }
 
   function selectGroup(key) {
@@ -2596,7 +3023,7 @@
 
   function openImport() {
     $('#import-form').reset();
-    $('#import-format').value = $('#add-format').value;
+    $('#import-format').value = addFormat(oneMedium());
     chooseImportSource(null);
     const dialog = $('#import-dialog');
     dialog.returnValue = '';
@@ -2612,7 +3039,7 @@
     $('#import-format-field').hidden = Boolean(next) && next.kind === 'backup'; // a backup's records keep their own formats
     $('#import-summary').replaceChildren(...summary);
     $('#import-submit').disabled = !next;
-    $('#import-submit').textContent = !next ? 'Add records' : next.kind === 'backup' ? 'Import backup' : `Add ${plural(next.items.length, 'record')}`;
+    $('#import-submit').textContent = !next ? 'Add records' : next.kind === 'backup' ? 'Import backup' : `Add ${countEach(next.items)}`;
   }
 
   // Says what the import will do, as text is typed, pasted or loaded from a file.
@@ -2621,9 +3048,11 @@
       showImport(null, [importProblem(h('p', {}, chosenFile.problem))]);
       return;
     }
+    // Records whose format the import doesn't name get this one.
+    const format = $('#import-format').value;
     let read;
     try {
-      read = S.readImport(chosenFile ? chosenFile.content : $('#import-form').elements.text.value);
+      read = S.readImport(chosenFile ? chosenFile.content : $('#import-form').elements.text.value, S.mediumOf({ format }));
     } catch (e) {
       showImport(null, [importProblem(h('p', {}, e.message))]);
       return;
@@ -2631,33 +3060,34 @@
     if (read.kind === 'backup') {
       const wishes = read.wishlist.length ? ` and ${read.wishlist.length} on your wishlist` : '';
       showImport(read.records.length || read.wishlist.length ? read : null, [
-        h('p', { class: 'import-count' }, `An Alexandria backup with ${plural(read.records.length, 'record')}${wishes}.`),
+        h('p', { class: 'import-count' }, `An Alexandria backup with ${countEach(read.records)}${wishes}.`),
         h('p', { class: 'muted small' }, 'Albums you already have are skipped.'),
       ]);
       return;
     }
 
     const unit = read.kind === 'table' ? 'row' : 'line';
-    const items = store.notInCollection(read.items);
-    const owned = read.items.length - items.length;
+    const named = read.items.map((item) => ({ ...item, format: item.format || format }));
+    const items = store.notInCollection(named);
+    const owned = named.filter((item) => !items.includes(item));
     const notes = [];
     if (read.kind === 'table') {
       const from = read.app ? ` of this ${read.app} export` : '';
       notes.push(`Read the ${columnNames(read.columns)}${from}${read.ignored.length ? ` and left out the ${columnNames(read.ignored)}` : ''}.`);
     }
-    if (owned) notes.push(`${plural(owned, 'record')} already in your collection ${owned === 1 ? 'is' : 'are'} skipped.`);
-    if (read.merged) notes.push(`${plural(read.merged, unit)} named an album already on the list, so ${read.merged === 1 ? 'it was' : 'they were'} combined into one record with a note like "2 copies".`);
+    if (owned.length) notes.push(`${countEach(owned)} already in your collection ${owned.length === 1 ? 'is' : 'are'} skipped.`);
+    if (read.merged) notes.push(`${plural(read.merged, unit)} named an album already on the list, so ${read.merged === 1 ? 'it was' : 'they were'} combined into one with a note like "2 copies".`);
     const summary = [];
-    if (items.length) summary.push(h('p', { class: 'import-count' }, `${plural(items.length, 'record')} to add.`));
+    if (items.length) summary.push(h('p', { class: 'import-count' }, `${countEach(items)} to add.`));
     if (notes.length) summary.push(h('p', { class: 'muted small' }, notes.join(' ')));
     const rowList = (className, message, rows) => h('div', { class: className },
       h('p', {}, message),
       h('ul', {}, rows.slice(0, 5).map((row) => h('li', {}, row))),
       rows.length > 5 ? h('p', { class: 'small' }, `and ${rows.length - 5} more`) : null);
     const leftOut = (n) => `so ${n === 1 ? "it's" : "they're"} left out.`;
-    if (read.kind === 'table' && read.notVinyl.length) {
-      const n = read.notVinyl.length;
-      summary.push(rowList('import-note', `${plural(n, 'row')} ${n === 1 ? 'is a CD or cassette' : 'are CDs or cassettes'}, ${leftOut(n)}`, read.notVinyl));
+    if (read.kind === 'table' && read.cassettes.length) {
+      const n = read.cassettes.length;
+      summary.push(rowList('import-note', `${plural(n, 'row')} ${n === 1 ? 'is a cassette' : 'are cassettes'}, ${leftOut(n)}`, read.cassettes));
     }
     if (read.unreadable.length) {
       const n = read.unreadable.length;
@@ -2695,8 +3125,9 @@
   }
 
   function importBackup(backup) {
-    const { added, skipped, wishes } = store.importBackup(backup);
-    let message = `Imported ${plural(added, 'record')}`;
+    const before = new Set(store.all().map((record) => record.id));
+    const { skipped, wishes } = store.importBackup(backup);
+    let message = `Imported ${countEach(store.all().filter((record) => !before.has(record.id)))}`;
     if (wishes) message += ` and ${wishes} for your wishlist`;
     if (skipped) message += `. Skipped ${skipped} already here or incomplete.`;
     toast(message);
@@ -2704,12 +3135,11 @@
 
   // Adds the records straight away, then looks each one up on MusicBrainz in the background.
   function importRecords(items) {
-    const format = $('#import-format').value;
-    const inputs = items.map((item) => ({ ...item, format: item.format || format, pendingLookup: true }));
+    const inputs = items.map((item) => ({ ...item, pendingLookup: true }));
     const wishesBefore = store.wishlist();
     const { added } = store.addMany(inputs);
     if (!added.length) {
-      toast('Those records are already in your collection.');
+      toast('Those are already in your collection.');
       return;
     }
     const kept = new Set(store.wishlist().map((wish) => wish.id));
@@ -2718,7 +3148,7 @@
     for (const record of added) if (!lookupSession.ids.includes(record.id)) lookupSession.ids.push(record.id);
     saveLookupSession();
     if (currentRoute() !== 'collection') location.hash = '#collection';
-    toast(`Added ${plural(added.length, 'record')}`, {
+    toast(`Added ${countEach(added)}`, {
       label: 'Undo',
       run: () => {
         store.removeMany(added.map((record) => record.id));
@@ -2829,7 +3259,7 @@
         h('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Records looked up', 'aria-valuemin': '0', 'aria-valuemax': String(ids.length), 'aria-valuenow': String(done) }, bar),
         paused
           ? h('div', { class: 'lookup-row' },
-            h('p', { class: 'muted small' }, `${lookup.error} ${plural(pending.length, 'record')} still to look up.`),
+            h('p', { class: 'muted small' }, `${lookup.error} ${countOf(pending.map((id) => records.get(id)))} still to look up.`),
             h('button', { type: 'button', onclick: runLookups }, 'Try again'))
           : h('p', { class: 'muted small' }, 'About a second per record. You can keep using the app meanwhile.'));
       return;
@@ -2837,10 +3267,11 @@
 
     const unmatched = lookupSession.unmatched.map((id) => records.get(id)).filter((record) => record && !record.releaseGroupId);
     const matched = ids.length - unmatched.length;
+    const word = wordFor(ids.map((id) => records.get(id)));
     const dismiss = h('button', { type: 'button', class: 'link small', onclick: dismissLookup }, 'Dismiss');
     if (!unmatched.length) {
       panel.replaceChildren(h('div', { class: 'lookup-row' },
-        h('p', { class: 'lookup-head' }, ids.length === 1 ? 'Found your imported record on MusicBrainz.' : `Found all ${ids.length} imported records on MusicBrainz.`),
+        h('p', { class: 'lookup-head' }, ids.length === 1 ? `Found your imported ${word} on MusicBrainz.` : `Found all ${ids.length} imported ${word}s on MusicBrainz.`),
         dismiss));
       return;
     }
@@ -2851,13 +3282,12 @@
     list.open = lookupListOpen;
     panel.replaceChildren(
       h('div', { class: 'lookup-row' },
-        h('p', { class: 'lookup-head' }, `Found ${matched} of ${ids.length} imported records on MusicBrainz.`),
+        h('p', { class: 'lookup-head' }, `Found ${matched} of ${ids.length} imported ${word}s on MusicBrainz.`),
         dismiss),
-      h('p', { class: 'muted small' }, `${plural(unmatched.length, 'record')} ${unmatched.length === 1 ? "wasn't" : "weren't"} matched for certain, so ${they} no cover or year. Tap ${unmatched.length === 1 ? 'it' : 'one'} to fix its artist or title and it's looked up again.`),
+      h('p', { class: 'muted small' }, `${countOf(unmatched)} ${unmatched.length === 1 ? "wasn't" : "weren't"} matched for certain, so ${they} no cover or year. Tap ${unmatched.length === 1 ? 'it' : 'one'} to fix its artist or title and it's looked up again.`),
       list);
   }
 
-  // Turns 45s and 10" records on or off everywhere: format menus, search and the discography.
   // ---------- Filling in genres ----------
 
   /*
@@ -2913,6 +3343,7 @@
     renderCollection();
   }
 
+  // Turns 45s and 10" records on or off everywhere: format menus, search and the discography.
   function setSmallRecords(on) {
     store.setPref('smallRecords', on);
     $('#small-records').checked = on;
@@ -3182,7 +3613,8 @@
 
   const lookUpShelfBarcode = (entry, signal) => shelfStep(entry, signal, async () => {
     const found = await mb.search(entry.barcode, signal, { small: true });
-    const matches = S.scanMatches(store.all(), found, mb.internals.sameRecord);
+    if (scannedMedium(found) === 'cd') return shelfFoundCd(entry, found);
+    const matches = S.scanMatches(ofMedium(store.all(), 'vinyl'), found, mb.internals.sameRecord);
     if (matches.length === 1) return applyShelfMatch(entry, found, matches[0], signal);
     if (matches.length > 1) {
       return setEntry(entry, entry.barcode, 'More than one of your records fits. Which is it?', matches.map((match) => ({
@@ -3192,6 +3624,18 @@
     }
     shelfNotFound(entry, found);
   });
+
+  // The medium of what a barcode turned out to be, or null when it's on neither.
+  const scannedMedium = ({ results: [result], discogs }) => (result || discogs || { medium: null }).medium;
+
+  // A CD has no vinyl to set, so a scan of one offers to add it.
+  function shelfFoundCd(entry, found) {
+    const what = found.results[0] || found.discogs;
+    const from = found.discogs ? ' Data from Discogs.' : '';
+    const owned = store.findCopy({ ...what, format: 'CD' });
+    setEntry(entry, what.title, owned ? `${what.artist}. A CD, already in your collection.${from}` : `${what.artist}. This is a CD, not a vinyl record.${from}`,
+      owned ? [] : [{ label: 'Add as CD', run: () => addScanned(entry, found) }]);
+  }
 
   // The vinyl color Discogs' format names, like "Red" in ["Vinyl", "LP", "Red"], as a choice of your own, or null.
   function discogsVinyl(discogs) {
@@ -3229,7 +3673,7 @@
     setEntry(entry, record.title, 'Looking it up…');
     if (result && result.releaseId) {
       const release = await mb.getPressing(result.releaseId, { signal });
-      const facts = pressingFacts(release);
+      const facts = pressingFacts(release, 'vinyl');
       const current = store.get(record.id);
       if (!current) return setEntry(entry, record.title, 'That record is no longer in your collection.');
       const patch = { releaseId: result.releaseId, pressing: facts };
@@ -3251,23 +3695,20 @@
   function shelfNotFound(entry, found) {
     const discogs = found.discogs;
     const result = found.results[0];
-    if (result || (discogs && discogs.vinyl)) {
+    if (scannedMedium(found)) {
       const what = result || discogs;
       const from = result && result.releaseId ? '' : ' Data from Discogs.';
       return setEntry(entry, what.title, `${what.artist}. Not in your collection.${from}`, [{ label: 'Add to collection', run: () => addScanned(entry, found) }]);
     }
-    if (found.hiddenNonVinyl || found.hiddenSmall) return setEntry(entry, entry.barcode, "MusicBrainz lists this barcode, but not as a vinyl record.");
-    if (discogs) return setEntry(entry, discogs.title, `${discogs.artist}. Discogs lists this barcode, but not on vinyl. Data from Discogs.`);
+    if (found.hiddenOther) return setEntry(entry, entry.barcode, "MusicBrainz lists this barcode, but not as a vinyl record or a CD.");
+    if (discogs) return setEntry(entry, discogs.title, `${discogs.artist}. Discogs lists this barcode, but not on vinyl or CD. Data from Discogs.`);
     if (found.discogsAnswered) return setEntry(entry, entry.barcode, 'Neither MusicBrainz nor Discogs knows this barcode.');
     setEntry(entry, entry.barcode, "MusicBrainz doesn't know this barcode.");
   }
 
   function addScanned(entry, found) {
-    const result = found.results[0];
-    const color = discogsVinyl(found.discogs);
-    const input = result
-      ? { artist: result.artist, title: result.title, year: result.year, format: result.formatHint || $('#add-format').value, artistId: result.artistId, releaseGroupId: result.releaseGroupId, releaseId: result.releaseId }
-      : { artist: found.discogs.artist, title: found.discogs.title, year: found.discogs.year, format: $('#add-format').value };
+    const color = scannedMedium(found) === 'vinyl' ? discogsVinyl(found.discogs) : null;
+    const input = resultInput(found.results[0] || found.discogs);
     let record;
     try {
       record = store.add({ ...input, vinyl: color && color.vinyl });
@@ -3302,9 +3743,12 @@
 
   // ---------- Wire up ----------
 
+  $('#media-switch').append(...CHOICES.map((name) => h('button', {
+    type: 'button', 'data-medium': name, onclick: () => choose(name),
+  }, name === 'all' ? 'All' : WORDS[name].name)));
+  checkForCds();
   fillFormatSelects();
-  const savedAddFormat = store.getPref('addFormat', 'LP');
-  if (offeredFormats().includes(savedAddFormat)) $('#add-format').value = savedAddFormat;
+  renderAdd();
   $('#small-records').checked = smallRecords();
   $('#small-records').addEventListener('change', (e) => setSmallRecords(e.target.checked));
 
@@ -3336,6 +3780,7 @@
   });
   for (const button of document.querySelectorAll('.import-open')) button.addEventListener('click', openImport);
   $('#import-form').elements.text.addEventListener('input', previewImport);
+  $('#import-format').addEventListener('change', previewImport);
   $('#import-file-btn').addEventListener('click', () => $('#import-file').click());
   $('#import-file').addEventListener('change', loadImportFile);
   $('#import-paste-btn').addEventListener('click', pasteInstead);
@@ -3348,6 +3793,7 @@
   $('#edit-delete').addEventListener('click', deleteEditing);
   $('#edit-pressing-btn').addEventListener('click', togglePressingPicker);
   $('#pressing-filter').addEventListener('input', renderPressingList);
+  $('#edit-form').elements.format.addEventListener('change', onEditFormat);
   for (const field of [$('#vinyl-hex'), $('#vinyl-hex-2')]) {
     field.addEventListener('input', typeHex);
     field.addEventListener('change', typeHex);
@@ -3360,7 +3806,7 @@
   $('#edit-discography').addEventListener('click', () => {
     const record = store.get(editingId);
     $('#edit-dialog').close('discography');
-    if (record) goToDiscography(record.artist);
+    if (record) goToDiscography(record);
   });
 
   $('#search-form').addEventListener('submit', onSearchSubmit);
@@ -3373,12 +3819,11 @@
     clearTimeout(scanHintTimer);
     scanHintTimer = setTimeout(() => setStatus('#scan-hint', SCAN_HINT), SCAN_HINT_MS);
   });
-  $('#shelf-btn').hidden = !scanner.supported();
   $('#shelf-btn').addEventListener('click', openShelf);
   $('#shelf-done').addEventListener('click', closeShelf);
   $('#shelf-dialog').addEventListener('cancel', closeShelf);
   $('#manual-form').addEventListener('submit', onManualSubmit);
-  $('#add-format').addEventListener('change', (e) => store.setPref('addFormat', e.target.value));
+  $('#add-format').addEventListener('change', (e) => store.setPref(WORDS[oneMedium()].addFormat, e.target.value));
 
   $('#spin-btn').addEventListener('click', spin);
   $('#random-details').addEventListener('click', () => pickId && store.get(pickId) && openRecord(pickId));
@@ -3395,18 +3840,24 @@
   $('#disco-refresh').addEventListener('click', () => disco && loadDiscography(disco.artist, true));
   $('#disco-copy').addEventListener('click', copyMissing);
 
-  store.onChange(() => {
+  // Draws what's on screen again, after the collection or the switch changes.
+  function renderAll() {
+    checkForCds();
     fillFormatSelects();
     renderCollection();
     renderResults();
     renderDiscography();
-    if (currentView() === 'random') renderRandomFilters();
+    renderRandom();
     paintPickDisc();
     paintPickCover();
     if (currentView() === 'discography') renderDiscoArtists();
     if (currentView() === 'record') renderRecordPage();
     if (currentView() === 'stats') renderStats();
     $('#random-details').hidden = !(pickId && store.get(pickId));
+  }
+
+  store.onChange(() => {
+    renderAll();
     // Records waiting for a lookup, from a backup or an edit, start one. Not after an error, though:
     // that waits for "Try again".
     if (!lookup.running && !lookup.error && store.all().some((record) => record.pendingLookup)) runLookups();

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 1250">
+<!-- The tray from above: the ribbed strip by the hinge, the round well and the finger scoops. Tenths of a millimetre. -->
+<defs>
+<linearGradient id="well" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.5"/><stop offset="0.45" stop-color="#000" stop-opacity="0.16"/><stop offset="1" stop-color="#fff" stop-opacity="0.1"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.2"/><stop offset="1" stop-color="#fff" stop-opacity="0.5"/></linearGradient>
+<linearGradient id="scoop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.42"/><stop offset="1" stop-color="#fff" stop-opacity="0.14"/></linearGradient>
+<pattern id="ribs" y="88" width="150" height="20.8" patternUnits="userSpaceOnUse"><rect x="34" width="78" height="8" rx="4" fill="#fff" fill-opacity=".17"/><rect x="34" y="8" width="78" height="5" fill-opacity=".3"/></pattern>
+</defs>
+<circle cx="300" cy="146" r="92" fill="url(#scoop)" stroke="#fff" stroke-opacity=".12" stroke-width="4"/>
+<circle cx="1258" cy="146" r="92" fill="url(#scoop)" stroke="#fff" stroke-opacity=".12" stroke-width="4"/>
+<circle cx="300" cy="1104" r="92" fill="url(#scoop)" stroke="#fff" stroke-opacity=".12" stroke-width="4"/>
+<circle cx="1258" cy="1104" r="92" fill="url(#scoop)" stroke="#fff" stroke-opacity=".12" stroke-width="4"/>
+<circle cx="779" cy="625" r="607" fill="#fff" fill-opacity=".1"/>
+<circle cx="779" cy="625" r="607" fill="url(#well)"/>
+<circle cx="779" cy="625" r="606" fill="none" stroke="url(#rim)" stroke-width="7"/>
+<circle cx="779" cy="625" r="560" fill="none" stroke="#fff" stroke-opacity=".06" stroke-width="5"/>
+<circle cx="779" cy="625" r="214" fill-opacity=".16" stroke="url(#rim)" stroke-width="6"/>
+<rect width="150" height="1250" fill-opacity=".18"/>
+<rect y="88" width="150" height="1082" fill="url(#ribs)"/>
+<rect x="148" width="5" height="1250" fill-opacity=".5"/>
+<rect x="153" width="4" height="1250" fill="#fff" fill-opacity=".2"/>
+</svg>

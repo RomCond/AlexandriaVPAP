@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Alexandria</title>
-  <meta name="description" content="Keep track of the vinyl records you own and the ones you're looking for.">
+  <meta name="description" content="Keep track of the records and CDs you own and the ones you're looking for.">
   <!-- Tab icon: the Temple logo redrawn on a pixel grid, with its own dark-mode colors. Home-screen
        and install icons come from icons/brand-icons.js. -->
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
@@ -22,7 +22,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Alexandria">
   <meta property="og:title" content="Alexandria">
-  <meta property="og:description" content="Keep track of the vinyl records you own and the ones you're looking for.">
+  <meta property="og:description" content="Keep track of the records and CDs you own and the ones you're looking for.">
   <meta property="og:url" content="https://romcond.github.io/AlexandriaVPAP/">
   <meta property="og:image" content="https://romcond.github.io/AlexandriaVPAP/icons/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -30,7 +30,7 @@
   <meta property="og:image:alt" content="The Alexandria logo, a record as the roof of a library, next to the name ALEXANDRIA">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Alexandria">
-  <meta name="twitter:description" content="Keep track of the vinyl records you own and the ones you're looking for.">
+  <meta name="twitter:description" content="Keep track of the records and CDs you own and the ones you're looking for.">
   <meta name="twitter:image" content="https://romcond.github.io/AlexandriaVPAP/icons/og-image.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,7 +41,9 @@
 <body>
   <header class="app-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#collection"><svg viewBox="0 0 32 32" class="logo" aria-hidden="true" focusable="false"><defs><clipPath id="logo-roof"><path d="M5 13A11 11 0 0 1 27 13Z"/></clipPath></defs><g id="logo-record"><path d="M5 13A11 11 0 0 1 27 13Z" style="fill:var(--logo-record)"/><g clip-path="url(#logo-roof)" fill="none" style="stroke:var(--logo-groove)" stroke-width=".5"><circle cx="16" cy="13" r="6.6"/><circle cx="16" cy="13" r="8.8"/></g><g style="fill:var(--logo-blue)"><path d="M12 13A4 4 0 0 1 20 13Z"/><rect x="3" y="14" width="26" height="2" rx=".4"/><rect x="5" y="16" width="4" height="1" rx=".3"/><rect x="6" y="17" width="2" height="10"/><rect x="5" y="27" width="4" height="1" rx=".3"/><rect x="10" y="16" width="4" height="1" rx=".3"/><rect x="11" y="17" width="2" height="10"/><rect x="10" y="27" width="4" height="1" rx=".3"/><rect x="18" y="16" width="4" height="1" rx=".3"/><rect x="19" y="17" width="2" height="10"/><rect x="18" y="27" width="4" height="1" rx=".3"/><rect x="23" y="16" width="4" height="1" rx=".3"/><rect x="24" y="17" width="2" height="10"/><rect x="23" y="27" width="4" height="1" rx=".3"/><rect x="2" y="28" width="28" height="2" rx=".4"/></g><circle cx="16" cy="12.4" r=".6" style="fill:var(--logo-record)"/><path d="M5.3 13A10.7 10.7 0 0 1 26.7 13" fill="none" style="stroke:var(--logo-blue)" stroke-width=".6" stroke-opacity=".45" stroke-linecap="round"/></g></svg>Alexandria</a>
+      <a class="brand" href="#collection"><svg viewBox="0 0 32 32" class="logo" aria-hidden="true" focusable="false"><defs><clipPath id="logo-roof"><path d="M5 13A11 11 0 0 1 27 13Z"/></clipPath></defs><g id="logo-record"><path d="M5 13A11 11 0 0 1 27 13Z" style="fill:var(--logo-record)"/><g clip-path="url(#logo-roof)" fill="none" style="stroke:var(--logo-groove)" stroke-width=".5"><circle cx="16" cy="13" r="6.6"/><circle cx="16" cy="13" r="8.8"/></g><g style="fill:var(--logo-blue)"><path d="M12 13A4 4 0 0 1 20 13Z"/><rect x="3" y="14" width="26" height="2" rx=".4"/><rect x="5" y="16" width="4" height="1" rx=".3"/><rect x="6" y="17" width="2" height="10"/><rect x="5" y="27" width="4" height="1" rx=".3"/><rect x="10" y="16" width="4" height="1" rx=".3"/><rect x="11" y="17" width="2" height="10"/><rect x="10" y="27" width="4" height="1" rx=".3"/><rect x="18" y="16" width="4" height="1" rx=".3"/><rect x="19" y="17" width="2" height="10"/><rect x="18" y="27" width="4" height="1" rx=".3"/><rect x="23" y="16" width="4" height="1" rx=".3"/><rect x="24" y="17" width="2" height="10"/><rect x="23" y="27" width="4" height="1" rx=".3"/><rect x="2" y="28" width="28" height="2" rx=".4"/></g><circle cx="16" cy="12.4" r=".6" style="fill:var(--logo-record)"/><path d="M5.3 13A10.7 10.7 0 0 1 26.7 13" fill="none" style="stroke:var(--logo-blue)" stroke-width=".6" stroke-opacity=".45" stroke-linecap="round"/></g></svg><span class="brand-name">Alexandria</span></a>
+      <!-- Vinyl, CDs or both, on every screen. js/app.js puts the buttons in. -->
+      <div class="media-switch" id="media-switch" role="group" aria-label="Show"></div>
       <nav class="tabs" aria-label="Sections">
         <a href="#collection"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4v16M8 4v16M12 4v16"/><path d="m15.5 5.2 4.6 14.2"/></svg>Collection <span class="count" id="nav-count">0</span></a>
         <a href="#add"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/></svg>Add</a>
@@ -104,16 +106,16 @@
         <div class="az-rail" id="az-rail" aria-hidden="true" hidden></div>
       </div>
       <div class="empty" id="collection-empty" hidden>
-        <h2>Your shelf is empty</h2>
-        <p class="muted">Search by artist, album or barcode and add a record in one tap.</p>
+        <h2 id="collection-empty-title">Your shelf is empty</h2>
+        <p class="muted" id="collection-empty-text">Search by artist, album or barcode and add a record in one tap.</p>
         <div class="empty-actions">
-          <a class="button primary" href="#add">Add your first record</a>
+          <a class="button primary" id="collection-empty-add" href="#add">Add your first record</a>
           <button type="button" class="import-open">Import</button>
         </div>
       </div>
       <div class="empty" id="wishlist-empty" hidden>
-        <h2>Nothing on your wishlist yet</h2>
-        <p class="muted">Open an artist's discography and tap Wishlist on the records you're hunting for.</p>
+        <h2 id="wishlist-empty-title">Nothing on your wishlist yet</h2>
+        <p class="muted" id="wishlist-empty-text">Open an artist's discography and tap Wishlist on the records you're hunting for.</p>
         <a class="button primary" href="#discography">Go to Discography</a>
       </div>
       <div class="data-tools">
@@ -129,7 +131,7 @@
       <h1 id="add-heading" class="view-title">Add a record</h1>
       <div class="card">
         <form id="search-form" class="inline-form" role="search">
-          <label class="field"><span>Find a record</span>
+          <label class="field"><span id="add-find">Find a record</span>
             <input type="search" name="q" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Album, artist, or barcode">
           </label>
           <button type="submit" class="primary">Search</button>
@@ -138,12 +140,12 @@
             Scan barcode
           </button>
         </form>
-        <p class="muted small hint">Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the sleeve. Results show up as you type. Only records that came out on vinyl are listed, plus studio albums whose vinyl isn't confirmed yet.</p>
+        <p class="muted small hint" id="add-hint"></p>
         <div class="add-as">
           <label for="add-format">Add as</label>
           <select id="add-format"></select>
         </div>
-        <label class="check"><input type="checkbox" id="small-records"> Include 45s and 10" records</label>
+        <label class="check" id="small-records-field"><input type="checkbox" id="small-records"> Include 45s and 10" records</label>
         <p class="status" id="search-status" role="status" hidden></p>
         <ul class="results" id="search-results"></ul>
         <p class="credit muted small">Search results and cover art come from MusicBrainz and the Cover Art Archive.</p>
@@ -156,7 +158,7 @@
           <label class="field"><span>Year</span><input name="year" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="1997"></label>
           <label class="field"><span>Format</span><select name="format"></select></label>
           <label class="field span-2"><span>Notes</span><input name="notes" autocomplete="off" placeholder="Pressing, condition, where you found it"></label>
-          <div class="span-2"><button type="submit" class="primary">Add record</button></div>
+          <div class="span-2"><button type="submit" class="primary" id="manual-submit">Add record</button></div>
         </form>
       </details>
     </section>
@@ -172,6 +174,7 @@
         <div class="stage" id="spin-stage">
           <div class="stage-disc vinyl-disc" id="spin-disc"><div class="disc-spin"><div class="disc-label"></div></div></div>
           <div class="stage-sleeve" id="spin-sleeve"><span class="sleeve-empty">?</span></div>
+          <div id="spin-case" hidden></div>
         </div>
         <div class="pick" id="spin-meta" aria-live="polite">
           <p class="muted">Can't decide? Let your shelf choose.</p>
@@ -265,7 +268,7 @@
         <h2 id="edit-heading" tabindex="-1" autofocus>Edit record</h2>
       </div>
       <button type="button" class="details-link" id="edit-details">
-        <span class="details-link-text"><span class="details-link-title">Details</span><span class="details-link-sub">Tracklist, pressing, credits, photos</span></span>
+        <span class="details-link-text"><span class="details-link-title">Details</span><span class="details-link-sub" id="edit-details-sub"></span></span>
         <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
       </button>
       <div class="form-grid">
@@ -297,7 +300,7 @@
           <p class="status" id="pressing-status" role="status" hidden></p>
           <ul class="pressing-list" id="pressing-list"></ul>
         </div>
-        <div class="vinyl-choice">
+        <div class="vinyl-choice" id="vinyl-choice">
           <span class="choice-label" id="vinyl-pattern-label">Pattern</span>
           <div class="toggles" id="vinyl-patterns" role="group" aria-labelledby="vinyl-pattern-label"></div>
           <span class="choice-label" id="vinyl-color-label">Color</span>
@@ -392,6 +395,7 @@
 
   <script src="js/xlsx.js"></script>
   <script src="js/vinyl.js"></script>
+  <script src="js/cd.js"></script>
   <script src="js/store.js"></script>
   <script src="js/stats.js"></script>
   <script src="js/sync-config.js"></script>

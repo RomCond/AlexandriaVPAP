@@ -49,7 +49,7 @@ test('you can only add one copy of an album', () => {
   store.add({ artist: 'Weezer', title: 'Pinkerton', releaseGroupId: 'pink', format: 'LP' });
   store.add({ artist: 'Radiohead', title: 'The Bends', format: 'LP' });
 
-  assert.throws(() => store.add({ artist: 'Weezer', title: 'Pinkerton', releaseGroupId: 'pink', format: 'CD' }), /"Pinkerton" is already in your collection/);
+  assert.throws(() => store.add({ artist: 'Weezer', title: 'Pinkerton', releaseGroupId: 'pink', format: 'EP' }), /"Pinkerton" is already in your collection/);
   assert.throws(() => store.add({ artist: 'weezer', title: 'pinkerton' }), /already/, 'typed in by hand');
   assert.throws(() => store.add({ artist: 'Radiohead', title: 'The Bends (Remastered)' }), /already/, 'a remaster is the same album');
   assert.ok(store.findCopy({ artist: 'Radiohead', title: 'The Bends', releaseGroupId: 'bends' }));
@@ -62,9 +62,78 @@ test('you can only add one copy of an album', () => {
   assert.equal(store.findCopy({ artist: 'Weezer', title: 'Weezer', releaseGroupId: 'red' }), null);
 });
 
-test('only vinyl formats are offered', () => {
-  assert.deepEqual(S.FORMATS, ['LP', 'Double LP', 'EP', '45', '10"', '12" single', 'Box set', 'Other']);
+test('formats are offered by medium, and a record\'s format decides its medium', () => {
+  assert.deepEqual(S.FORMATS, {
+    vinyl: ['LP', 'Double LP', 'EP', '45', '10"', '12" single', 'Box set', 'Other'],
+    cd: ['CD', 'Double CD', 'CD single', 'CD box set'],
+  });
   assert.deepEqual(S.SMALL_FORMATS, ['45', '10"']);
+  for (const format of S.FORMATS.cd) assert.equal(S.mediumOf({ format }), 'cd', format);
+  for (const format of [...S.FORMATS.vinyl, 'Cassette', undefined]) assert.equal(S.mediumOf({ format }), 'vinyl', String(format));
+});
+
+const aja = (extra) => ({ artist: 'Steely Dan', title: 'Aja', releaseGroupId: 'rg-aja', ...extra });
+
+test('you can own an album on vinyl and on CD, one copy of each', () => {
+  for (const link of [{}, { releaseGroupId: null }]) {
+    const store = S.createStore(S.memoryStorage());
+    const lp = store.add(aja({ format: 'LP', ...link }));
+    const cd = store.add(aja({ format: 'CD', ...link }));
+    assert.throws(() => store.add(aja({ format: 'CD box set', ...link })), /already in your collection/);
+    assert.throws(() => store.add(aja({ format: 'Box set', ...link })), /already in your collection/);
+    assert.equal(store.findCopy(aja({ format: 'Double CD', ...link })).id, cd.id);
+    assert.equal(store.findCopy(aja({ format: 'Double LP', ...link })).id, lp.id);
+    assert.deepEqual(store.notInCollection([aja({ format: 'CD', ...link }), aja({ format: 'LP', ...link })]), []);
+  }
+});
+
+test('a wish for an album on one medium stays while you own it on the other', () => {
+  const store = S.createStore(S.memoryStorage());
+  store.add(aja({ format: 'LP' }));
+  const wish = store.addToWishlist(aja({ format: 'CD' }));
+  assert.throws(() => store.addToWishlist(aja({ format: 'LP' })), /already in your collection/);
+  assert.throws(() => store.addToWishlist(aja({ format: 'Double CD' })), /already on your wishlist/);
+  store.add({ artist: 'Can', title: 'Tago Mago', format: 'LP' });
+  assert.equal(store.findWish(aja({ format: 'CD' })).id, wish.id);
+  assert.equal(store.findWish(aja({ format: 'LP' })), null);
+  store.add(aja({ format: 'Double CD' }));
+  assert.deepEqual(store.wishlist(), [], 'getting the CD ticks it off');
+});
+
+test('a CD saved earlier is a CD now, and an older cassette stays with the vinyl', () => {
+  const storage = S.memoryStorage();
+  storage.setItem(S.KEYS.records, JSON.stringify([{ id: 'r1', ...aja({ format: 'CD' }) }, { id: 'r2', artist: 'Prince', title: '1999', format: 'Cassette' }]));
+  const store = S.createStore(storage);
+  assert.deepEqual(store.all().map((r) => [r.title, r.format, S.mediumOf(r)]), [['Aja', 'CD', 'cd'], ['1999', 'Cassette', 'vinyl']]);
+  assert.ok(store.add(aja({ format: 'LP' })));
+});
+
+test('CDs keep their title and album link through saving, syncing and a backup', () => {
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  store.add(aja({ format: 'CD' }));
+  store.addToWishlist({ artist: 'Rush', title: 'Signals', format: 'CD' });
+  const expected = [['Aja', 'rg-aja', 'CD']];
+  const seen = (list) => list.map((r) => [r.title, r.releaseGroupId, r.format]);
+  assert.deepEqual(seen(S.createStore(storage).all()), expected);
+  assert.deepEqual(seen(S.createStore(storage).wishlist()), [['Signals', null, 'CD']]);
+  assert.deepEqual(seen(JSON.parse(store.exportJSON()).records), expected);
+  const other = S.createStore(S.memoryStorage());
+  assert.deepEqual(other.importBackup(S.readImport(store.exportJSON())), { added: 1, skipped: 0, wishes: 1 });
+  assert.deepEqual(seen(other.all()), expected);
+});
+
+test('a CD has no vinyl color, and changing a record\'s medium drops its pressing', () => {
+  const store = S.createStore(S.memoryStorage());
+  const red = { color: '#c8102e', pattern: 'solid' };
+  const record = store.add(aja({ format: 'LP', releaseId: 'rel-lp', vinyl: red, pressing: { id: 'rel-lp', colors: ['#c8102e'] } }));
+  assert.equal(store.update(record.id, { format: 'Double LP' }).releaseId, 'rel-lp');
+  const cd = store.update(record.id, { format: 'CD' });
+  assert.deepEqual([cd.vinyl, cd.releaseId, cd.pressing, cd.releaseGroupId], [null, null, null, 'rg-aja']);
+  assert.equal(S.needsColorCheck(cd), false, 'the colored pressing finder is for vinyl');
+  store.add(aja({ format: 'LP' }));
+  assert.throws(() => store.update(record.id, { format: 'LP' }), /already in your collection on vinyl/, 'or a sync would drop one of them');
+  assert.equal(store.get(record.id).format, 'CD');
 });
 
 test('records saved as 7" singles are called 45s now', () => {
@@ -104,33 +173,42 @@ test('the wishlist holds records you want, apart from the collection', () => {
 test('you can confirm a release came out on vinyl, and owning it on vinyl confirms it too', () => {
   const storage = S.memoryStorage();
   const store = S.createStore(storage);
-  assert.equal(S.vinylKey('gone-now', false), 'gone-now');
-  assert.equal(S.vinylKey('gone-now', true), 'gone-now:deluxe');
-  assert.equal(S.vinylKey(null, false), null);
+  assert.equal(S.releaseKey('gone-now', false), 'gone-now');
+  assert.equal(S.releaseKey('gone-now', true), 'gone-now:deluxe');
+  assert.equal(S.releaseKey(null, false), null);
 
-  assert.equal(store.isVinylConfirmed('gone-now'), false);
-  store.confirmVinyl('gone-now');
-  assert.equal(store.isVinylConfirmed('gone-now'), true);
+  assert.equal(store.isConfirmed('gone-now'), false);
+  store.confirm('gone-now');
+  assert.equal(store.isConfirmed('gone-now'), true);
   assert.equal(store.confirmedByYou('gone-now'), true);
-  assert.equal(store.isVinylConfirmed('gone-now:deluxe'), false, 'the deluxe edition is confirmed separately');
-  assert.equal(S.createStore(storage).isVinylConfirmed('gone-now'), true, 'confirmations are saved');
-  store.unconfirmVinyl('gone-now');
-  assert.equal(store.isVinylConfirmed('gone-now'), false);
+  assert.equal(store.isConfirmed('gone-now:deluxe'), false, 'the deluxe edition is confirmed separately');
+  assert.equal(S.createStore(storage).isConfirmed('gone-now'), true, 'confirmations are saved');
+  store.unconfirm('gone-now');
+  assert.equal(store.isConfirmed('gone-now'), false);
 
   // Owning it on vinyl counts, edition by edition; a record of format "Other" doesn't
   store.add({ artist: 'Bleachers', title: 'Strange Desire', releaseGroupId: 'strange', format: 'LP' });
   store.add({ artist: 'Bleachers', title: 'Bleachers (Deluxe Edition)', releaseGroupId: 'bleachers', format: 'Double LP' });
   store.add({ artist: 'Bleachers', title: 'Terrible Thrills', releaseGroupId: 'thrills', format: 'Other' });
-  assert.equal(store.isVinylConfirmed('strange'), true);
+  assert.equal(store.isConfirmed('strange'), true);
   assert.equal(store.confirmedByYou('strange'), false, 'not something you confirmed by hand');
-  assert.equal(store.isVinylConfirmed('bleachers:deluxe'), true);
-  assert.equal(store.isVinylConfirmed('bleachers'), false);
-  assert.equal(store.isVinylConfirmed('thrills'), false);
+  assert.equal(store.isConfirmed('bleachers:deluxe'), true);
+  assert.equal(store.isConfirmed('bleachers'), false);
+  assert.equal(store.isConfirmed('thrills'), false);
+});
+
+test('a confirmation is for one medium, and owning a CD says nothing about vinyl', () => {
+  const store = S.createStore(S.memoryStorage());
+  const [vinyl, cd] = S.MEDIA.map((medium) => S.releaseKey('strange', false, medium));
+  store.add({ artist: 'Bleachers', title: 'Strange Desire', releaseGroupId: 'strange', format: 'CD' });
+  assert.deepEqual([store.isConfirmed(vinyl), store.isConfirmed(cd)], [false, true]);
+  store.confirm(vinyl);
+  assert.deepEqual([store.confirmedByYou(vinyl), store.confirmedByYou(cd)], [true, false]);
 });
 
 test('backups carry vinyl confirmations', () => {
   const source = S.createStore(S.memoryStorage());
-  source.confirmVinyl('gone-now');
+  source.confirm('gone-now');
   const target = S.createStore(S.memoryStorage());
   restore(target, source.exportJSON());
   assert.equal(target.confirmedByYou('gone-now'), true);
@@ -231,11 +309,12 @@ test('fileContent reads the first sheet of an .xlsx file, and readImport reads i
   const read = S.readImport(await S.fileContent(fixture('records-xlsxwriter.xlsx')));
   assert.equal(read.kind, 'table');
   assert.deepEqual(read.columns, ['Artist', 'Album', 'Year', 'Format', 'Label', 'Notes']);
-  assert.deepEqual(read.notVinyl, ['Björk, Post, 1995, CD']);
+  assert.deepEqual(read.cassettes, []);
   assert.deepEqual(read.items, [
     { artist: 'Steely Dan', title: 'Aja', year: 1977, format: 'LP', notes: 'Label: ABC' },
     { artist: 'Motörhead', title: 'Ace of Spades', year: 1980, format: '45', notes: 'Signed; Label: Bronze' },
     { artist: 'Crosby, Stills & Nash', title: 'Crosby, Stills & Nash', year: 1969, format: 'LP', notes: 'Gatefold\nfirst press; Label: Atlantic' },
+    { artist: 'Björk', title: 'Post', year: 1995, format: 'CD', notes: '' },
     { artist: 'Rush', title: 'Moving Pictures', year: 1981, format: 'Double LP', notes: '' },
     { artist: 'Weezer', title: 'Pinkerton', year: 1996, format: 'LP', notes: '' },
   ], 'a date in the Year column gives its year, and the second sheet is not read');
@@ -335,7 +414,7 @@ test('deleting leaves a marker with the time, and adding it back clears the mark
   const gaucho = store.add({ artist: 'Steely Dan', title: 'Gaucho' });
   const wish = store.addToWishlist({ artist: 'Can', title: 'Tago Mago' });
   const gotIt = store.addToWishlist({ artist: 'Can', title: 'Ege Bamyasi' });
-  store.confirmVinyl('rg-x');
+  store.confirm('rg-x');
 
   t.mock.timers.setTime(Date.parse('2026-02-01T00:00:00Z'));
   const at = '2026-02-01T00:00:00.000Z';
@@ -343,7 +422,7 @@ test('deleting leaves a marker with the time, and adding it back clears the mark
   store.removeMany([gaucho.id]);
   store.removeFromWishlist(wish.id);
   store.add({ ...gotIt, id: null, addedAt: null });
-  store.unconfirmVinyl('rg-x');
+  store.unconfirm('rg-x');
   assert.deepEqual(S.createStore(storage).syncState().deleted, {
     records: { [aja.id]: at, [gaucho.id]: at },
     wishlist: { [wish.id]: at, [gotIt.id]: at },
@@ -353,7 +432,7 @@ test('deleting leaves a marker with the time, and adding it back clears the mark
   t.mock.timers.setTime(Date.parse('2026-03-01T00:00:00Z'));
   store.add(aja);
   store.addToWishlist(wish);
-  store.confirmVinyl('rg-x');
+  store.confirm('rg-x');
   const state = S.createStore(storage).syncState();
   assert.deepEqual(state.deleted, { records: { [gaucho.id]: at }, wishlist: { [gotIt.id]: at }, confirmed: {} });
   assert.equal(state.confirmed['rg-x'], '2026-03-01T00:00:00.000Z');
@@ -373,13 +452,13 @@ test('importing a backup brings back what you deleted, as a change made now', (t
   const store = S.createStore(S.memoryStorage());
   const aja = store.add({ artist: 'Steely Dan', title: 'Aja' });
   const wish = store.addToWishlist({ artist: 'Can', title: 'Tago Mago' });
-  store.confirmVinyl('rg-x');
+  store.confirm('rg-x');
   const backup = store.exportJSON();
 
   t.mock.timers.setTime(Date.parse('2026-02-01T00:00:00Z'));
   store.remove(aja.id);
   store.removeFromWishlist(wish.id);
-  store.unconfirmVinyl('rg-x');
+  store.unconfirm('rg-x');
   t.mock.timers.setTime(Date.parse('2026-03-01T00:00:00Z'));
   restore(store, backup);
   const state = store.syncState();
@@ -462,6 +541,20 @@ test('a merge keeps one copy per album, the one added first', () => {
   }
   const wishes = S.mergeSyncStates(syncState({ wishlist: [steelyDan('w1', 'Aja', { addedAt: at(2) })] }), syncState({ wishlist: [steelyDan('w2', 'aja', { addedAt: at(1) })] }));
   assert.deepEqual(wishes.wishlist.map((w) => w.id), ['w2'], 'the wishlist keeps one copy too');
+});
+
+test('a merge keeps an album on both media, whichever device added which, in either order', () => {
+  const lp = syncState({ records: [steelyDan('lp', 'Aja', { releaseGroupId: 'rg-aja', format: 'LP', addedAt: at(1) })], wishlist: [steelyDan('w-cd', 'Gaucho', { format: 'CD', addedAt: at(1) })] });
+  const cd = syncState({ records: [
+    steelyDan('cd', 'Aja', { releaseGroupId: 'rg-aja', format: 'CD', addedAt: at(2) }),
+    steelyDan('cd-typed', 'aja', { format: 'Double CD', addedAt: at(3) }),
+    steelyDan('lp-gaucho', 'Gaucho', { format: 'LP', addedAt: at(1) }),
+  ] });
+  const merged = S.mergeSyncStates(lp, cd);
+  assert.deepEqual(merged.records.map((r) => r.id).sort(), ['cd', 'lp', 'lp-gaucho'], 'one copy on each medium');
+  assert.deepEqual(merged.wishlist.map((w) => w.id), ['w-cd'], 'owning the vinyl keeps the wish for the CD');
+  assert.deepEqual(S.mergeSyncStates(cd, lp), merged);
+  assert.deepEqual(S.mergeSyncStates(merged, cd), merged);
 });
 
 test('a merge takes a wish off the wishlist when you own the album', () => {
@@ -633,10 +726,11 @@ test('saving a discography keeps the time it was fetched, when it has one', () =
 
 test('discographies cached under older rules are cleared', () => {
   const storage = S.memoryStorage();
-  for (const v of [1, 2, 3, 4, 5]) storage.setItem(`recordcatalog.discographies.v${v}`, '{"a1":{"groups":[]}}');
-  S.createStore(storage);
-  for (const v of [1, 2, 3, 4, 5]) assert.equal(storage.getItem(`recordcatalog.discographies.v${v}`), null);
-  assert.equal(S.KEYS.discographies, 'alexandria.discographies.v6');
+  const old = [...[1, 2, 3, 4, 5, 6].map((v) => `recordcatalog.discographies.v${v}`), 'alexandria.discographies.v6'];
+  for (const key of old) storage.setItem(key, '{"a1":{"groups":[]}}');
+  const store = S.createStore(storage);
+  for (const key of old) assert.equal(storage.getItem(key), null, key);
+  assert.equal(store.getDiscography('a1'), null, 'a copy that says nothing about CDs is not used');
 });
 
 // What the app saved before it was called Alexandria: the same state, under recordcatalog. keys.
@@ -645,7 +739,7 @@ const PRE_ALEXANDRIA = {
   'recordcatalog.wishlist.v1': JSON.stringify([{ id: 'w1', artist: 'Neu!', title: 'Neu! 75', format: 'LP', notes: '', addedAt: '2020-02-01T00:00:00.000Z', updatedAt: '2020-02-01T00:00:00.000Z' }]),
   'recordcatalog.confirmed.v2': JSON.stringify({ 'rg-a': '2022-01-01T00:00:00.000Z' }),
   'recordcatalog.deleted.v1': JSON.stringify({ records: { gone: '2022-02-01T00:00:00.000Z' }, wishlist: {}, confirmed: {} }),
-  'recordcatalog.discographies.v6': JSON.stringify({ a1: { name: 'Can', groups: [], fetchedAt: Date.now() } }),
+
   'recordcatalog.prefs.v1': JSON.stringify({ sort: 'artist', vinylOnly: false }),
   'recordcatalog.records.v1.unreadable': '[{"id": broken',
 };
@@ -675,7 +769,6 @@ test('what was saved under the old recordcatalog. keys moves to the alexandria. 
   assert.equal(store.confirmedByYou('rg-a'), true);
   assert.deepEqual(store.syncState().deleted.records, { gone: '2022-02-01T00:00:00.000Z' });
   assert.equal(store.getPref('sort', 'added'), 'artist');
-  assert.equal(store.getDiscography('a1').name, 'Can');
 });
 
 test('when both an old and a new key are saved, the new one is kept and the old one dropped', () => {
@@ -785,6 +878,27 @@ test('a 45 goes to the single when an album shares its title', () => {
   ];
   const { items } = S.compareDiscography(groups, records, { id: 'b', name: 'The Beatles' });
   assert.deepEqual(items.map((item) => item.records.map((r) => r.id)), [['r2'], ['r1']]);
+  const cds = [{ id: 'c1', artist: 'The Beatles', title: 'Help!', format: 'CD single' }, { id: 'c2', artist: 'The Beatles', title: 'Help!', format: 'CD' }];
+  const onCd = S.compareDiscography(groups, [...records, ...cds], { id: 'b', name: 'The Beatles' }, 'cd');
+  assert.deepEqual(onCd.items.map((item) => item.records.map((r) => r.id)), [['c2'], ['c1']], 'so does a CD single');
+});
+
+test('a discography compares with the records on one medium', () => {
+  const groups = [
+    { ...album('okc', 'OK Computer', '1997'), vinyl: true, cd: true, deluxe: { title: 'OK Computer (Deluxe Edition)', date: '2009', vinyl: false, cd: true, releaseIds: [] } },
+    { ...album('kida', 'Kid A', '2000'), vinyl: true, small: true, cd: false },
+  ];
+  const records = [
+    { id: 'lp', artist: 'Radiohead', title: 'OK Computer', releaseGroupId: 'okc', format: 'LP' },
+    { id: 'cd', artist: 'Radiohead', title: 'Kid A', releaseGroupId: 'kida', format: 'CD' },
+    { id: 'stray', artist: 'Radiohead', title: 'A Fan Mix', format: 'CD' },
+  ];
+  const lines = (medium) => {
+    const { items, unmatched } = S.compareDiscography(groups, records, radiohead, medium);
+    return [items.map((item) => [item.key, item.listed, item.small, item.records.map((r) => r.id)]), unmatched.map((r) => r.id)];
+  };
+  assert.deepEqual(lines('vinyl'), [[['okc', true, false, ['lp']], ['okc:deluxe', false, false, []], ['kida', true, true, []]], []]);
+  assert.deepEqual(lines('cd'), [[['okc:cd', true, false, []], ['okc:deluxe:cd', true, false, []], ['kida:cd', false, false, ['cd']]], ['stray']]);
 });
 
 test('a deluxe edition is its own entry, right after the original', () => {
@@ -796,11 +910,11 @@ test('a deluxe edition is its own entry, right after the original', () => {
   const records = [
     { id: 'r1', artist: 'Weezer', title: 'Pinkerton', releaseGroupId: 'pink', format: 'LP' },
     { id: 'r2', artist: 'Weezer', title: 'Pinkerton (Deluxe Edition)', format: 'Double LP' }, // typed in by hand
-    { id: 'r3', artist: 'Weezer', title: 'Pinkerton', releaseGroupId: 'pink', releaseId: 'pink-dlx-cd', format: 'CD' }, // added by barcode
+    { id: 'r3', artist: 'Weezer', title: 'Pinkerton', releaseGroupId: 'pink', releaseId: 'pink-dlx-cd', format: 'LP' }, // added by barcode
     { id: 'r4', artist: 'Weezer', title: 'Weezer (Deluxe Edition)', format: 'LP' }, // no deluxe known for this one
   ];
   const { items } = S.compareDiscography(groups, records, weezer);
-  assert.deepEqual(items.map((item) => [item.key, item.title, item.vinyl, item.records.map((r) => r.id)]), [
+  assert.deepEqual(items.map((item) => [item.key, item.title, item.listed, item.records.map((r) => r.id)]), [
     ['blue', 'Weezer', true, ['r4']],
     ['pink', 'Pinkerton', true, ['r1']],
     ['pink:deluxe', 'Pinkerton (Deluxe Edition)', false, ['r2', 'r3']],
@@ -864,10 +978,11 @@ test('readImport reads a spreadsheet saved as CSV by the names in its first row'
   assert.deepEqual(read.columns, ['Artist', 'Album', 'Year', 'Format', 'Label', 'Notes']);
   assert.deepEqual(read.ignored, ['Price']);
   assert.deepEqual(read.unreadable, ['No Artist, 2000, LP'], 'a blank row is skipped, a row without an artist is listed');
-  assert.deepEqual(read.notVinyl, ['Prince, Purple Rain, 1984, Cassette', 'Björk, Post, 1995, CD, Single'], 'CD and cassette rows are left out');
+  assert.deepEqual(read.cassettes, ['Prince, Purple Rain, 1984, Cassette'], 'cassette rows are left out');
   assert.equal(read.merged, 1);
   const byTitle = Object.fromEntries(read.items.map((item) => [item.title, item]));
-  assert.equal(read.items.length, 7);
+  assert.equal(read.items.length, 8);
+  assert.equal(byTitle.Post.format, 'CD single');
   assert.equal(byTitle['In Rainbows'].format, 'Double LP', 'a vinyl record with a CD inside is vinyl');
   assert.equal(byTitle.Third.format, null, 'a format the app has no name for is left to Add as');
   assert.deepEqual(byTitle.Aja, { artist: 'Steely Dan', title: 'Aja', year: 1977, format: 'LP', notes: 'Label: ABC' });
@@ -879,6 +994,19 @@ test('readImport reads a spreadsheet saved as CSV by the names in its first row'
     artist: 'Rush', title: 'Moving Pictures', year: 1981, format: 'Double LP', notes: 'Signed; VG+; Label: Mercury; 2 copies',
   }, 'brackets become notes and repeats fold, as in a typed list');
   assert.deepEqual([byTitle['Pinkerton (Deluxe Edition)'].format, byTitle['Pinkerton (Deluxe Edition)'].year], ['Box set', 2010]);
+});
+
+test('readImport reads CD formats, and keeps the same album on vinyl and CD apart', () => {
+  const formats = { CD: 'CD', 'CD, Album, RE': 'CD', '2xCD, Album': 'Double CD', '2 CD': 'Double CD', '4xCD, Comp': 'CD box set', 'Box, CD': 'CD box set', 'CD, Maxi': 'CD single', 'SACD, Hybrid': 'CD', CDr: 'CD', 'Compact Disc': 'CD', 'CD + Cassette': 'CD' };
+  const rows = Object.keys(formats).map((format, i) => ['Various', `Album number ${i}`, format]);
+  const read = S.readImport([['Artist', 'Title', 'Format'], ...rows, ['Prince', '1999', '2xCass, Album']]);
+  assert.deepEqual(Object.fromEntries(read.items.map((item, i) => [rows[i][2], item.format])), formats);
+  assert.deepEqual(read.cassettes, ['Prince, 1999, 2xCass, Album']);
+
+  const both = [['Artist', 'Title', 'Format'], ['Rush', 'Signals', 'LP'], ['Rush', 'Signals', 'CD'], ['Rush', 'Signals', '']];
+  assert.deepEqual(S.readImport(both, 'cd').items.map((item) => [item.format, item.notes]), [['LP', ''], ['CD', '2 copies']], 'a row with no format counts as what the import adds');
+  assert.deepEqual(S.readImport(both, 'vinyl').items.map((item) => [item.format, item.notes]), [['LP', '2 copies'], ['CD', '']]);
+  assert.deepEqual(S.readImport('Rush - Signals (Single)\nRush - 2112\nRush - Moving Pictures (45)', 'cd').items.map((item) => item.format), ['CD single', null, '45']);
 });
 
 test('readImport keeps label, catalog number and condition columns in the notes', () => {
@@ -902,7 +1030,7 @@ test('readImport reads a Discogs collection export', () => {
   const read = S.readImport(DISCOGS_EXPORT);
   assert.deepEqual([read.kind, read.app], ['table', 'Discogs']);
   assert.deepEqual(read.ignored, ['Rating', 'release_id', 'CollectionFolder', 'Date Added']);
-  assert.deepEqual(read.notVinyl, ['KCS 9914, Simon & Garfunkel, Bridge Over Troubled Water, Columbia, CD, Album, 1970, 2222222, Uncategorized, 2023-01-08 10:00:00']);
+  assert.deepEqual(read.cassettes, []);
   assert.deepEqual(read.items, [
     {
       artist: 'Steely Dan', title: 'Aja', year: null, format: 'LP',
@@ -913,6 +1041,7 @@ test('readImport reads a Discogs collection export', () => {
       notes: 'Label: Anthem; Catalog number: SRM-1-4013; Pressing year: 2015; Media condition: M; Sleeve condition: Generic',
     },
     { artist: 'Nirvana', title: 'Nevermind', year: null, format: 'LP', notes: 'Label: DGC; Catalog number: DGC-24425; Pressing year: 1991' },
+    { artist: 'Simon & Garfunkel', title: 'Bridge Over Troubled Water', year: null, format: 'CD', notes: 'Label: Columbia; Catalog number: KCS 9914; Pressing year: 1970' },
   ], 'no year, so MusicBrainz fills in the original one, and the " (2)" Discogs adds to tell artists apart is gone');
 });
 

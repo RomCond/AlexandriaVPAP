@@ -39,12 +39,13 @@
   // The longest bucket text firestore.rules accepts, about 14,000 records across the 16 buckets.
   const STATE_LIMIT = 400000;
 
-  // A sync state as the text of each bucket. Each entry goes to the bucket for its list and key.
+  // A sync state as the text of each bucket. Each entry goes to the bucket for its list and key, with
+  // CDs marked for versions of the app from before them (S.packRecord).
   function splitState(state) {
     const parts = new Map(BUCKETS.map((id) => [id, emptyPart()]));
     const part = (list, key) => parts.get(bucketOf(`${list}:${key}`));
     for (const list of ['records', 'wishlist']) {
-      for (const item of state[list]) part(list, item.id)[list].push(item);
+      for (const item of state[list]) part(list, item.id)[list].push(S.packRecord(item));
     }
     for (const [key, at] of Object.entries(state.confirmed)) part('confirmed', key).confirmed[key] = at;
     for (const list of LISTS) {

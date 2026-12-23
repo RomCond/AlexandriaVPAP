@@ -13,12 +13,14 @@
   const KEYS = {
     records: 'alexandria.records.v1',
     wishlist: 'alexandria.wishlist.v1',
-    confirmed: 'alexandria.confirmed.v2', // releases you've confirmed came out on vinyl, and when (v2: with times)
+    confirmed: 'alexandria.confirmed.v2', // releases you've confirmed came out on vinyl or CD, and when (v2: with times)
     deleted: 'alexandria.deleted.v1', // what you deleted and when, so syncing another device's copy doesn't bring it back
-    discographies: 'alexandria.discographies.v6', // v6: vinyl from browsing official releases, not search
+    discographies: 'alexandria.discographies.v7', // v7: which releases came out on CD, beside vinyl
     details: 'alexandria.details.v1', // what the record page shows from MusicBrainz and the Cover Art Archive, by release
     prefs: 'alexandria.prefs.v1',
   };
+  // Discography caches nothing reads anymore, which createStore deletes.
+  const OLD_DISCOGRAPHIES = ['alexandria.discographies.v6'];
   // Keys saved before the app was called Alexandria. createStore moves each renamed one to its
   // current key and deletes the rest. These are the only places the old names may appear.
   const PRE_ALEXANDRIA_KEYS = {
@@ -27,7 +29,6 @@
       ['recordcatalog.wishlist.v1', KEYS.wishlist],
       ['recordcatalog.confirmed.v2', KEYS.confirmed],
       ['recordcatalog.deleted.v1', KEYS.deleted],
-      ['recordcatalog.discographies.v6', KEYS.discographies],
       ['recordcatalog.prefs.v1', KEYS.prefs],
       // Copies that couldn't be read, kept aside by loadList.
       ['recordcatalog.records.v1.unreadable', `${KEYS.records}.unreadable`],
@@ -35,16 +36,22 @@
     ],
     // Confirmations saved as a plain list, before they had times. loadConfirmed upgrades them.
     confirmedV1: 'recordcatalog.confirmed.v1',
-    // Discography caches nothing reads anymore.
-    dropped: ['recordcatalog.discographies.v1', 'recordcatalog.discographies.v2', 'recordcatalog.discographies.v3', 'recordcatalog.discographies.v4', 'recordcatalog.discographies.v5'],
+    dropped: ['recordcatalog.discographies.v1', 'recordcatalog.discographies.v2', 'recordcatalog.discographies.v3', 'recordcatalog.discographies.v4', 'recordcatalog.discographies.v5', 'recordcatalog.discographies.v6'],
   };
 
-  // Vinyl only. Records saved earlier as CD or Cassette keep that format until you change it.
-  const FORMATS = ['LP', 'Double LP', 'EP', '45', '10"', '12" single', 'Box set', 'Other'];
+  // The formats offered for each medium, the usual one first.
+  const FORMATS = {
+    vinyl: ['LP', 'Double LP', 'EP', '45', '10"', '12" single', 'Box set', 'Other'],
+    cd: ['CD', 'Double CD', 'CD single', 'CD box set'],
+  };
+  const MEDIA = Object.keys(FORMATS);
+  // A record's format decides its medium. Anything that isn't a CD format counts as vinyl, including
+  // formats from earlier versions, like Cassette.
+  const mediumOf = (record) => (FORMATS.cd.includes(record.format) ? 'cd' : 'vinyl');
   // 45s (7") and 10" records are only offered when the person turns them on.
   const SMALL_FORMATS = ['45', '10"'];
-  // Owning a record in one of these formats shows its release came out on vinyl ("Other" might not be vinyl).
-  const VINYL_RECORD_FORMATS = FORMATS.filter((format) => format !== 'Other');
+  // Owning a record in one of these formats shows its release came out on that medium ("Other" might not be vinyl).
+  const CONFIRMING_FORMATS = Object.values(FORMATS).flat().filter((format) => format !== 'Other');
 
   // Formats renamed since earlier versions, fixed up when records are read.
   const RENAMED_FORMATS = { '7" single': '45' };
@@ -126,25 +133,27 @@
     const artist = String(input.artist || '').trim();
     const title = String(input.title || '').trim();
     if (!artist || !title) throw new Error('Artist and title are both required.');
+    const format = currentFormat(String(input.format || '').trim()) || 'LP';
+    const isVinyl = mediumOf({ format }) === 'vinyl';
     return {
       id: input.id ? String(input.id) : newId(),
       artist,
       title,
       year: parseYear(input.year),
-      format: currentFormat(String(input.format || '').trim()) || 'LP',
+      format,
       notes: String(input.notes || '').trim(),
       artistId: input.artistId || null,
       releaseGroupId: input.releaseGroupId || null,
       releaseId: input.releaseId || null,
       coverColor: COVER_COLOR.test(input.coverColor) ? input.coverColor : null,
-      // The vinyl color you chose for your copy, { color, pattern }, or null to go by the pressing.
-      vinyl: vinyl.cleanVinyl(input.vinyl),
+      // The vinyl color you chose for your copy, { color, pattern }, or null to go by the pressing. A CD has none.
+      vinyl: isVinyl ? vinyl.cleanVinyl(input.vinyl) : null,
       // What MusicBrainz and the Cover Art Archive say about the pressing, looked up once and kept.
       pressing: vinyl.cleanPressing(input.pressing),
       // You chose the album's cover over your pressing's own front cover.
       albumCover: input.albumCover === true,
       // When the colored pressing finder checked the album's pressings, and the colored looks it found.
-      colorCheck: cleanColorCheck(input.colorCheck),
+      colorCheck: isVinyl ? cleanColorCheck(input.colorCheck) : null,
       // Imported records wait for a MusicBrainz lookup to fill in covers and years.
       pendingLookup: Boolean(input.pendingLookup),
       ...cleanGenres(input),
@@ -276,8 +285,8 @@
 
   const checkedFor = (record) => Boolean(record.colorCheck && record.colorCheck.releaseGroupId === record.releaseGroupId);
 
-  // Albums the finder can say something about: linked to MusicBrainz, with no pressing or color of your own.
-  const colorUnknown = (record) => Boolean(record.releaseGroupId && !record.releaseId && !record.vinyl);
+  // Albums the finder can say something about: vinyl linked to MusicBrainz, with no pressing or color of your own.
+  const colorUnknown = (record) => Boolean(mediumOf(record) === 'vinyl' && record.releaseGroupId && !record.releaseId && !record.vinyl);
 
   // Whether the finder should check a record's album, which it does once.
   const needsColorCheck = (record) => colorUnknown(record) && !checkedFor(record);
@@ -319,10 +328,36 @@
     return [...found.values()];
   }
 
+  /*
+   * Versions from before CDs keep one copy per album whatever its format. A tab still running one, in
+   * this browser or on another device, would drop the CD of an album you also have on vinyl, or the
+   * other way round, and take it out of storage and Firebase. So a CD is saved and synced with a mark
+   * on its title and release group, which those versions read as another album and leave alone. The
+   * no-break space tells the mark from a title you typed. It also sorts the marked copy as the newer
+   * one when an old version holds the same CD without it (see mergeEntries), so the two settle.
+   */
+  const CD_TITLE = '\u00a0(CD)';
+  const CD_GROUP = 'cd:';
+  const packRecord = (record) => (mediumOf(record) === 'cd'
+    ? { ...record, title: record.title + CD_TITLE, releaseGroupId: record.releaseGroupId && CD_GROUP + record.releaseGroupId }
+    : record);
+
+  function unpackRecord(saved) {
+    const { title, releaseGroupId } = saved;
+    const marked = typeof title === 'string' && title.endsWith(CD_TITLE);
+    const linked = typeof releaseGroupId === 'string' && releaseGroupId.startsWith(CD_GROUP);
+    if (!marked && !linked) return saved;
+    return {
+      ...saved,
+      title: marked ? title.slice(0, -CD_TITLE.length) : title,
+      releaseGroupId: linked ? releaseGroupId.slice(CD_GROUP.length) : releaseGroupId,
+    };
+  }
+
   // A record as another copy of the app saved it, in a backup or on another device. It keeps the time
   // it last changed. Copies saved before records had that time count from when the record was added.
   function readRecord(input) {
-    const record = cleanRecord(input);
+    const record = cleanRecord(unpackRecord(input));
     record.updatedAt = typeof input.updatedAt === 'string' ? input.updatedAt : record.addedAt;
     return record;
   }
@@ -353,7 +388,7 @@
     return ['album', 'ep', 'single'].includes(primary) ? primary : 'other';
   }
 
-  const SINGLE_FORMATS = ['45', '12" single'];
+  const SINGLE_FORMATS = ['45', '12" single', 'CD single'];
   const CATEGORY_RANK = { album: 0, ep: 1, single: 2, live: 3, compilation: 4, other: 5 };
 
   // When a title matches more than one release group (an album and its title single),
@@ -367,15 +402,17 @@
   // musicbrainz.js uses the same words to find them.
   const DELUXE_WORDS = /\b(deluxe|expanded)\b/i;
 
-  // What a vinyl confirmation is about: a release group, plus ":deluxe" for its deluxe edition.
-  // Matches the keys of compareDiscography's lines.
-  function vinylKey(releaseGroupId, deluxe) {
-    return releaseGroupId ? `${releaseGroupId}${deluxe ? ':deluxe' : ''}` : null;
+  // What a confirmation is about: a release group, plus ":deluxe" for its deluxe edition, plus ":cd"
+  // for a confirmation that it came out on CD. Matches the keys of compareDiscography's lines.
+  function releaseKey(releaseGroupId, deluxe, medium) {
+    return releaseGroupId ? `${releaseGroupId}${deluxe ? ':deluxe' : ''}${medium === 'cd' ? ':cd' : ''}` : null;
   }
 
-  // You keep one copy of each album: the same release group, or the same artist and title when
-  // either was typed in by hand, in the same edition (the original and its deluxe are different albums).
+  // You keep one copy of each album on each medium: the same release group, or the same artist and
+  // title when either was typed in by hand, in the same edition (the original and its deluxe are
+  // different albums).
   function sameAlbum(a, b) {
+    if (mediumOf(a) !== mediumOf(b)) return false;
     if (DELUXE_WORDS.test(a.title) !== DELUXE_WORDS.test(b.title)) return false;
     if (a.releaseGroupId && b.releaseGroupId) return a.releaseGroupId === b.releaseGroupId;
     return normArtist(a.artist) === normArtist(b.artist) && normTitle(a.title) === normTitle(b.title);
@@ -383,8 +420,8 @@
 
   // sameAlbum's two ways of matching as keys: by release group, or by artist and title.
   const editionOf = (record) => (DELUXE_WORDS.test(record.title) ? 'deluxe' : 'original');
-  const groupKey = (record) => `${record.releaseGroupId}|${editionOf(record)}`;
-  const nameKey = (record) => `${normArtist(record.artist)}|${normTitle(record.title)}|${editionOf(record)}`;
+  const groupKey = (record) => `${record.releaseGroupId}|${editionOf(record)}|${mediumOf(record)}`;
+  const nameKey = (record) => `${normArtist(record.artist)}|${normTitle(record.title)}|${editionOf(record)}|${mediumOf(record)}`;
 
   /*
    * Finds the record for the same album by sameAlbum's rules, working out each record's keys once, so
@@ -419,12 +456,14 @@
   }
 
   /*
-   * Lines up an artist's release groups with the records you own. Each release group is one
-   * entry, plus a second one for its deluxe edition when it has one. A record matches by
+   * Lines up an artist's release groups with the records you own on one medium. Each release group is
+   * one entry, plus a second one for its deluxe edition when it has one. `listed` says MusicBrainz
+   * lists the entry on that medium, and `small` that it lists a 45 or 10" record. A record matches by
    * MusicBrainz release group id first, then by normalized title for records by the same
    * artist (covers manual entries). Owning one edition doesn't count as owning the other.
    */
-  function compareDiscography(groups, records, artist) {
+  function compareDiscography(groups, allRecords, artist, medium = 'vinyl') {
+    const records = allRecords.filter((record) => mediumOf(record) === medium);
     const byId = new Map(groups.map((group) => [group.id, group]));
     const standard = new Map(groups.map((group) => [group.id, []]));
     const deluxe = new Map(groups.filter((group) => group.deluxe).map((group) => [group.id, []]));
@@ -453,17 +492,13 @@
       place(record, best);
     }
 
-    const items = [];
-    for (const group of groups) {
-      items.push({
-        key: group.id, group, edition: 'standard', title: group.title, date: group.date, vinyl: Boolean(group.vinyl), small: Boolean(group.small), records: standard.get(group.id),
-      });
-      if (group.deluxe) {
-        items.push({
-          key: `${group.id}:deluxe`, group, edition: 'deluxe', title: group.deluxe.title, date: group.deluxe.date, vinyl: Boolean(group.deluxe.vinyl), small: Boolean(group.deluxe.small), records: deluxe.get(group.id),
-        });
-      }
-    }
+    const line = (group, edition, { title, date, small, [medium]: listed }, owned) => ({
+      key: releaseKey(group.id, edition === 'deluxe', medium), group, edition, title, date, listed: Boolean(listed), small: medium === 'vinyl' && Boolean(small), records: owned.get(group.id),
+    });
+    const items = groups.flatMap((group) => [
+      line(group, 'standard', group, standard),
+      ...(group.deluxe ? [line(group, 'deluxe', group.deluxe, deluxe)] : []),
+    ]);
     return { items, unmatched };
   }
 
@@ -475,7 +510,9 @@
   const LIST_BULLET = /^\s*(?:\d+[.)]|[-*•])\s+/;
   const TRAILING_BRACKETS = /\s*[([]([^()[\]]*)[)\]]\s*$/;
 
-  function formatFromNote(note) {
+  function formatFromNote(note, medium) {
+    if (medium === 'cd' && /\bsingle\b/i.test(note)) return 'CD single';
+    if (medium === 'cd' && /\bbox\b/i.test(note)) return 'CD box set';
     if (/\b45\b|\bsingle\b|7"/i.test(note)) return '45';
     if (/10"/.test(note)) return '10"';
     if (/\bbox\b/i.test(note)) return 'Box set';
@@ -489,9 +526,10 @@
   /*
    * One record from an import, or null without an artist and a title. Brackets at the end of a title
    * become notes, like "(Signed)" or "(I have 2)", except deluxe or expanded editions, which stay in
-   * the title; "(Single)" or "(45)" also makes it a 45 unless a format is given.
+   * the title; "(Single)" or "(45)" also makes it a 45 unless a format is given. "(Single)" is a CD
+   * single when `medium`, what the rest of the import is added as, is 'cd'.
    */
-  function readEntry({ artist, title, year = null, format = null, notes = [] }) {
+  function readEntry({ artist, title, year = null, format = null, notes = [], medium }) {
     const name = String(artist || '').trim();
     let rest = String(title || '').trim();
     const found = [];
@@ -502,22 +540,23 @@
       if (DELUXE_WORDS.test(note)) break;
       rest = rest.slice(0, match.index).trim();
       if (note && !FORMAT_ONLY_NOTE.test(note)) found.unshift(note);
-      noteFormat = noteFormat || formatFromNote(note);
+      noteFormat = noteFormat || formatFromNote(note, medium);
     }
     if (!name || !rest) return null;
     return { artist: name, title: rest, year: parseYear(year), format: format || noteFormat, notes: [...found, ...notes.filter(Boolean)] };
   }
 
   /*
-   * Entries naming the same album become one record, since you keep one copy per album. Their notes
-   * are combined, plus "2 copies" and so on. Returns { items: [{ artist, title, year, format, notes }],
-   * merged }, where merged counts the entries folded into an earlier one.
+   * Entries naming the same album on the same medium become one record, since you keep one copy of
+   * each. An entry with no format goes by `medium`. Their notes are combined, plus "2 copies" and so
+   * on. Returns { items: [{ artist, title, year, format, notes }], merged }, where merged counts the
+   * entries folded into an earlier one.
    */
-  function foldRepeats(entries) {
+  function foldRepeats(entries, medium) {
     const byAlbum = new Map();
     let merged = 0;
     for (const entry of entries) {
-      const key = `${normArtist(entry.artist)}|${normTitle(entry.title)}|${DELUXE_WORDS.test(entry.title) ? 'deluxe' : ''}`;
+      const key = nameKey({ ...entry, format: entry.format || FORMATS[medium][0] });
       const item = byAlbum.get(key);
       if (!item) {
         byAlbum.set(key, { ...entry, notes: entry.notes.slice(), copies: 1 });
@@ -537,31 +576,40 @@
   }
 
   // Reads a pasted list of records, one per line. Returns { items, unreadable: [line], merged }.
-  function parseRecordList(text) {
+  function parseRecordList(text, medium) {
     const entries = [];
     const unreadable = [];
     for (const raw of String(text || '').split(/\r?\n/)) {
       const line = raw.replace(LIST_BULLET, '').trim();
       if (!line) continue;
       const at = line.search(LIST_SEPARATOR);
-      const entry = at > 0 && readEntry({ artist: line.slice(0, at), title: line.slice(at).replace(LIST_SEPARATOR, '') });
+      const entry = at > 0 && readEntry({ artist: line.slice(0, at), title: line.slice(at).replace(LIST_SEPARATOR, ''), medium });
       if (entry) entries.push(entry);
       else unreadable.push(raw.trim());
     }
-    return { ...foldRepeats(entries), unreadable };
+    return { ...foldRepeats(entries, medium), unreadable };
   }
 
-  // What a spreadsheet's format column says, like "2xLP, Album", '7"' or "Vinyl". The first pattern that fits wins.
-  const COLUMN_FORMATS = [
-    ['12" single', /12"\s*single|\bmaxi\b/i],
-    ['Box set', /\bbox\b/i],
-    ['Double LP', /\b(?:2\s*x\s*lp|2lp|double)\b/i],
-    ['45', /\b45\b|7"|\b7 ?inch|\bsingle\b/i],
-    ['10"', /10"|\b10 ?inch/i],
-    ['EP', /\bep\b/i],
-    ['LP', /\blp\b|12"|\b12 ?inch|\bvinyl\b/i],
-  ];
-  const formatFromColumn = (value) => (COLUMN_FORMATS.find(([, pattern]) => pattern.test(value)) || [null])[0];
+  // What a spreadsheet's format column says, like "2xLP, Album", '7"' or "Vinyl". The first pattern
+  // that fits its medium wins. Three CDs or more are a box set, as formatFromMedia in musicbrainz.js has it.
+  const COLUMN_FORMATS = {
+    vinyl: [
+      ['12" single', /12"\s*single|\bmaxi\b/i],
+      ['Box set', /\bbox\b/i],
+      ['Double LP', /\b(?:2\s*x\s*lp|2lp|double)\b/i],
+      ['45', /\b45\b|7"|\b7 ?inch|\bsingle\b/i],
+      ['10"', /10"|\b10 ?inch/i],
+      ['EP', /\bep\b/i],
+      ['LP', /\blp\b|12"|\b12 ?inch|\bvinyl\b/i],
+    ],
+    cd: [
+      ['CD box set', /\bbox\b|\b(?:[3-9]|\d\d+)\s*x?\s*(?:sa|hd)?cd/i],
+      ['Double CD', /\b2\s*x?\s*(?:sa|hd)?cd|\bdouble\b/i],
+      ['CD single', /\bsingle\b|\bmaxi\b/i],
+      ['CD', /./],
+    ],
+  };
+  const formatFromColumn = (value, medium) => (COLUMN_FORMATS[medium].find(([, pattern]) => pattern.test(value)) || [null])[0];
 
   const DELIMITERS = [',', '\t', ';'];
   const yearIn = (text) => (/\b(?:19|20)\d\d\b/.exec(text) || [''])[0];
@@ -656,20 +704,24 @@
     return rows;
   }
 
-  // A format column that names a CD or cassette and no vinyl, like "CD, Album". "2xLP + CD" is vinyl.
-  const NOT_VINYL = /\b(?:cd|cdr|sacd|cassette|cass)\b/i;
-  const VINYL = /\b(?:\d*x?lp|vinyl|45|33)\b|\d+"|\d+ ?inch/i;
-  const isNotVinyl = (format) => NOT_VINYL.test(format) && !VINYL.test(format);
+  // The medium a format column names, or 'cassette', or null when it names none. "2xLP + CD" is
+  // vinyl, and "CD + Cassette" a CD.
+  const COLUMN_MEDIA = [
+    ['vinyl', /\b(?:\d*x?lp|vinyl|45|33)\b|\d+"|\d+ ?inch/i],
+    ['cd', /\b(?:\d+\s*x?\s*)?(?:cds?|cdr|sacd|hdcd|compact dis[ck]s?)\b/i],
+    ['cassette', /\b(?:\d+\s*x?\s*)?(?:cassettes?|cass)\b/i],
+  ];
+  const columnMedium = (format) => (COLUMN_MEDIA.find(([, pattern]) => pattern.test(format)) || [null])[0];
 
   const rowText = (cells) => cells.map((value) => value.trim()).filter(Boolean).join(', ');
 
   /*
    * Reads a spreadsheet's rows of cells whose first row names the columns, or returns null when that
    * row names no artist and title column. Returns { app, columns: [name], ignored: [name], items,
-   * unreadable: [row], notVinyl: [row], merged }, where app names the app that exported it, if known,
-   * columns are the ones read and ignored are the rest.
+   * unreadable: [row], cassettes: [row], merged }, where app names the app that exported it, if known,
+   * columns are the ones read, ignored are the rest, and cassettes are rows left out.
    */
-  function readTable(rows) {
+  function readTable(rows, medium) {
     const [head, ...body] = rows.filter((cells) => cells.some((cell) => cell.trim()));
     const header = head && readHeader(head);
     if (!header) return null;
@@ -681,17 +733,20 @@
     };
     const entries = [];
     const unreadable = [];
-    const notVinyl = [];
+    const cassettes = [];
     for (const cells of body) {
-      if (isNotVinyl(cell(cells, 'format'))) {
-        notVinyl.push(rowText(cells));
+      const format = cell(cells, 'format');
+      const named = columnMedium(format);
+      if (named === 'cassette') {
+        cassettes.push(rowText(cells));
         continue;
       }
       const entry = readEntry({
         artist: layout.artist(cell(cells, 'artist')),
         title: cell(cells, 'title'),
         year: yearIn(cell(cells, 'year')),
-        format: formatFromColumn(cell(cells, 'format')),
+        format: format ? formatFromColumn(format, named || 'vinyl') : null,
+        medium: named || medium,
         notes: [cell(cells, 'notes'), ...layout.notes.map((field) => note(cells, field))],
       });
       if (entry) entries.push(entry);
@@ -702,17 +757,17 @@
       app: layout.app,
       columns: head.filter((name, index) => used.includes(index)).map((name) => name.trim()),
       ignored: head.filter((name, index) => name.trim() && !used.includes(index)).map((name) => name.trim()),
-      ...foldRepeats(entries),
+      ...foldRepeats(entries, medium),
       unreadable,
-      notVinyl,
+      cassettes,
     };
   }
 
   // CSV or TSV text read as a table, with whichever delimiter makes the first row name the columns.
-  function parseRecordTable(text) {
+  function parseRecordTable(text, medium) {
     const lines = text.replace(/\r\n?/g, '\n');
     for (const delimiter of DELIMITERS) {
-      const table = readTable(splitRows(lines, delimiter));
+      const table = readTable(splitRows(lines, delimiter), medium);
       if (table) return table;
     }
     return null;
@@ -767,21 +822,22 @@
   /*
    * Reads pasted text or what fileContent read from a file, whichever kind it is:
    *   { kind: 'backup', records, wishlist, vinylConfirmed }                          an Alexandria backup, for importBackup
-   *   { kind: 'table', app, columns, ignored, items, unreadable, notVinyl, merged }  a spreadsheet whose first row names the columns
+   *   { kind: 'table', app, columns, ignored, items, unreadable, cassettes, merged } a spreadsheet whose first row names the columns
    *   { kind: 'list', items, unreadable, merged }                                    one "Artist - Title" per line
-   * Items are { artist, title, year, format, notes }. A null format means the import didn't name one.
+   * Items are { artist, title, year, format, notes }. A null format means the import didn't name one,
+   * and it counts as `medium`, the medium the import adds such records as.
    * A sheet's rows without column names read like its columns pasted in, as a list.
    * Throws when text that starts like a backup isn't one.
    */
-  function readImport(content) {
+  function readImport(content, medium = 'vinyl') {
     if (Array.isArray(content)) {
-      const table = readTable(content);
-      return table ? { kind: 'table', ...table } : { kind: 'list', ...parseRecordList(content.map((cells) => cells.join('\t')).join('\n')) };
+      const table = readTable(content, medium);
+      return table ? { kind: 'table', ...table } : { kind: 'list', ...parseRecordList(content.map((cells) => cells.join('\t')).join('\n'), medium) };
     }
     const source = String(content || '');
     if (BACKUP_START.test(source)) return { kind: 'backup', ...parseBackup(source) };
-    const table = parseRecordTable(source);
-    return table ? { kind: 'table', ...table } : { kind: 'list', ...parseRecordList(source) };
+    const table = parseRecordTable(source, medium);
+    return table ? { kind: 'table', ...table } : { kind: 'list', ...parseRecordList(source, medium) };
   }
 
   // How alike two strings are, from 0 to 1: one minus the edit distance over the longer length.
@@ -847,10 +903,10 @@
 
   // Which kinds of release a typed record most likely is, best first: studio albums, then soundtracks
   // (often original albums, like Purple Rain), other albums (live, compilations), EPs, singles, and
-  // anything else. A 45 can only be a single (first) or an EP, so anything else is ruled out (null).
+  // anything else. A 45 or CD single can only be a single (first) or an EP, so anything else is ruled out (null).
   function kindRank(candidate, typedFormat) {
     const secondary = candidate.secondaryTypes || [];
-    if (typedFormat === '45') return candidate.primaryType === 'Single' ? 0 : candidate.primaryType === 'EP' ? 1 : null;
+    if (typedFormat === '45' || typedFormat === 'CD single') return candidate.primaryType === 'Single' ? 0 : candidate.primaryType === 'EP' ? 1 : null;
     if (candidate.primaryType === 'Album') return !secondary.length ? 0 : secondary.every((type) => type === 'Soundtrack') ? 1 : 2;
     return { EP: 3, Single: 4 }[candidate.primaryType] ?? 5;
   }
@@ -919,7 +975,7 @@
   // In key order, so two devices holding the same times write them the same way.
   const timesObject = (times) => Object.fromEntries([...times].sort(([a], [b]) => compareText(a, b)));
 
-  // What you deleted, by list: record ids, wish ids and vinyl keys, each with when you deleted it.
+  // What you deleted, by list: record ids, wish ids and release keys, each with when you deleted it.
   const markersFrom = (value) => ({
     records: timesFrom(value && value.records),
     wishlist: timesFrom(value && value.wishlist),
@@ -988,10 +1044,10 @@
   /*
    * The state two devices should both hold after a sync, from what each holds now. The result
    * depends only on the two states, so merging in either order, or merging again, gives the same one.
-   * - The newer copy of a record, a wish or a vinyl confirmation wins, as a whole.
+   * - The newer copy of a record, a wish or a confirmation wins, as a whole.
    * - A deletion wins over any copy that isn't newer than it, so the other device can't bring it back.
-   * - You keep one copy per album. If both devices added the same album, the copy added first stays.
-   * - A wish for an album you own leaves the wishlist.
+   * - You keep one copy per album on each medium. If both devices added the same one, the copy added first stays.
+   * - A wish for an album you own on that medium leaves the wishlist.
    * - What was looked up about a record's pressing, genres and colored pressings comes along from
    *   either copy (see withPressing, withLatestGenres and withLatestColorCheck).
    */
@@ -1114,20 +1170,23 @@
       return times;
     }
 
-    const withCurrentFormat = (record) => (RENAMED_FORMATS[record.format] ? { ...record, format: currentFormat(record.format) } : record);
+    const readSaved = (saved) => {
+      const record = unpackRecord(saved);
+      return RENAMED_FORMATS[record.format] ? { ...record, format: currentFormat(record.format) } : record;
+    };
     let records;
     let wishes;
-    let confirmed; // vinyl key → when you confirmed it
+    let confirmed; // releaseKey → when you confirmed it
     let deleted;
     function load() {
-      records = loadList(KEYS.records).map(withCurrentFormat);
-      wishes = loadList(KEYS.wishlist).map(withCurrentFormat);
+      records = loadList(KEYS.records).map(readSaved);
+      wishes = loadList(KEYS.wishlist).map(readSaved);
       confirmed = loadConfirmed();
       deleted = markersFrom(read(KEYS.deleted, null));
     }
     renameOldKeys();
     load();
-    for (const key of PRE_ALEXANDRIA_KEYS.dropped) {
+    for (const key of [...PRE_ALEXANDRIA_KEYS.dropped, ...OLD_DISCOGRAPHIES]) {
       try {
         backend.removeItem(key);
       } catch (ignored) {}
@@ -1143,11 +1202,12 @@
     }
 
     const notify = () => listeners.forEach((listener) => listener());
+    const saveRecords = () => write(KEYS.records, records.map(packRecord));
 
     function commit() {
       const state = syncState();
-      write(KEYS.records, state.records);
-      write(KEYS.wishlist, state.wishlist);
+      saveRecords();
+      write(KEYS.wishlist, wishes.map(packRecord));
       write(KEYS.confirmed, state.confirmed);
       write(KEYS.deleted, state.deleted);
       notify();
@@ -1175,7 +1235,7 @@
       all: () => records.slice(),
       get: find,
 
-      // The record you already have for this album, if any.
+      // The record you already have for this album on the input's medium, if any.
       findCopy(input) {
         return records.find((record) => sameAlbum(record, input)) || null;
       },
@@ -1219,26 +1279,26 @@
         return wish;
       },
 
-      // ----- Vinyl confirmations: releases MusicBrainz lists no vinyl pressing for, but you know have one -----
+      // ----- Confirmations: releases MusicBrainz doesn't list on vinyl or CD, but you know came out on it -----
 
-      // Whether you've confirmed it, or own it in a vinyl format.
-      isVinylConfirmed(key) {
+      // Whether you've confirmed it, or own it on that medium.
+      isConfirmed(key) {
         if (!key) return false;
         if (confirmed.has(key)) return true;
-        return records.some((record) => VINYL_RECORD_FORMATS.includes(record.format)
-          && vinylKey(record.releaseGroupId, DELUXE_WORDS.test(record.title)) === key);
+        return records.some((record) => CONFIRMING_FORMATS.includes(record.format)
+          && releaseKey(record.releaseGroupId, DELUXE_WORDS.test(record.title), mediumOf(record)) === key);
       },
 
       confirmedByYou: (key) => confirmed.has(key),
 
-      confirmVinyl(key) {
+      confirm(key) {
         if (!key || confirmed.has(key)) return;
         confirmed.set(key, now());
         deleted.confirmed.delete(key);
         commit();
       },
 
-      unconfirmVinyl(key) {
+      unconfirm(key) {
         if (!confirmed.delete(key)) return;
         deleted.confirmed.set(key, now());
         commit();
@@ -1258,14 +1318,20 @@
         if (index < 0) throw new Error('That record no longer exists.');
         const before = records[index];
         const next = cleanRecord({ ...before, ...patch, id, addedAt: before.addedAt });
+        // Moving a record to the other medium must not leave two copies there, since a sync keeps one.
+        const moved = mediumOf(next) !== mediumOf(before);
+        const copy = moved && records.find((record) => record.id !== id && sameAlbum(record, next));
+        if (copy) throw new Error(`"${copy.title}" is already in your collection on ${mediumOf(next) === 'cd' ? 'CD' : 'vinyl'}.`);
         // A different artist name means the old MusicBrainz artist link no longer applies,
         // unless the change comes with a new one.
         if (!('artistId' in patch) && normArtist(next.artist) !== normArtist(before.artist)) next.artistId = null;
-        // A different album means the saved cover color and pressing no longer apply.
+        // A different album means the saved cover color and pressing no longer apply, and a vinyl
+        // pressing says nothing about a CD.
         if (next.releaseGroupId !== before.releaseGroupId) {
           if (!('coverColor' in patch)) next.coverColor = null;
           if (!('releaseId' in patch)) next.releaseId = null;
         }
+        if (moved && !('releaseId' in patch)) next.releaseId = null;
         if (!('pressing' in patch) && next.releaseId !== before.releaseId) next.pressing = null;
         if (!('coverColor' in patch) && shownCover(next) !== shownCover(before)) next.coverColor = null;
         // Looked-up genres belong to the album or artist they were looked up for.
@@ -1285,7 +1351,7 @@
         if (shownCover(records[index]) !== (front || '')) return;
         records[index] = { ...records[index], coverColor: color };
         try {
-          write(KEYS.records, records);
+          saveRecords();
         } catch (ignored) {}
       },
 
@@ -1310,7 +1376,7 @@
         const { genres, genresCheckedAt } = cleanGenres({ genres: lookedUp.genres, genresCheckedAt: lookedUp.checkedAt || now() });
         records[index] = { ...records[index], genres, genresCheckedAt };
         try {
-          write(KEYS.records, records);
+          saveRecords();
         } catch (ignored) {}
         return true;
       },
@@ -1324,7 +1390,7 @@
         if (index < 0 || !colorUnknown(records[index]) || records[index].releaseGroupId !== releaseGroupId) return false;
         records[index] = { ...records[index], colorCheck: cleanColorCheck({ releaseGroupId, at: now(), looks }) };
         try {
-          write(KEYS.records, records);
+          saveRecords();
         } catch (ignored) {}
         return true;
       },
@@ -1444,7 +1510,7 @@
         return { added: fromRecords.count, skipped: fromRecords.skipped, wishes: fromWishlist.count };
       },
 
-      // What syncs between devices: the records, the wishlist, the vinyl confirmations, and what you
+      // What syncs between devices: the records, the wishlist, the confirmations, and what you
       // deleted from each, with times. Preferences and the discography cache stay on this device.
       syncState,
 
@@ -1554,6 +1620,8 @@
   return {
     KEYS,
     FORMATS,
+    MEDIA,
+    mediumOf,
     SMALL_FORMATS,
     CATEGORIES,
     fold,
@@ -1573,7 +1641,7 @@
     sameArtist,
     sameAlbum,
     isDeluxe: (title) => DELUXE_WORDS.test(title),
-    vinylKey,
+    releaseKey,
     categoryOf,
     compareDiscography,
     pickRandom,
@@ -1582,6 +1650,7 @@
     similarity,
     bestAlbumMatch,
     mergeSyncStates,
+    packRecord,
     readSyncState,
     memoryStorage,
     createStore,

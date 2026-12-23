@@ -24,7 +24,7 @@ const ROOT = path.join(__dirname, '..');
 const TYPES = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.txt': 'text/plain',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp', '.wasm': 'application/wasm', '.txt': 'text/plain',
 };
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
@@ -143,11 +143,26 @@ PRESSINGS['rg-bleachers'] = [
 const LOOKUPS = { 'rel-kida': labelled('rel-kida', '2000-10-02', 'GB', 'Parlophone', 'KIDA 1', ['12" Vinyl', '12" Vinyl'], { title: 'Kid A' }) };
 for (const list of Object.values(PRESSINGS)) for (const release of list) LOOKUPS[release.id] = release;
 const DISC_PHOTOS = { 'rel-okc-16': '222' };
+// Photos of CDs, drawn: a disc, which the page can cut out, and a square it can't. rg-discs' first
+// edition has only covers, the second a photo of its back, and the third one of its disc.
+const CD_PHOTO = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#fff"/><circle cx="150" cy="150" r="145" fill="#205080"/><circle cx="150" cy="150" r="44" fill="#ddd"/></svg>';
+const NOT_A_DISC = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#205080"/><rect x="40" y="30" width="120" height="90" fill="#fc0"/></svg>';
+const CD_PHOTOS = { 'rel-disc-back': ['801', NOT_A_DISC], 'rel-disc-good': ['802', CD_PHOTO], 'rel-disc-own': ['803', CD_PHOTO] };
+const photographed = { title: 'Discs', 'cover-art-archive': { count: 4, front: true, back: true } };
+PRESSINGS['rg-discs'] = [
+  labelled('rel-disc-plain', '1997-01-01', 'GB', 'Label', 'D1', ['CD'], { title: 'Discs' }),
+  labelled('rel-disc-lp', '1997-01-01', 'GB', 'Label', 'D0', ['12" Vinyl'], photographed),
+  labelled('rel-disc-back', '1998-01-01', 'GB', 'Label', 'D2', ['CD'], photographed),
+  labelled('rel-disc-good', '2001-01-01', 'GB', 'Label', 'D3', ['CD'], photographed),
+  labelled('rel-disc-own', '2016-01-01', 'GB', 'Label', 'D4', ['CD'], photographed),
+];
+PRESSINGS['rg-undisc'] = [labelled('rel-disc-back', '1998-01-01', 'GB', 'Label', 'D2', ['CD'], photographed)];
 // Pressings with their own front cover in the Cover Art Archive, by release: the image id.
 const FRONT_COVERS = { 'rel-bl-alt': '777' };
 
 // Record pages: the full release lookups, the releases of an album with no pressing chosen, and the
 // Cover Art Archive's photos of a release.
+const CD = require('../js/cd.js');
 const releaseLookups = require('./fixtures/release-lookups.js');
 const DETAILS = { 'rel-rumours': releaseLookups.rumours('rel-rumours'), 'rel-ram': releaseLookups.randomAccessMemories('rel-ram') };
 LOOKUPS['rel-rumours'] = DETAILS['rel-rumours'];
@@ -374,6 +389,13 @@ async function openApp(browser, { setup, ...options } = {}) {
       if (release[2] !== image && release[2] !== 'front') return route.fulfill({ status: 404, body: '' });
       return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(release[1]), headers });
     }
+    if (release && CD_PHOTOS[release[1]]) {
+      if (hold.failArchive) return route.fulfill({ status: 502, body: '' });
+      const [image, body] = CD_PHOTOS[release[1]];
+      const headers = { 'Access-Control-Allow-Origin': '*' };
+      if (release[2]) return route.fulfill({ status: release[2] === image ? 200 : 404, contentType: 'image/svg+xml', body, headers });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Medium'] }] }), headers });
+    }
     if (release && PHOTO_LISTS[release[1]]) {
       const headers = { 'Access-Control-Allow-Origin': '*' };
       const images = PHOTO_LISTS[release[1]];
@@ -390,7 +412,7 @@ async function openApp(browser, { setup, ...options } = {}) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Medium'] }] }), headers });
     }
     const id = route.request().url().split('/release-group/')[1].split('/')[0];
-    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram', 'rg-bleachers'].includes(id)) {
+    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram', 'rg-bleachers', 'rg-discs', 'rg-undisc'].includes(id)) {
       route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(id), headers: { 'Access-Control-Allow-Origin': '*' } });
     } else {
       route.fulfill({ status: 404, body: '' });
@@ -707,11 +729,11 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.locator('#search-results .result').getByRole('button', { name: 'Add' }).click();
     assert.equal(mbCalls.at(-1).searchParams.get('query'), 'barcode:0724352775324');
 
-    // The catalog is vinyl only: a CD's barcode is turned away, and CD and Cassette aren't formats
+    // A CD's barcode says so, and adds it as a CD in one tap
     await searchBox.fill('0724384260927');
     await searchBox.press('Enter');
-    await page.locator('#search-status', { hasText: 'That barcode is for a CD or cassette, not a vinyl record.' }).waitFor();
-    assert.equal(await page.locator('#search-results .result').count(), 0);
+    await page.locator('#search-status', { hasText: 'MusicBrainz lists that barcode on CD. You can add it as a CD.' }).waitFor();
+    assert.deepEqual(await page.locator('#search-results .result button').allTextContents(), ['Add as CD']);
     assert.deepEqual(await page.locator('#add-format option').allTextContents(), ['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']);
     assert.deepEqual(await page.locator('#filter-format option').allTextContents(), ['All formats', ...['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']]);
 
@@ -983,7 +1005,7 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
       const saved = JSON.parse(localStorage.getItem(key));
       saved['a-radiohead'].fetchedAt -= 10 * 24 * 60 * 60 * 1000;
       localStorage.setItem(key, JSON.stringify(saved));
-    }, 'alexandria.discographies.v6');
+    }, 'alexandria.discographies.v7');
     await page.selectOption('#disco-artist', { label: 'Portishead (1)' });
     await discoReady(page);
     let letRefreshThrough;
@@ -2026,8 +2048,9 @@ test('imports spreadsheets saved as Excel or CSV, and says what to do with a Num
 
     // An .xlsx file, unzipped by the browser itself
     await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures', 'records-xlsxwriter.xlsx'));
-    await page.locator('#import-summary', { hasText: '5 records to add.' }).waitFor();
-    assert.match(await text(page, '#import-summary'), /Read the Artist, Album, Year, Format, Label and Notes columns\.[\s\S]*1 row is a CD or cassette/);
+    await page.locator('#import-summary', { hasText: '5 records and 1 CD to add.' }).waitFor();
+    assert.match(await text(page, '#import-summary'), /Read the Artist, Album, Year, Format, Label and Notes columns\./);
+    assert.equal(await text(page, '#import-submit'), 'Add 5 records and 1 CD');
     await shot(page, 'import-05-excel');
 
     // Excel on Windows saves CSV in Windows-1252, where ö and ’ are single bytes.
@@ -2048,8 +2071,10 @@ test('imports spreadsheets saved as Excel or CSV, and says what to do with a Num
     assert.match(summary, /Read the Artist, Album, Year, Format and Label columns and left out the Price column\./);
     assert.match(summary, /1 record already in your collection is skipped/);
     assert.match(summary, /1 row couldn't be read[\s\S]*Each row needs an artist and a title\.[\s\S]*Didn’t Say, 1999, LP/);
-    assert.match(summary, /1 row is a CD or cassette, so it's left out\.[\s\S]*Prince, Purple Rain, 1984, Cassette, Warner Bros\./);
+    assert.match(summary, /1 row is a cassette, so it's left out\.[\s\S]*Prince, Purple Rain, 1984, Cassette, Warner Bros\./);
     assert.ok(await page.locator('#import-format-field').isVisible());
+    await page.selectOption('#import-format', 'CD');
+    assert.match(await text(page, '#import-summary'), /2 records and 1 CD to add\./, 'the row with no format counts as what Add as says');
     await page.selectOption('#import-format', 'Double LP');
     await shot(page, 'import-04-spreadsheet');
     await page.click('#import-submit');
@@ -2183,9 +2208,12 @@ test('a barcode MusicBrainz lacks is looked up on Discogs', { skip: !chromium &&
     await manual.locator('button[type=submit]').click();
     await page.locator('#toast.show', { hasText: 'Added Basement Tapes' }).waitFor();
 
-    // Discogs has it only on CD
-    await lookUp('0602455237989', "Discogs lists that barcode as Unreal Unearth by Hozier, but not on vinyl. Check the numbers, or search by name. Data from Discogs.");
-    assert.equal(await page.locator('#search-results .result').count(), 0);
+    // Discogs has it only on CD: one tap adds it as that, beside the vinyl
+    await lookUp('0602455237989', 'Discogs lists that barcode as Unreal Unearth by Hozier, on CD. You can add it as a CD. Data from Discogs.');
+    await page.locator('#search-results .result').getByRole('button', { name: 'Add as CD' }).click();
+    await page.locator('#toast.show', { hasText: 'Added Unreal Unearth' }).waitFor();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((r) => r.artist === 'Hozier').map((r) => r.format)), ['LP', 'CD']);
+    assert.equal(await page.locator('#search-results .result').getByRole('button').textContent(), 'In collection');
 
     // Nobody knows it
     await lookUp('5000000000999', 'Neither MusicBrainz nor Discogs knows this barcode. Check the numbers under the bars, or type the artist and album instead.');
@@ -3363,6 +3391,609 @@ test('titles in lists are the size of the text, and page titles keep clear of th
       assert.ok(await size('#record-title') >= 27, `the record page's title at ${width}px`);
       await context.close();
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+// ---------- Vinyl and CDs ----------
+
+// Aja on both media, two more records and one more CD, and a wish on each medium.
+const bothMedia = (() => {
+  const saved = (id, artist, title, year, format, extra = {}) => ({ id, artist, title, year, format, notes: '', addedAt: '2026-01-01T00:00:00.000Z', genres: ['rock'], genresCheckedAt: '2099-01-01T00:00:00.000Z', ...extra });
+  return {
+    records: [
+      saved('aja-lp', 'Steely Dan', 'Aja', 1977, 'LP'), saved('aja-cd', 'Steely Dan', 'Aja', 1977, 'CD'),
+      saved('okc-lp', 'Radiohead', 'OK Computer', 1997, 'Double LP', { releaseGroupId: 'rg-okc', artistId: 'a-radiohead' }),
+      saved('tape', 'Prince', '1999', 1982, 'Cassette'),
+      saved('dummy-cd', 'Portishead', 'Dummy', 1994, 'Double CD', { releaseGroupId: 'rg-dummy', artistId: 'a-portishead', genres: ['trip hop'] }),
+    ],
+    wishlist: [saved('w-lp', 'Can', 'Tago Mago', 1971, 'LP'), saved('w-cd', 'Radiohead', 'OK Computer', 1997, 'CD', { releaseGroupId: 'rg-okc', artistId: 'a-radiohead' })],
+  };
+})();
+// Puts a collection in the browser before the page first opens.
+const withCollection = ({ records, wishlist = [] }) => (context) => context.addInitScript(([r, w]) => {
+  if (localStorage.getItem('alexandria.records.v1')) return;
+  localStorage.setItem('alexandria.records.v1', r);
+  localStorage.setItem('alexandria.wishlist.v1', w);
+}, [JSON.stringify(records), JSON.stringify(wishlist)]);
+
+const pickMedium = (page, name) => page.locator('#media-switch').getByRole('button', { name, exact: true }).click();
+// What the switch offers, with the one that's on in brackets, as a screen reader would tell them apart.
+const switchShows = (page) => page.locator('#media-switch button:visible').evaluateAll((buttons) => buttons.map((b) => (b.getAttribute('aria-pressed') === 'true' ? `[${b.textContent}]` : b.textContent)).join(' '));
+
+test('the switch shows vinyl, CDs or both on the collection, the wishlist, Random and Stats', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection(bothMedia) });
+    const tiles = () => page.locator('#collection-list .tile').evaluateAll((els) => els.map((el) => [...el.children].filter((part) => part.getAttribute('aria-hidden') !== 'true').map((part) => part.innerText).join(' / ')).sort());
+    assert.equal(await switchShows(page), '[All] Vinyl CD');
+    assert.equal(await text(page, '#collection-summary'), '5 albums by 4 artists');
+    assert.deepEqual(await tiles(), ['1999 / Prince', 'Aja / Steely Dan / CD', 'Aja / Steely Dan / Vinyl', 'Dummy / Portishead / CD', 'OK Computer / Radiohead / Vinyl'], 'each says what it is on, and a cassette is neither');
+
+    await page.click('#view-switch [data-view=list]');
+    assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · Vinyl · LP\nAja\nSteely Dan · 1977 · CD/);
+    await page.click('#view-switch [data-view=grid]');
+    assert.deepEqual(await page.locator('#filter-format optgroup').evaluateAll((groups) => groups.map((g) => g.label)), ['Vinyl', 'CD']);
+    await shot(page, 'cd-01-all');
+
+    await pickMedium(page, 'CD');
+    assert.equal(await switchShows(page), 'All Vinyl [CD]');
+    assert.equal(await text(page, '#collection-summary'), '2 CDs by 2 artists');
+    assert.deepEqual(await tiles(), ['Aja / Steely Dan', 'Dummy / Portishead']);
+
+    assert.deepEqual(await page.locator('#filter-format option').allTextContents(), ['All formats', 'CD', 'Double CD', 'CD single', 'CD box set']);
+    assert.ok(await page.locator('#colors-btn').isHidden() && await page.locator('#shelf-btn').isHidden(), 'the vinyl tools are gone');
+    assert.deepEqual([await text(page, '#count-collection'), await text(page, '#count-wishlist')], ['2', '1']);
+    await openTab(page, 'wishlist');
+    assert.match(await text(page, '#collection-list'), /^R\nOK Computer\nRadiohead · 1997\nDetails/);
+    await page.reload();
+    assert.equal(await switchShows(page), 'All Vinyl [CD]', 'remembered on this device');
+
+    // Got it keeps a wish on its own medium, while the album is owned on vinyl
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await page.locator('#toast.show', { hasText: 'Added OK Computer' }).waitFor();
+    assert.equal(await text(page, '#wishlist-empty-title'), 'No CDs on your wishlist yet');
+    await page.locator('#toast .toast-action').click();
+
+    // Random picks from what the switch shows, and drops a pick it leaves out
+    await openTab(page, 'random');
+    assert.equal(await text(page, '#spin-btn'), 'Pick a CD');
+    for (let i = 0; i < 4; i++) {
+      await page.click('#spin-btn');
+      assert.match(await text(page, '.pick-meta'), /CD$/);
+    }
+    await pickMedium(page, 'Vinyl');
+    assert.equal(await page.locator('.pick-title').count(), 0);
+    assert.equal(await text(page, '#spin-btn'), 'Pick a record');
+    await pickMedium(page, 'All');
+    assert.equal(await text(page, '#spin-btn'), 'Pick an album');
+    const picked = new Set();
+    for (let i = 0; i < 12; i++) {
+      await page.click('#spin-btn');
+      picked.add(/CD$/.test(await text(page, '.pick-meta')));
+    }
+    assert.equal(picked.size, 2, 'both come up on All');
+
+    // Stats counts what the switch shows
+    await openTab(page, 'stats');
+    assert.equal(await text(page, '.stats-split'), '3 records and 2 CDs');
+    assert.match(await page.locator('.chart-label').textContent(), /5albums/);
+    assert.equal(await page.locator('.stats-row').first().getAttribute('aria-label'), 'Rock, 4 albums, 80 percent');
+    await shot(page, 'cd-02-stats-all');
+    await pickMedium(page, 'CD');
+    assert.equal(await page.locator('.stats-split').count(), 0);
+    assert.match(await page.locator('.chart-label').textContent(), /2CDs/);
+    await shot(page, 'cd-03-stats-cd');
+    await assertNoJunkText(page, 'Stats on CD');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('with no CDs, All still says records, and CD says how to start', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { setup: withCollection({ records: bothMedia.records.filter((r) => !r.format.includes('CD')) }) });
+    assert.equal(await text(page, '#collection-summary'), '3 records by 3 artists');
+    assert.equal(await page.locator('#filter-format optgroup').count(), 0);
+    // Rows name the medium only once there are two kinds to tell apart, a wish for a CD included
+    const names = () => page.locator('#collection-list .tile .visually-hidden').allTextContents();
+    assert.deepEqual(await names(), []);
+    await page.click('#view-switch [data-view=list]');
+    assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · LP/);
+    await page.evaluate((wish) => {
+      localStorage.setItem('alexandria.wishlist.v1', JSON.stringify([wish]));
+      window.dispatchEvent(new Event('storage'));
+    }, bothMedia.wishlist[1]);
+    assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · Vinyl · LP/);
+    await page.click('#view-switch [data-view=grid]');
+    assert.deepEqual(await names(), ['Vinyl', 'Vinyl'], 'and a cassette is neither');
+    await openTab(page, 'stats');
+    assert.match(await page.locator('.chart-label').textContent(), /3records/);
+    await openTab(page, 'random');
+    assert.equal(await text(page, '#spin-btn'), 'Pick a record');
+    await openTab(page, 'collection');
+    await pickMedium(page, 'CD');
+    assert.equal(await text(page, '#collection-empty-title'), 'No CDs yet');
+    await page.click('#collection-empty-add');
+    await page.locator('#add-heading', { hasText: 'Add a CD' }).waitFor();
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Add and Discography work on one medium, and going back to the collection returns to All', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls } = await openApp(browser, { setup: withCollection(bothMedia) });
+    await openTab(page, 'add');
+    assert.equal(await switchShows(page), '[Vinyl] CD', 'vinyl, when none was ever picked');
+    assert.equal(await text(page, '#add-heading'), 'Add a record');
+    await openTab(page, 'collection');
+    assert.equal(await switchShows(page), '[All] Vinyl CD', 'left alone, All comes back');
+
+    // A search follows the switch, and what it finds is added as a CD
+    await openTab(page, 'add');
+    await page.fill('#search-form [name=q]', 'ok computer');
+    await page.locator('#search-results .result').first().getByRole('button', { name: 'In collection' }).waitFor();
+    await pickMedium(page, 'CD');
+    assert.equal(await text(page, '#add-heading'), 'Add a CD');
+    assert.deepEqual(await page.locator('#add-format option').allTextContents(), ['CD', 'Double CD', 'CD single', 'CD box set']);
+    assert.ok(await page.locator('#small-records').isHidden());
+    await page.selectOption('#add-format', 'Double CD');
+    await page.locator('#search-results .result', { hasText: 'OK Computer' }).first().getByRole('button', { name: 'Add', exact: true }).click();
+    await page.locator('#toast.show', { hasText: 'Added OK Computer' }).waitFor();
+    assert.match(mbCalls.at(-1).searchParams.get('query'), /format:\(cd OR/);
+    const okc = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((r) => r.artist === 'Radiohead').map((r) => r.format).sort());
+    assert.deepEqual(await okc(), ['Double CD', 'Double LP'], 'the format chosen under Add as');
+    await openTab(page, 'collection');
+    assert.equal(await switchShows(page), 'All Vinyl [CD]', 'a tap there changes the one switch');
+
+    // Vinyl's barcode while adding CDs is offered as vinyl
+    await openTab(page, 'add');
+    await page.fill('#search-form [name=q]', '0 724352 775324');
+    await page.press('#search-form [name=q]', 'Enter');
+    await page.locator('#search-status', { hasText: 'MusicBrainz lists that barcode on vinyl. You can add it as vinyl.' }).waitFor();
+    await page.getByRole('button', { name: 'Add as vinyl' }).click();
+    await page.locator('#toast.show', { hasText: 'Added Kid A to your records' }).waitFor();
+
+    // The discography is worked out for both at once, so switching asks for nothing
+    await openTab(page, 'collection');
+    await pickMedium(page, 'All');
+    await openTab(page, 'discography');
+    assert.equal(await switchShows(page), 'Vinyl [CD]', 'the one picked last');
+    await page.selectOption('#disco-artist', { label: 'Radiohead (1)' });
+    await discoReady(page);
+    assert.deepEqual(await page.locator('#disco-filters .toggle').evaluateAll((els) => els.slice(0, 2).map((el) => el.innerText.replace(/\n.*/, ''))), ['CD only', 'Studio albums'], 'no 45s on CD');
+    assert.match(await text(page, '#disco-missing'), /^Pablo Honey\n1993 · Album\nWishlist/, 'out on CD');
+    assert.match(await text(page, '#disco-missing'), /The Bends\n1995 · Album\nCD not confirmed\nConfirm/);
+    assert.match(await text(page, '#disco-owned'), /OK Computer\n1997 · Album · You have: Double CD/);
+    await shot(page, 'cd-04-discography');
+    await page.locator('#disco-missing .result', { hasText: 'The Bends' }).getByRole('button', { name: 'Confirm' }).click();
+    await page.locator('#toast.show', { hasText: 'Confirmed The Bends on CD' }).waitFor();
+    await page.locator('#disco-missing .result', { hasText: 'Pablo Honey' }).getByRole('button', { name: 'Got it' }).click();
+    await page.locator('#toast.show', { hasText: 'Added Pablo Honey' }).waitFor();
+    const calls = mbCalls.length;
+    await pickMedium(page, 'Vinyl');
+    assert.match(await text(page, '#disco-missing'), /^Pablo Honey\n1993 · Album\nVinyl not confirmed/, 'still missing on vinyl');
+    assert.match(await text(page, '#disco-owned'), /OK Computer\n1997 · Album · You have: Double LP[\s\S]*Kid A/);
+    assert.doesNotMatch(await text(page, '#disco-missing'), /The Bends\n1995 · Album\nCD/);
+    assert.equal(mbCalls.length, calls);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the name, the switch and the sync button share one row at every width, and the tabs join them on a computer', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page } = await openApp(browser, { setup: async (ctx) => {
+      await fakeSyncService().install()(ctx);
+      await withCollection(bothMedia)(ctx);
+    } });
+    // The wide heading font isn't loaded here, so a stand-in as wide as it checks the room.
+    await page.addStyleTag({ content: '.brand { font-family: "DejaVu Sans", Verdana, sans-serif; font-weight: 700; }' });
+    for (const width of [320, 360, 412, 761, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const boxes = await page.evaluate(() => ['.brand', '#media-switch', '.tabs', '#sync-button'].filter((q) => getComputedStyle(document.querySelector(q)).position !== 'fixed').map((q) => {
+        const { left, right, top, bottom } = document.querySelector(q).getBoundingClientRect();
+        return { q, left, right, middle: (top + bottom) / 2 };
+      }));
+      assert.equal(boxes.length, width > 760 ? 4 : 3);
+      boxes.slice(1).forEach((box, i) => assert.ok(box.left >= boxes[i].right, `${box.q} runs into ${boxes[i].q} at ${width}px`));
+      assert.ok(boxes.every((box) => Math.abs(box.middle - boxes[0].middle) < 2), `one row at ${width}px`);
+      assert.ok(boxes[0].left >= 0 && boxes.at(-1).right <= width, `inside the screen at ${width}px`);
+      const small = await page.locator('#media-switch button').evaluateAll((buttons) => buttons.filter((b) => b.offsetHeight < 36 || b.offsetWidth < 30).length);
+      assert.equal(small, 0, `big enough to tap at ${width}px`);
+    }
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a CD\'s page and edit dialog talk about its edition, and have no vinyl color', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const record = { ...bothMedia.records[2], id: 'okc-cd', format: 'CD' };
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection({ records: [bothMedia.records[2], record] }) });
+    await pickMedium(page, 'CD');
+    await page.click('#collection-list .tile');
+    assert.equal(await text(page, '#edit-heading'), 'Edit CD');
+    assert.ok(await page.locator('#vinyl-choice').isHidden() && await page.locator('#edit-disc').isHidden());
+    await page.getByRole('button', { name: 'Which edition do I have?' }).click();
+    await page.locator('.pressing-row').waitFor();
+    assert.deepEqual(await page.locator('.pressing-when').allTextContents(), ['1997-05-21 · GB'], 'only the CD');
+    await page.locator('.pressing-row').getByRole('button', { name: 'This one' }).click();
+    assert.match(await text(page, '#edit-pressing-summary'), /1997 · GB · Parlophone CDNODATA 02/);
+    await shot(page, 'cd-05-edit');
+
+    // Changing the format to vinyl brings the vinyl choices, with no pressing chosen, and back
+    await page.selectOption('#edit-form [name=format]', 'EP');
+    assert.ok(await page.locator('#vinyl-choice').isVisible());
+    assert.match(await text(page, '#edit-pressing-summary'), /Pressing not chosen/);
+    await page.click('#edit-form button[value=save]');
+    await page.locator('#toast.show', { hasText: '"OK Computer" is already in your collection on vinyl.' }).waitFor();
+
+    await page.click('#collection-list .tile');
+    await page.getByRole('button', { name: 'Which edition do I have?' }).click();
+    await page.locator('.pressing-row').getByRole('button', { name: 'This one' }).click();
+    await page.click('#edit-form button[value=save]');
+    await page.locator('#toast.show', { hasText: 'Saved' }).waitFor();
+    await page.click('#collection-list .tile');
+    await page.click('#edit-details');
+    await page.locator('.record-pressing h2', { hasText: 'Your edition' }).waitFor();
+    assert.equal(await page.locator('.record-pressing dt', { hasText: 'Vinyl' }).count(), 0);
+    assert.equal(await switchShows(page), 'All Vinyl [CD]');
+
+    // From one CD's page, the switch goes back to the list
+    await pickMedium(page, 'Vinyl');
+    await page.locator('#collection-summary', { hasText: '1 record by 1 artist' }).waitFor();
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// Holds the opening still at `ms`, so it can be measured. The first call has to come before it ends.
+const holdCase = (page, ms) => page.evaluate((time) => {
+  window.held = window.held || document.querySelector('.cd').getAnimations({ subtree: true }).filter((animation) => !(animation instanceof CSSTransition));
+  for (const animation of window.held) {
+    animation.pause();
+    animation.currentTime = time;
+  }
+  return window.held.length;
+}, ms);
+const boxOf = (page, selector) => page.locator(`${selector}:visible`).first().evaluate((el) => {
+  const { left, right, top, bottom, width } = el.getBoundingClientRect();
+  return { left, right, top, bottom, width };
+});
+const oneCd = { records: [{ ...bothMedia.records[2], id: 'okc-cd', format: 'CD' }] };
+
+test('a CD on Random opens its case, lets the disc out and keeps it turning, inside the card at every width', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, coverCalls } = await openApp(browser, { viewport: { width: 360, height: 780 }, setup: withCollection(oneCd) });
+    await openTab(page, 'random');
+    for (const width of [360, 320, 1280]) {
+      await page.setViewportSize({ width, height: 780 });
+      await page.evaluate(() => {
+        window.held = null;
+        document.querySelector('#spin-btn').click();
+      });
+      assert.ok(await holdCase(page, 0) > 0, 'it moves');
+      // Two on one part would leave the graphics thread, and stutter whenever the page is busy
+      assert.ok(await page.evaluate(() => new Set(window.held.map((animation) => animation.effect.target)).size === window.held.length), 'each part has one animation');
+      const [card, shut] = [await boxOf(page, '.random-card'), await boxOf(page, '.cd-tray')];
+      const inTray = await boxOf(page, '.cd-disc');
+      assert.ok(inTray.left > shut.left && inTray.right < shut.right, 'the disc starts in the case');
+      let widest = 0;
+      for (let ms = 0; ms <= CD.LENGTH * 1000; ms += 50) {
+        await holdCase(page, ms);
+        for (const part of ['.cd-face', '.cd-face.inside', '.cd-disc', '.cd-tray']) {
+          const box = await boxOf(page, part);
+          assert.ok(box.left >= card.left && box.right <= card.right && box.top >= card.top, `${part} stays inside the card ${ms} ms in at ${width}px`);
+          if (part === '.cd-face') widest = Math.max(widest, (await boxOf(page, '.cd-tray')).left - box.left);
+        }
+      }
+      assert.ok(widest > shut.width * 0.4, `the lid swings open, ${Math.round(widest)}px past the tray`);
+      const [disc, tray] = [await boxOf(page, '.cd-disc'), await boxOf(page, '.cd-tray')];
+      assert.ok(disc.right > tray.right + disc.width * 0.3, 'the disc ends beside the case');
+    }
+    // No photo of this disc, so it's plain silver, and the cover is only on the front
+    assert.equal(await page.locator('.cd-print img').count(), 0);
+    assert.deepEqual(coverCalls.filter((url) => url.endsWith('front-500')).length, 1);
+    // Left to run, the disc still turns once the case is shut
+    await page.evaluate(() => document.querySelector('#spin-btn').click());
+    const turn = () => page.locator('.cd-turn .cd-print').evaluate((el) => getComputedStyle(el).transform);
+    await page.waitForTimeout(CD.LENGTH * 1000 + 200);
+    const before = await turn();
+    await page.waitForTimeout(150);
+    assert.notEqual(await turn(), before);
+    assert.ok(await page.locator('#spin-sleeve').isHidden() && await page.locator('#spin-disc').isHidden());
+    await shot(page, 'cd-06-random');
+    // Made a record from its page, the pick gets a sleeve when you come back
+    await page.click('#random-details');
+    await page.click('#record-edit');
+    await page.selectOption('#edit-form [name=format]', 'LP');
+    await page.click('#edit-form button[value=save]');
+    await page.locator('.record-pressing h2', { hasText: 'Your pressing' }).waitFor();
+    assert.equal(await page.locator('#record-art .cd').count(), 0);
+    await page.goBack();
+    await page.locator('#spin-sleeve').waitFor();
+    assert.ok(await page.locator('#spin-case').isHidden());
+    assert.equal(await text(page, '.pick-title'), 'OK Computer');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('with reduced motion a CD\'s case goes straight to rest, with the disc out and still', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', setup: withCollection(oneCd) });
+    const resting = async (where) => {
+      const [disc, tray] = [await boxOf(page, '.cd-disc'), await boxOf(page, '.cd-tray')];
+      assert.ok(disc.right > tray.right + disc.width * 0.3, `the disc is out at once ${where}`);
+      const turn = () => page.locator('.cd-turn').evaluateAll((els) => els.flatMap((el) => [el, el.firstElementChild]).map((el) => getComputedStyle(el).transform).join());
+      const before = await turn();
+      await page.waitForTimeout(200);
+      assert.equal(await turn(), before, `and still ${where}`);
+    };
+    await openTab(page, 'random');
+    await page.click('#spin-btn');
+    await resting('on Random');
+    await page.click('#random-details');
+    await page.locator('#record-art .cd').waitFor();
+    await resting('on its page');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a CD\'s page opens the case once while it fills in, and a tap puts the disc away, then shows it alone', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, hold } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection(oneCd) });
+    let release;
+    hold.details = new Promise((resolve) => { release = resolve; });
+    await page.goto(`${PAGE_URL}#record/okc-cd`);
+    const art = page.locator('#record-art');
+    await art.locator('.cd').waitFor();
+    assert.equal(await art.getAttribute('aria-label'), 'Artwork: the case with the disc out. Press to put the disc back in the case.');
+    const opening = () => page.locator('.cd-turn').evaluate((el) => [el, el.firstElementChild].flatMap((part) => part.getAnimations()).map((animation) => Math.round(animation.startTime)));
+    await page.waitForFunction(() => document.querySelector('.cd-turn').getAnimations().length > 0);
+    const started = await opening();
+    release();
+    await page.locator('.record-tracks .loading-note').waitFor({ state: 'detached' });
+    assert.equal(started.length, 2);
+    assert.ok((await opening()).every((time) => started.includes(time)), 'the page drew again without starting the case over');
+
+    // The three states, as a record's artwork has them
+    const places = async () => {
+      await page.waitForTimeout(750);
+      const [stage, disc, tray] = [await boxOf(page, '#record-art'), await boxOf(page, '.cd-disc'), await boxOf(page, '.cd-tray')];
+      return { inside: disc.left >= tray.left && disc.right <= tray.right, centered: Math.abs((disc.left + disc.right) - (stage.left + stage.right)) < 3, gone: tray.top > disc.top + disc.width * 0.5 };
+    };
+    await art.click();
+    assert.deepEqual(await places(), { inside: true, centered: false, gone: false }, 'the disc is in the case');
+    await art.click();
+    assert.deepEqual(await places(), { inside: true, centered: true, gone: true }, 'the case slid away');
+    assert.equal(await art.getAttribute('aria-label'), 'Artwork: the disc. Press to show the case and the disc together.');
+    await art.click();
+    assert.deepEqual(await places(), { inside: false, centered: false, gone: false }, 'both again');
+    await shot(page, 'cd-07-page');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('CDs in the cover grid sit in a case, all from one image', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection(bothMedia) });
+    const cases = page.locator('#collection-list .cd-closed');
+    assert.equal(await cases.count(), 2);
+    assert.equal(await page.locator('#collection-list .cd-closed svg').count(), 0);
+    const images = await cases.evaluateAll((els) => [...new Set(els.map((el) => getComputedStyle(el, '::after').backgroundImage))]);
+    assert.equal(images.length, 1);
+    assert.match(images[0], /icons\/cd\/closed\.webp/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('with both on All, records show their disc in its color, as tall as a case, and nowhere else', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const [aja, ajaCd, okc, tape, dummyCd] = bothMedia.records;
+    const records = [aja, ajaCd, { ...okc, vinyl: { color: '#c8102e', pattern: 'solid' } }, tape, dummyCd,
+      { ...aja, id: 'split', artist: 'Can', title: 'Ege Bamyasi', vinyl: { color: '#1f5fbf', color2: '#f5d000', pattern: 'split' } }];
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 320, height: 700 }, setup: withCollection({ records, wishlist: bothMedia.wishlist }) });
+    const discs = () => page.locator('#collection-list .tile').evaluateAll((tiles) => Object.fromEntries(tiles.flatMap((tile) => {
+      const box = tile.querySelector('.peek');
+      const disc = box && getComputedStyle(box, '::before');
+      return disc && disc.display !== 'none' ? [[tile.querySelector('.tile-title').textContent, `${disc.backgroundImage} ${disc.backgroundColor}`]] : [];
+    })));
+    const shownDiscs = await discs();
+    assert.deepEqual(Object.keys(shownDiscs).sort(), ['Aja', 'Ege Bamyasi', 'OK Computer'], 'every record, and no cassette');
+    assert.match(shownDiscs['OK Computer'], /rgb\(200, 16, 46\)$/);
+    assert.match(shownDiscs['Ege Bamyasi'], /rgb\(31, 95, 191\).*rgb\(245, 208, 0\)/);
+
+    for (const width of [320, 412, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      const heights = await page.locator('#collection-list').evaluate((list) => [...list.querySelectorAll('.peek .cover, .cd-closed')].map((el) => Math.round(el.getBoundingClientRect().height)));
+      assert.equal(new Set(heights).size, 1, `sleeves and cases are the same height at ${width}px: ${heights}`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `nothing scrolls sideways at ${width}px`);
+    }
+    await shot(page, 'cd-08-peek');
+
+    // A new color shows at once
+    await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).click();
+    await page.locator('#vinyl-swatches').getByRole('button', { name: 'Green' }).click();
+    await page.click('#edit-form button[value=save]');
+    await page.locator('#toast.show', { hasText: 'Saved' }).waitFor();
+    assert.match((await discs())['OK Computer'], /rgb\(46, 139, 58\)$/);
+
+    // The filter hides the CDs, and the records stay as they were
+    await page.click('#filter-btn');
+    await page.selectOption('#filter-format', 'LP');
+    assert.equal(await page.locator('.cd-closed').count(), 0);
+    assert.equal(Object.keys(await discs()).length, 2);
+    await page.selectOption('#filter-format', '');
+
+    await pickMedium(page, 'Vinyl');
+    assert.deepEqual(await discs(), {});
+    await pickMedium(page, 'All');
+    await openTab(page, 'wishlist');
+    assert.equal(await page.locator('.peek').count(), 0);
+    assert.deepEqual(errors, []);
+    await context.close();
+
+    const vinylOnly = await openApp(browser, { setup: withCollection({ records: records.filter((r) => !r.format.includes('CD')), wishlist: bothMedia.wishlist }) });
+    assert.equal(await vinylOnly.page.locator('#collection-list .tile').count(), 4);
+    assert.equal(await vinylOnly.page.locator('.peek').count(), 0, 'a wish for a CD puts none in the grid');
+    await vinylOnly.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Discography opened from an album shows that album\'s medium, and All comes back after', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { setup: withCollection({ records: [...bothMedia.records, { ...bothMedia.records[2], id: 'okc-cd', format: 'CD' }] }) });
+    await pickMedium(page, 'Vinyl');
+    await pickMedium(page, 'All');
+
+    // From a CD's page, with vinyl picked last
+    await page.goto(`${PAGE_URL}#record/okc-cd`);
+    await page.click('#record-discography');
+    await discoReady(page);
+    assert.equal(await switchShows(page), 'Vinyl [CD]');
+    assert.match(await text(page, '#disco-owned'), /You have: CD$/);
+    assert.match(await text(page, '#disco-filters'), /^CD only/);
+    await openTab(page, 'collection');
+    assert.equal(await switchShows(page), '[All] Vinyl CD');
+    await page.goBack();
+    await page.locator('#disco-owned').waitFor();
+    assert.equal(await switchShows(page), 'Vinyl [CD]', 'Back finds it as it was');
+    await openTab(page, 'add');
+    assert.equal(await switchShows(page), '[Vinyl] CD', 'the last one picked, for anything else');
+
+    // From a record's edit dialog, with CD picked last
+    await openTab(page, 'collection');
+    await pickMedium(page, 'CD');
+    await pickMedium(page, 'All');
+    await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).filter({ hasText: 'Vinyl' }).click();
+    await page.click('#edit-discography');
+    await discoReady(page);
+    assert.equal(await switchShows(page), '[Vinyl] CD');
+    assert.match(await text(page, '#disco-owned'), /You have: Double LP$/);
+
+    // A tap there is a choice like any other
+    await pickMedium(page, 'CD');
+    assert.match(await text(page, '#disco-owned'), /You have: CD$/);
+    await openTab(page, 'collection');
+    assert.equal(await switchShows(page), 'All Vinyl [CD]');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a CD shows a photo of its disc, from your edition or one like it, and plain silver without one', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const cd = (id, group, extra = {}) => ({ ...bothMedia.records[2], id, artist: 'Discs', title: id, format: 'CD', releaseGroupId: group, artistId: null, ...extra });
+    const setup = withCollection({ records: [cd('any', 'rg-discs'), cd('own', 'rg-discs', { releaseId: 'rel-disc-own' }), cd('none', 'rg-undisc')] });
+    const { context, page, errors, coverCalls, mbCalls, hold } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup });
+    // Requests for photos of CDs, as release or release/image.
+    const asked = () => coverCalls.map((url) => /\/release\/(rel-disc-\w+)(?:\/(\d+)-)?/.exec(url)).filter(Boolean).map((m) => (m[2] ? `${m[1]}/${m[2]}` : m[1]));
+    const photos = () => asked().filter((what) => what.includes('/'));
+    const openCd = async (id) => {
+      await page.goto(`${PAGE_URL}#record/${id}`);
+      await page.reload();
+      await page.locator('#record-art .cd').waitFor();
+    };
+    const cached = (key) => page.waitForFunction((k) => JSON.parse(localStorage.getItem('alexandria.details.v1') || '{}')[k], key).then((found) => found.jsonValue());
+    const coverOnCase = () => page.locator('#record-art .cd').evaluate((el) => [...el.querySelectorAll('.cd-tray img, .cd-disc img')].filter((img) => img.src.includes('/release-group/')).length);
+
+    // The grid asks for nothing
+    await page.locator('#collection-list .cd-closed img.shown').first().waitFor();
+    await page.waitForTimeout(500);
+    assert.deepEqual(asked(), []);
+
+    // With no edition chosen, the nearest one with a photo of a disc, after the case has opened
+    await openCd('any');
+    assert.equal(await page.locator('.has-photo').count(), 0, 'silver at first');
+    const shownDisc = page.locator('#record-art .has-photo .cd-print img.shown');
+    await shownDisc.waitFor();
+    assert.match(await shownDisc.getAttribute('src'), /\/rel-disc-good\/802-500\.jpg$/);
+    assert.deepEqual([...new Set(photos())], ['rel-disc-back/801', 'rel-disc-good/802'], 'no LP, no edition with only covers, and none after the first that works');
+    assert.equal(await coverOnCase(), 0);
+    await shot(page, 'cd-09-disc');
+
+    // The second visit has it at once and looks nothing up
+    await cached('group:rg-discs:cd');
+    const [before, mbBefore] = [asked().length, mbCalls.length];
+    await openCd('any');
+    await shownDisc.waitFor();
+    await page.waitForTimeout(2200);
+    assert.deepEqual(asked().slice(before).filter((what) => what !== 'rel-disc-good/802'), []);
+    assert.equal(mbCalls.length, mbBefore);
+
+    // Your own edition's photo comes first, and changing the edition changes the disc
+    await openCd('own');
+    await shownDisc.waitFor();
+    assert.match(await shownDisc.getAttribute('src'), /\/rel-disc-own\/803-500\.jpg$/);
+    await page.click('#record-change-pressing');
+    await page.locator('.pressing-row', { hasText: '2001-01-01' }).getByRole('button', { name: 'This one' }).click();
+    await page.click('#edit-form button[value=save]');
+    await page.locator('#record-art .cd-print img.shown[src*="/rel-disc-good/802-"]').waitFor();
+
+    // A photo that isn't clearly a disc leaves it silver, and that is remembered too
+    await openCd('none');
+    assert.equal((await cached('disc:group:rg-undisc:cd')).photo, null);
+    assert.equal(await page.locator('#record-art .cd-print img').count(), 0);
+    const count = photos().length;
+    await openCd('none');
+    await page.waitForTimeout(2200);
+    assert.equal(photos().length, count);
+
+    // The archive not answering isn't remembered, so the next visit tries again
+    await page.evaluate(() => localStorage.removeItem('alexandria.details.v1'));
+    hold.failArchive = true;
+    await openCd('any');
+    await page.waitForTimeout(3500);
+    assert.ok(asked().length > count);
+    assert.equal(await page.locator('#record-art .cd-print img').count(), 0);
+    assert.equal(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('alexandria.details.v1') || '{}')).some((key) => key.startsWith('disc:'))), false);
+    hold.failArchive = false;
+    await openCd('any');
+    await shownDisc.waitFor();
+
+    // Nothing about the photo is on the records, which sync
+    assert.doesNotMatch(await page.evaluate(() => localStorage.getItem('alexandria.records.v1')), /80[12]/);
+    assert.deepEqual(errors, []);
+    await context.close();
   } finally {
     await browser.close();
   }

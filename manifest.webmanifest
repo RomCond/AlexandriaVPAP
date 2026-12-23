@@ -1,7 +1,7 @@
 {
   "name": "Alexandria",
   "short_name": "Alexandria",
-  "description": "Keep track of the vinyl records you own and the ones you're looking for.",
+  "description": "Keep track of the records and CDs you own and the ones you're looking for.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

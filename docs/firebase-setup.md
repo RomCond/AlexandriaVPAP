@@ -243,7 +243,7 @@ To run the app only on each device, with nothing loaded from Firebase, open `js/
 | Where | What |
 | --- | --- |
 | `access/<account id>` | One document per person who asked: `status` (pending, approved or denied), their `name` and `email` from Google, `requestedAt`, and `decidedAt` once you decide. You have none, since the rules name you. |
-| `users/<account id>/sync/0` to `f` | That person's collection, wishlist, vinyl confirmations and deletions, in 16 documents. Each has `state`, a text of up to 400,000 characters, and `version`, how many times it has been written. |
+| `users/<account id>/sync/0` to `f` | That person's collection, wishlist, vinyl and CD confirmations and deletions, in 16 documents. Each has `state`, a text of up to 400,000 characters, and `version`, how many times it has been written. |
 | `settings/sync` | The pause switch: `paused`, true or false, `pausedAt`, when you last turned it, and an optional `message` of up to 280 characters. The app doesn't write a message, but shows one you add in the console while sync is paused. |
 | `users/<account id>/sync/versions` | One count for each of the 16 documents, under fields `0` to `f`. A sync reads this first and reads only the documents whose count changed. The counts never go down. |
 

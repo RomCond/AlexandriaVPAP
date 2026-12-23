@@ -20,6 +20,8 @@
   --danger-soft: #fbe1e1;
   --vinyl: #11141c;
   --vinyl-groove: #20242f;
+  /* Plain black vinyl peeking out of a sleeve in the cover grid, light enough to show in dark mode. */
+  --peek-black: #17191f;
   --shadow: 0 1px 2px rgb(15 20 50 / 0.06), 0 6px 20px rgb(15 20 50 / 0.08);
   --radius: 14px;
   --radius-sm: 9px;
@@ -46,6 +48,8 @@
   --chart-other: #8a92a6;
   --chart-label: #ffffff;
   --chart-rim: #2a3040;
+  /* A CD's silver. */
+  --cd-silver: conic-gradient(from 40deg, #a4adbd, #f4f7fb 9%, #99a2b4 20%, #dce1ea 30%, #aeb7c7 41%, #fbfcfe 52%, #98a1b3 64%, #dfe4ec 75%, #a9b2c2 87%, #a4adbd);
   --chart-groove: 0.14;
   /* What covers the bottom of the screen: the phone's own bar, and on a phone the tabs above it. */
   --bottom-edge: env(safe-area-inset-bottom, 0px);
@@ -70,6 +74,7 @@
     --danger-soft: #3b1618;
     --vinyl: #030407;
     --vinyl-groove: #151924;
+    --peek-black: #2a2e39;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.5);
     --album-strong: 55%;
     --album-soft: 25%;
@@ -165,7 +170,9 @@ a { color: var(--accent); }
   -webkit-backdrop-filter: blur(10px);
 }
 
+/* Wider than the page below it, so the name, the switch and the tabs share a row. */
 .header-inner {
+  max-width: 960px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -194,6 +201,35 @@ a { color: var(--accent); }
   flex: none;
   width: 32px;
   height: 32px;
+}
+
+/* All, Vinyl or CD, next to the name on every screen. */
+.media-switch {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin: -6px 0;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--surface-2);
+}
+
+.media-switch button {
+  min-height: 38px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.media-switch button:hover { color: var(--ink); }
+
+.media-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
 }
 
 .tabs {
@@ -362,7 +398,26 @@ a { color: var(--accent); }
   .sync-button { margin-left: auto; }
 }
 
+/* Between a phone and the full header, everything on the row is a little smaller. */
+@media (min-width: 761px) and (max-width: 959px) {
+  .header-inner { gap: 10px; }
+  .brand { gap: 8px; font-size: 0.8rem; letter-spacing: 0.06em; }
+  .media-switch button { padding: 4px 9px; }
+  .tabs a { padding: 7px 8px; font-size: 0.84rem; }
+  .tabs .count { display: none; }
+}
+
+/* The name, the switch and the sync button share one row from 320px up, so the name gives way first. */
+@media (max-width: 480px) {
+  .header-inner { flex-wrap: nowrap; gap: 8px; }
+  .brand { gap: 7px; font-size: clamp(0.56rem, 8vw - 1.04rem, 1rem); letter-spacing: 0.06em; }
+  .logo { width: 28px; height: 28px; }
+  .media-switch button { padding: 4px 8px; font-size: 0.8rem; }
+}
+
 @media (max-width: 359px) {
+  .header-inner, .brand { gap: 6px; }
+  .media-switch button { padding: 4px 7px; }
   .count { display: none; }
 }
 
@@ -2294,6 +2349,292 @@ button.swatch.auto:hover { background: var(--surface-2); }
   .sides { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* ---------- CD case ---------- */
+
+/* A jewel case that opens (js/cd.js), as it rests: closed, with the disc out beside it. The drawings
+   in icons/cd are 1420 by 1250, a case in tenths of a millimetre. Shares of the width match the ones
+   in js/cd.js, which plays the opening over these resting places. */
+.cd {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.6;
+  container-type: inline-size;
+  text-align: left;
+}
+
+/* Looked at from four stage widths away, so the lid opens the same way at any size. */
+.cd-room {
+  position: absolute;
+  inset: 0;
+  perspective: 400cqw;
+  perspective-origin: 50% 44%;
+}
+
+.cd-box {
+  position: absolute;
+  top: 3.8%;
+  left: 0;
+  width: 66%;
+  aspect-ratio: 1420 / 1250;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+}
+
+.cd-tray, .cd-lid, .cd-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.2% / 1.35%;
+}
+
+.cd-tray {
+  overflow: hidden;
+  background: #b9c1d0;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 26px rgb(0 0 0 / 0.4);
+}
+
+/* The back cover through the clear tray, as a tint of the cover's color. */
+.cd-inlay {
+  position: absolute;
+  inset: 0 0 0 10.6%;
+  background: color-mix(in oklab, var(--label, #46516b) 45%, #aab3c4);
+}
+
+.cd-tray::before,
+.cd-tray::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.cd-tray::before { z-index: 1; background: linear-gradient(130deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.07)); }
+.cd-tray::after { z-index: 1; background: url("../icons/cd/tray.svg") center / 100% 100%; }
+
+.cd-hub {
+  position: absolute;
+  top: 50%;
+  left: 54.859%;
+  z-index: 2;
+  width: 14%;
+  aspect-ratio: 1;
+  background: url("../icons/cd/hub.svg") center / 100%;
+  transform: translate(-50%, -50%);
+}
+
+/* The same teeth again, up through the hole of a disc in the tray. */
+.cd-hub.over { opacity: 0; transform: translate3d(-50%, -50%, 3px); }
+
+/* The disc: silver, with clear plastic around the hole, and a photo of the real one over it if there is one. */
+.cd-disc {
+  position: absolute;
+  top: 2%;
+  left: 0;
+  width: 84.5%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate3d(79.308%, 0, 2px);
+}
+
+.cd-disc > *,
+.cd-disc::before,
+.cd-disc::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.cd-disc::before {
+  content: "";
+  background: var(--cd-silver);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 12.6%, rgb(0 0 0 / 0.35) 13% 28.4%, #000 29%);
+  mask: radial-gradient(circle closest-side, transparent 12.6%, rgb(0 0 0 / 0.35) 13% 28.4%, #000 29%);
+}
+
+.cd-disc::after { content: ""; background: url("../icons/cd/disc.svg") center / 100%; }
+
+.cd-disc > .cd-shadow { inset: 1%; box-shadow: 0 3px 9px rgb(0 0 0 / 0.5); }
+
+/* The photo leaves the hole open, and lets the clear plastic around it through. */
+.cd-disc > .cd-turn {
+  overflow: hidden;
+  -webkit-mask: radial-gradient(circle closest-side, transparent 12.8%, rgb(0 0 0 / 0.42) 13.4% 28.5%, #000 30.5% 99%, transparent 100%);
+  mask: radial-gradient(circle closest-side, transparent 12.8%, rgb(0 0 0 / 0.42) 13.4% 28.5%, #000 30.5% 99%, transparent 100%);
+  transform: rotate(92deg);
+}
+
+/* Turns on its own once the case is shut (js/cd.js). */
+.cd-print { position: absolute; inset: 0; }
+
+.cd-print img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.cd-print img.shown { opacity: 1; }
+
+/* The light stays still while the print turns under it. */
+.cd-light {
+  z-index: 1;
+  transition: opacity 0.4s ease;
+  mix-blend-mode: screen;
+  background: conic-gradient(from 20deg, transparent 0 4%, rgb(255 255 255 / 0.1) 6%, rgb(120 210 255 / 0.2) 9%, rgb(255 255 255 / 0.34) 12%, rgb(255 190 230 / 0.18) 15%, rgb(255 255 255 / 0.06) 19%, transparent 24% 52%, rgb(255 255 255 / 0.08) 56%, rgb(255 230 170 / 0.14) 59%, rgb(255 255 255 / 0.26) 62%, rgb(150 200 255 / 0.14) 65%, transparent 73%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 13%, #000 13.6%);
+  mask: radial-gradient(circle closest-side, transparent 13%, #000 13.6%);
+}
+
+/* A photo has light of its own. */
+.has-photo .cd-light { opacity: 0.55; }
+
+.cd-lid {
+  transform-origin: 1% 50%;
+  transform-style: preserve-3d;
+}
+
+.cd-face {
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(9px);
+}
+
+.cd-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("../icons/cd/lid.svg") center / 100% 100%;
+}
+
+.cd-face.inside {
+  background: rgb(200 212 232 / 0.22);
+  transform: translateZ(4px) rotateY(180deg);
+}
+
+.cd-face.inside::after { transform: scaleX(-1); }
+
+.cd-booklet {
+  position: absolute;
+  top: 2%;
+  left: 12.6%;
+  height: 96%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+.cd-booklet .cover { position: absolute; inset: 0; }
+
+/* The booklet's fold. */
+.cd-booklet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.26), transparent 2.4%);
+}
+
+/* The back of the booklet, in the cover's color, shows while the lid is open. */
+.cd-face.inside .cd-booklet {
+  right: 12.6%;
+  left: auto;
+  background: linear-gradient(115deg, color-mix(in oklab, var(--label, #46516b) 88%, #fff), color-mix(in oklab, var(--label, #46516b) 82%, #000));
+}
+
+.cd-words {
+  position: absolute;
+  right: 9%;
+  bottom: 8%;
+  left: 9%;
+  color: rgb(255 255 255 / 0.86);
+  font-size: clamp(6px, 2.4cqw, 11px);
+  line-height: 1.35;
+}
+
+.cd-words b { display: block; font-weight: 600; }
+
+/* A CD in the cover grid: its cover in a closed case. The case is one image laid over the cover, the
+   same for every CD, so a long shelf stays quick to draw. */
+.cd-closed {
+  position: relative;
+  aspect-ratio: 1420 / 1250;
+  margin-bottom: 5px;
+  border-radius: 1.2% / 1.35%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+.tile .cd-closed .cover {
+  position: absolute;
+  top: 2%;
+  left: 12.6%;
+  width: 84.5%;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.cd-closed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("../icons/cd/closed.webp") center / 100% 100%;
+}
+
+.tile:hover .cd-closed { box-shadow: 0 0 0 2px var(--accent); }
+
+/* With CDs beside them on All, records show their disc peeking out of the sleeve, in its vinyl's
+   color. The box is the size of a CD's case, so sleeves and cases are the same height. */
+.peek {
+  position: relative;
+  aspect-ratio: 1420 / 1250;
+  margin-bottom: 5px;
+}
+
+.peek::before {
+  content: "";
+  position: absolute;
+  top: 3%;
+  right: 0.4%;
+  height: 94%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 62deg, transparent 0 3%, rgb(255 255 255 / 0.34) 8%, transparent 14% 100%),
+    repeating-radial-gradient(circle closest-side, transparent 0 2.2%, rgb(0 0 0 / 0.3) 2.7% 3.1%, transparent 3.6%),
+    var(--peek-vinyl, var(--peek-black));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3), 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.peek.no-disc::before { display: none; }
+
+.tile .peek .cover {
+  width: 88.03%;
+  margin: 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3), 1px 0 3px rgb(0 0 0 / 0.45);
+}
+
+.tile:hover .peek .cover { box-shadow: 0 0 0 2px var(--accent); }
+
+/* On Random, the case has the whole stage. */
+.stage[data-medium="cd"] { aspect-ratio: auto; }
+
+/* On a CD's page, the artwork has the same three states as a record's, with the case in place of the sleeve. */
+.record-art.cd-art { aspect-ratio: 1.6; white-space: normal; }
+
+.cd-art .cd-box,
+.cd-art .cd-disc,
+.cd-art .cd-tray,
+.cd-art .cd-lid { transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.45s ease; }
+
+.cd-art[data-art="cover"] .cd-box,
+.cd-art[data-art="disc"] .cd-box { transform: translateX(25.758%); }
+.cd-art[data-art="cover"] .cd-disc { transform: translate3d(14.922%, 0, 2px); }
+.cd-art[data-art="disc"] .cd-disc { transform: translate3d(9.171%, 0, 2px) scale(1.08); }
+.cd-art[data-art="disc"] .cd-tray,
+.cd-art[data-art="disc"] .cd-lid { transform: translateY(115%); opacity: 0; }
+
 /* ---------- Ways into a record's page ---------- */
 
 .details-link {
@@ -2391,6 +2732,29 @@ button.swatch.auto:hover { background: var(--surface-2); }
   overflow: visible;
 }
 
+/* On CD, the chart is a silver disc with the wedges printed on it. The light on it stays still. */
+.stats-cd {
+  position: relative;
+  width: 100%;
+  max-width: 330px;
+  border-radius: 50%;
+  background: var(--cd-silver);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.3);
+}
+
+.stats-cd .stats-chart { max-width: none; }
+.stats-cd .chart-label circle { stroke: rgb(255 255 255 / 0.7); stroke-width: 1.5; }
+
+.stats-cd-light {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(from 20deg, transparent 0 4%, rgb(120 210 255 / 0.1) 9%, rgb(255 255 255 / 0.2) 12%, rgb(255 190 230 / 0.12) 15%, transparent 22% 52%, rgb(255 230 170 / 0.08) 58%, rgb(255 255 255 / 0.16) 62%, rgb(150 200 255 / 0.1) 65%, transparent 73%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 36%, #000 36.5%);
+  mask: radial-gradient(circle closest-side, transparent 36%, #000 36.5%);
+}
+
 .chart-vinyl { fill: var(--vinyl); stroke: var(--chart-rim); stroke-width: 1; }
 .chart-grooves circle { fill: none; stroke: #000; stroke-opacity: var(--chart-groove); stroke-width: 1; }
 .chart-grooves, .chart-sheen, .chart-label { pointer-events: none; }
@@ -2417,6 +2781,13 @@ button.swatch.auto:hover { background: var(--surface-2); }
 }
 
 .stats-none { padding: 32px 0 8px; }
+
+/* On All, how many of each the chart counts. */
+.stats-split {
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+}
 
 .stats-list {
   margin: 0;
@@ -2495,7 +2866,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
     box-shadow: var(--shadow);
   }
 
-  .stats-chart { max-width: 380px; }
+  .stats-chart, .stats-cd { max-width: 380px; }
 
   .stats-facts {
     display: grid;
