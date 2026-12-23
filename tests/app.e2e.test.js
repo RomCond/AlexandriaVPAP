@@ -807,18 +807,20 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await shot(page, '03-collection-list');
 
     // Edit, delete, undo
-    await page.locator('.record', { hasText: 'Dummy' }).click();
-    assert.ok(await page.locator('#edit-dialog').isVisible());
+    await editFromList(page, page.locator('#collection-list .record', { hasText: 'Dummy' }));
+    assert.deepEqual(await page.locator('#edit-dialog .dialog-actions button').allTextContents(), ['Save', 'Cancel'], 'the rest is on the record\'s page');
     const focused = () => page.evaluate(() => document.activeElement.id || document.activeElement.tagName);
     assert.equal(await focused(), 'edit-heading', 'no text box is focused, so no cursor or phone keyboard pops up');
     await page.selectOption('#edit-form [name=format]', 'Box set');
     await page.fill('#edit-form [name=notes]', 'Found at a yard sale');
     await shot(page, '04-edit');
     await page.click('#edit-form button[value=save]');
-    // The dialog's close event fires a moment after the click, so wait for the list to update.
-    await page.locator('.record', { hasText: 'Dummy' }).filter({ hasText: 'Box set' }).waitFor();
-    await page.locator('.record', { hasText: 'Dummy' }).click();
-    await page.click('#edit-delete');
+    // The dialog's close event fires a moment after the click, so wait for the page to update.
+    await page.locator('.record-facts', { hasText: 'Box set' }).waitFor();
+    await backToList(page);
+    await page.locator('#collection-list .record', { hasText: 'Dummy' }).filter({ hasText: 'Box set' }).click();
+    await page.click('#record-delete');
+    await onCollection(page);
     assert.equal(await text(page, '#nav-count'), '4');
     await page.locator('#toast .toast-action').click();
     assert.equal(await text(page, '#nav-count'), '5');
@@ -863,12 +865,12 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
 
     // Discography from a record in the collection: Radiohead already has a MusicBrainz id
     await openTab(page, 'collection');
-    await page.locator('.record', { hasText: 'OK Computer' }).click();
+    await page.locator('#collection-list .record', { hasText: 'OK Computer' }).click();
     // The studio albums show at once. Until every release has been checked for vinyl, none says
     // "Vinyl not confirmed". Holding back the release browse keeps the page in that state.
     let letBrowseThrough;
     hold.browse = new Promise((resolve) => { letBrowseThrough = resolve; });
-    await page.click('#edit-discography');
+    await page.click('#record-discography');
     await page.locator('#disco-panel[aria-busy="true"]').waitFor();
     assert.equal(await text(page, '#disco-name'), 'Radiohead');
     assert.equal(await text(page, '#disco-progress-text'), 'You have 3 of 5');
@@ -890,6 +892,9 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     assert.doesNotMatch(await text(page, '#disco-panel'), /Kid A \(Expanded/, 'a deluxe edition still needs confirmed vinyl');
     assert.equal(await page.locator('.toggle', { hasText: 'Live' }).count(), 0, 'a flexi-disc alone should not count as vinyl');
     assert.match(await text(page, '#disco-unmatched'), /Live at the Astoria/);
+    await page.click('#disco-unmatched .record');
+    assert.ok(await page.locator('#edit-dialog').isVisible(), 'a record to fix opens its edit screen');
+    await page.click('#edit-cancel');
     await assertNoJunkText(page, 'discography');
     await shot(page, '06-discography');
 
@@ -1181,8 +1186,8 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
       photo: (el.querySelector('.disc-label img.shown') || {}).src || null,
     }));
     const editOkc = async () => {
-      await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).click();
-      await page.locator('#edit-dialog[open]').waitFor();
+      await openTab(page, 'collection');
+      await editFromList(page, page.locator('#collection-list .tile', { hasText: 'OK Computer' }));
     };
     // Save closes the dialog, and the record is saved when the dialog's close event follows.
     const save = async () => {
@@ -1205,6 +1210,10 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
     await openTab(page, 'collection');
     await editOkc();
     assert.match(await text(page, '#edit-pressing-summary'), /Pressing not chosen/);
+    // The record's page, behind the dialog, lists the photos of the pressing its tracklist is from.
+    await page.locator('#record-page[aria-busy="false"]').waitFor();
+    const listed = () => coverCalls.filter((url) => url.endsWith('/release/rel-okc-97')).length;
+    const listedByPage = listed();
     await page.click('#edit-pressing-btn');
     await page.locator('.pressing-row').nth(1).waitFor();
     const browse = mbCalls.find((u) => u.searchParams.get('release-group') === 'rg-okc');
@@ -1214,7 +1223,7 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
     // Disc photos load only once their row scrolls into view, and the genre field pushes this one below the fold.
     await page.locator('.pressing-row:nth-child(2)').scrollIntoViewIfNeeded();
     await page.locator('.pressing-row:nth-child(2) .pressing-photo img.shown').waitFor();
-    assert.ok(!coverCalls.some((url) => url.endsWith('/release/rel-okc-97')), 'a pressing with only front and back covers is not asked for a disc photo');
+    assert.equal(listed(), listedByPage, 'a pressing with only front and back covers is not asked for a disc photo');
     await page.fill('#pressing-filter', 'xl');
     assert.equal(await page.locator('.pressing-row').count(), 1);
     await shot(page, '20-pressing-picker');
@@ -1442,7 +1451,7 @@ test('sorts the collection by genre, fills genres in, and lets you choose one', 
     await shot(page, 'genre-sort');
 
     // The edit dialog offers Kid A's MusicBrainz genres. Picking one moves the record.
-    await page.locator('#collection-list .tile', { hasText: 'Kid A' }).click();
+    await editFromList(page, page.locator('#collection-list .tile', { hasText: 'Kid A' }));
     assert.equal(await page.getAttribute('#edit-genre', 'placeholder'), 'Alternative rock');
     assert.equal(await page.inputValue('#edit-genre'), '');
     assert.deepEqual(await page.locator('#edit-genre-picks button').allTextContents(), ['Alternative rock', 'Electronic', 'Art rock']);
@@ -1451,6 +1460,7 @@ test('sorts the collection by genre, fills genres in, and lets you choose one', 
     assert.equal(await page.inputValue('#edit-genre'), 'Electronic');
     await shot(page, 'genre-override');
     await page.click('#edit-dialog button[value=save]');
+    await backToList(page);
     await page.waitForFunction(() => document.querySelector('#collection-list .section-title').textContent === 'Alternative rock'
       && [...document.querySelectorAll('#collection-list .section-title')].some((el) => el.textContent === 'Electronic'));
     assert.deepEqual(await shelf(), [
@@ -1462,10 +1472,11 @@ test('sorts the collection by genre, fills genres in, and lets you choose one', 
     ]);
 
     // A genre typed by hand works for a record MusicBrainz knows nothing about, and the filter finds it.
-    await page.locator('#collection-list .tile', { hasText: 'Basement Demo' }).click();
+    await editFromList(page, page.locator('#collection-list .tile', { hasText: 'Basement Demo' }));
     assert.equal(await page.locator('#edit-genre-picks button').count(), 0);
     await page.fill('#edit-genre', 'garage rock');
     await page.click('#edit-dialog button[value=save]');
+    await backToList(page);
     await page.locator('#collection-list .section-title', { hasText: 'Garage rock' }).waitFor();
     assert.deepEqual(await headings(), ['Alternative rock', 'Electronic', 'Garage rock', 'Trip hop', 'Yacht rock']);
     await page.fill('#filter-text', 'trip hop');
@@ -1473,11 +1484,12 @@ test('sorts the collection by genre, fills genres in, and lets you choose one', 
     await page.fill('#filter-text', '');
 
     // Picking the top MusicBrainz genre again clears your choice.
-    await page.locator('#collection-list .tile', { hasText: 'Kid A' }).click();
+    await editFromList(page, page.locator('#collection-list .tile', { hasText: 'Kid A' }));
     assert.equal(await page.inputValue('#edit-genre'), 'Electronic');
     await page.click('#edit-genre-picks button:has-text("Alternative rock")');
     assert.equal(await page.inputValue('#edit-genre'), '');
     await page.click('#edit-dialog button[value=save]');
+    await backToList(page);
     await page.waitForFunction(() => ![...document.querySelectorAll('#collection-list .section-title')].some((el) => el.textContent === 'Electronic'));
 
     await page.reload();
@@ -2619,27 +2631,36 @@ const onRecordPage = (page, id) => page.waitForFunction((i) => location.hash ===
 const currentTab = (page) => page.locator('.tabs a[aria-current="page"]').innerText();
 const scrollY = (page) => page.evaluate(() => window.scrollY);
 
-async function openRumoursDialog(page) {
-  await page.locator('#collection-list .tile', { hasText: 'Rumours' }).click();
+// Opens a record's edit screen from the list: its page first, then Edit.
+async function editFromList(page, item) {
+  await item.click();
+  await page.locator('#record-edit').click();
   await page.locator('#edit-dialog[open]').waitFor();
 }
 
-test('Details opens a record\'s page from the edit dialog, Random and the wishlist, and Back returns to the same place', { skip: !chromium && 'playwright is not installed' }, async () => {
+async function backToList(page) {
+  await page.click('#record-back');
+  await onCollection(page);
+}
+
+async function openRumours(page) {
+  await page.locator('#collection-list .tile', { hasText: 'Rumours' }).click();
+  await onRecordPage(page, 'rumours');
+}
+
+test('a record\'s page opens from the collection, Random and the wishlist, and Back returns to the same place', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
     const { context, page, errors, mbCalls, coverCalls } = await openApp(browser, { viewport: { width: 390, height: 760 }, colorScheme: 'dark' });
     await seedRecordPage(page);
     assert.equal(await page.locator('#collection-list .tile button, #collection-list .tile [aria-label*="etails" i]').count(), 0, 'no info buttons on the covers');
 
-    // Collection: scroll down to Rumours, tap it, then Details at the top of the dialog
+    // Collection: scroll down to Rumours and tap it
     await page.locator('#collection-list .tile', { hasText: 'Rumours' }).scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollBy(0, 120));
     const spot = await scrollY(page);
     assert.ok(spot > 300, `the collection is scrolled (${spot})`);
-    await openRumoursDialog(page);
-    assert.equal(await page.locator('#edit-details').isVisible(), true);
-    await page.click('#edit-details');
-    await onRecordPage(page, 'rumours');
+    await openRumours(page);
     await recordReady(page);
     assert.equal(await page.locator('#edit-dialog[open]').count(), 0);
     assert.equal(await scrollY(page), 0, 'the page opens at its top');
@@ -2672,15 +2693,13 @@ test('Details opens a record\'s page from the edit dialog, Random and the wishli
     await assertNoJunkText(page, 'the record page');
     await shot(page, 'record-page-phone');
 
-    // Browser back: the collection at the same spot, with the dialog closed
+    // Browser back: the collection at the same spot
     await page.goBack();
     await onCollection(page);
     assert.equal(await scrollY(page), spot);
-    assert.equal(await page.locator('#edit-dialog[open]').count(), 0);
 
     // The page's own back button does the same, and the saved copy opens with no new lookup
-    await openRumoursDialog(page);
-    await page.click('#edit-details');
+    await openRumours(page);
     await recordReady(page);
     await page.click('#record-back');
     await onCollection(page);
@@ -2841,8 +2860,7 @@ test('Delete and Move to wishlist work from the record page, with Undo', { skip:
     const saved = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)).map((r) => r.id), key);
 
     // Move to wishlist: the page stays, now showing the record on the wishlist
-    await openRumoursDialog(page);
-    await page.click('#edit-details');
+    await openRumours(page);
     await recordReady(page);
     await page.click('#record-to-wishlist');
     assert.match(await page.locator('#toast').textContent(), /Moved Rumours to your wishlist/);
@@ -2863,18 +2881,7 @@ test('Delete and Move to wishlist work from the record page, with Undo', { skip:
     await page.click('.toast-action');
     await page.locator('#collection-list .tile', { hasText: 'Rumours' }).waitFor();
 
-    // Delete in the edit dialog over the page leaves the page too
-    await openRumoursDialog(page);
-    await page.click('#edit-details');
-    await recordReady(page);
-    await page.click('#record-edit');
-    assert.equal(await page.locator('#edit-details').isVisible(), false, 'no Details button over the page itself');
-    await page.click('#edit-delete');
-    await onCollection(page);
-    assert.ok(!(await saved('alexandria.records.v1')).includes('rumours'));
-
     // A page opened from a saved link goes back to the collection, in place of the page
-    await page.click('.toast-action');
     await page.goto(`${PAGE_URL}#record/rumours`);
     await recordReady(page);
     const length = await page.evaluate(() => history.length);
@@ -3033,8 +3040,7 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
 
     // The picker shows each pressing's own front cover where it has one
     await openTab(page, 'collection');
-    await tile.click();
-    await page.locator('#edit-dialog[open]').waitFor();
+    await editFromList(page, tile);
     assert.equal(await page.locator('#edit-cover-choice').isVisible(), false, 'no pressing chosen, no choice of cover');
     await page.click('#edit-pressing-btn');
     const alt = page.locator('.pressing-row', { hasText: 'DH04' });
@@ -3054,6 +3060,7 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
     assert.equal(saved.releaseId, 'rel-bl-alt');
     assert.equal(saved.pressing.front, '777');
     assert.equal(saved.albumCover, false);
+    await backToList(page);
     await tile.locator(`img.shown[src$="${OWN}500.jpg"]`).waitFor();
     assert.ok(!(await sleeves('#collection-list .tile')).includes(ALBUM), 'the grid shows the pressing\'s cover only');
 
@@ -3070,8 +3077,7 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
 
     // Use the album cover switches back everywhere
     await openTab(page, 'collection');
-    await tile.click();
-    await page.locator('#edit-dialog[open]').waitFor();
+    await editFromList(page, tile);
     await page.click('#edit-cover-choice button:has-text("Use the album cover")');
     await page.locator(`#edit-cover img[src$="${ALBUM}500"]`).waitFor();
     saved = await savedRecord(page, 'bleachers');
@@ -3080,6 +3086,7 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
     saved = await savedRecord(page, 'bleachers');
     assert.equal(saved.albumCover, true);
     assert.equal(saved.releaseId, 'rel-bl-alt', 'the pressing stays');
+    await backToList(page);
     await tile.locator(`img.shown[src$="${ALBUM}500"]`).waitFor();
     await spin();
     await page.locator(`#spin-sleeve img[src$="${ALBUM}1200"]`).waitFor();
@@ -3328,7 +3335,8 @@ test('on a phone the tabs sit at the bottom with their full names, and cover not
       await page.evaluate(() => window.scrollTo(0, 400));
       assert.ok((await box('#az-rail')).bottom <= tabs.top, `the letters clear the tabs at ${width}px`);
       await page.locator('#collection-list .tile').first().click();
-      await page.click('#edit-delete');
+      await page.click('#record-delete');
+      await onCollection(page);
       await page.locator('#toast.show').waitFor();
       await page.waitForFunction(() => document.querySelector('#toast').getAnimations().length === 0);
       assert.ok((await box('#toast')).bottom <= tabs.top, `Undo clears the tabs at ${width}px`);
@@ -3625,7 +3633,7 @@ test('a CD\'s page and edit dialog talk about its edition, and have no vinyl col
     const record = { ...bothMedia.records[2], id: 'okc-cd', format: 'CD' };
     const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection({ records: [bothMedia.records[2], record] }) });
     await pickMedium(page, 'CD');
-    await page.click('#collection-list .tile');
+    await editFromList(page, page.locator('#collection-list .tile'));
     assert.equal(await text(page, '#edit-heading'), 'Edit CD');
     assert.ok(await page.locator('#vinyl-choice').isHidden() && await page.locator('#edit-disc').isHidden());
     await page.getByRole('button', { name: 'Which edition do I have?' }).click();
@@ -3642,13 +3650,11 @@ test('a CD\'s page and edit dialog talk about its edition, and have no vinyl col
     await page.click('#edit-form button[value=save]');
     await page.locator('#toast.show', { hasText: '"OK Computer" is already in your collection on vinyl.' }).waitFor();
 
-    await page.click('#collection-list .tile');
+    await page.click('#record-edit');
     await page.getByRole('button', { name: 'Which edition do I have?' }).click();
     await page.locator('.pressing-row').getByRole('button', { name: 'This one' }).click();
     await page.click('#edit-form button[value=save]');
     await page.locator('#toast.show', { hasText: 'Saved' }).waitFor();
-    await page.click('#collection-list .tile');
-    await page.click('#edit-details');
     await page.locator('.record-pressing h2', { hasText: 'Your edition' }).waitFor();
     assert.equal(await page.locator('.record-pressing dt', { hasText: 'Vinyl' }).count(), 0);
     assert.equal(await switchShows(page), 'All Vinyl [CD]');
@@ -3845,10 +3851,11 @@ test('with both on All, records show their disc in its color, as tall as a case,
     await shot(page, 'cd-08-peek');
 
     // A new color shows at once
-    await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).click();
+    await editFromList(page, page.locator('#collection-list .tile', { hasText: 'OK Computer' }));
     await page.locator('#vinyl-swatches').getByRole('button', { name: 'Green' }).click();
     await page.click('#edit-form button[value=save]');
     await page.locator('#toast.show', { hasText: 'Saved' }).waitFor();
+    await backToList(page);
     assert.match((await discs())['OK Computer'], /rgb\(46, 139, 58\)$/);
 
     // The filter hides the CDs, and the records stay as they were
@@ -3897,12 +3904,12 @@ test('Discography opened from an album shows that album\'s medium, and All comes
     await openTab(page, 'add');
     assert.equal(await switchShows(page), '[Vinyl] CD', 'the last one picked, for anything else');
 
-    // From a record's edit dialog, with CD picked last
+    // From a record in the list, with CD picked last
     await openTab(page, 'collection');
     await pickMedium(page, 'CD');
     await pickMedium(page, 'All');
     await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).filter({ hasText: 'Vinyl' }).click();
-    await page.click('#edit-discography');
+    await page.click('#record-discography');
     await discoReady(page);
     assert.equal(await switchShows(page), '[Vinyl] CD');
     assert.match(await text(page, '#disco-owned'), /You have: Double LP$/);

@@ -415,7 +415,7 @@
   const scrollSpots = new Map();
   let entryCount = 0;
   let currentEntry = null;
-  let openedFrom = null; // the route a Details button was tapped on, until the record page shows
+  let openedFrom = null; // the route a record was opened from, until its page shows
 
   function markEntry() {
     const state = history.state || {};
@@ -520,9 +520,10 @@
   }
 
 
-  function recordRow(record, showArtist) {
+  // Opens the record's page, or the edit dialog in a list of records that need fixing.
+  function recordRow(record, showArtist, open = openRecord) {
     return h('li', {},
-      h('button', { type: 'button', class: 'record', onclick: () => openEditor(record.id) },
+      h('button', { type: 'button', class: 'record', onclick: () => open(record.id) },
         cover(record, 'sm'),
         h('span', { class: 'record-text' },
           h('span', { class: 'record-title' }, record.title),
@@ -643,7 +644,7 @@
   // A record in the cover view: its cover, with the title and artist underneath. `peek` shows the disc too.
   function recordTile(record, peek) {
     return h('li', {},
-      h('button', { type: 'button', class: 'tile', onclick: () => openEditor(record.id) },
+      h('button', { type: 'button', class: 'tile', onclick: () => openRecord(record.id) },
         S.mediumOf(record) === 'cd' ? closedCase(record) : peek ? peekingSleeve(record) : cover(record, 'grid'),
         h('span', { class: 'tile-title' }, record.title),
         h('span', { class: 'tile-artist' }, record.artist),
@@ -860,15 +861,12 @@
     fields.notes.value = record.notes;
     fillGenreField(record);
     $('#edit-heading').textContent = `Edit ${WORDS[S.mediumOf(record)].item}`;
-    $('#edit-details-sub').textContent = `Tracklist, ${WORDS[S.mediumOf(record)].release}, credits, photos`;
     delete $('#edit-cover').dataset.cover;
     const dialog = $('#edit-dialog');
     dialog.classList.remove('has-album');
     $('#edit-disc').style.setProperty('--label', labelColor(record));
     tintWithAlbum(dialog, record, (color) => $('#edit-disc').style.setProperty('--label', color));
     openVinylEditor(record);
-    // On the record's own page the dialog is already over the details.
-    $('#edit-details').hidden = currentRoute() === 'record';
     dialog.returnValue = '';
     dialog.showModal();
   }
@@ -1240,16 +1238,6 @@
     $('#edit-genre-picks').replaceChildren(...picks);
   }
 
-  function deleteEditing() {
-    const record = store.get(editingId);
-    if (!record) return;
-    const onItsPage = currentRoute() === 'record' && recordIdFromRoute() === record.id;
-    $('#edit-dialog').close('deleted');
-    if (onItsPage) leaveRecord();
-    store.remove(record.id);
-    toast(`Deleted ${record.title}`, { label: 'Undo', run: () => store.add(record) });
-  }
-
   // ---------- Add ----------
 
   // Search waits for a short pause in typing. MusicBrainz allows about one request a second,
@@ -1601,8 +1589,8 @@
   // ---------- Record page ----------
 
   // #record/<id> shows one record from the collection or the wishlist, with what MusicBrainz and the
-  // Cover Art Archive know about it. Details buttons open it: in the edit dialog, beside Pick another
-  // on Random, and beside Remove on wishlist rows.
+  // Cover Art Archive know about it. Tapping a record in the collection opens it, as do the Details
+  // buttons beside Pick another on Random and beside Remove on wishlist rows.
   const recordIdFromRoute = () => decodeURIComponent(location.hash.slice('#record/'.length));
   const findWishById = (id) => store.wishlist().find((wish) => wish.id === id) || null;
   const ROUTE_NAMES = { collection: 'Collection', wishlist: 'Wishlist', random: 'Random', discography: 'Discography', add: 'Add' };
@@ -1979,7 +1967,7 @@
 
   // ----- Actions -----
 
-  // Delete returns you to where you came from, with Undo, as Delete in the edit dialog does.
+  // Delete returns you to where you came from, with Undo.
   function deleteFromPage(record) {
     leaveRecord();
     store.remove(record.id);
@@ -2492,7 +2480,7 @@
         h('span', { class: 'record-meta' }, meta(mb.yearOf(item.date), typeLabel(item.group), `You have: ${item.records.map((r) => r.format).join(', ')}`))))));
 
     $('#disco-unmatched-card').hidden = !unmatched.length;
-    $('#disco-unmatched').replaceChildren(...unmatched.map((r) => recordRow(r, false)));
+    $('#disco-unmatched').replaceChildren(...unmatched.map((r) => recordRow(r, false, openEditor)));
   }
 
   // A discography line as a record. The deluxe title ("... (Deluxe Edition)") is what files it
@@ -2675,7 +2663,7 @@
           $('#stats-missing-btn').focus();
         },
       }, line),
-      h('ul', { class: 'records compact', id: 'stats-missing-list', hidden: !statsMissingOpen }, list.map((r) => recordRow(r, true))));
+      h('ul', { class: 'records compact', id: 'stats-missing-list', hidden: !statsMissingOpen }, list.map((r) => recordRow(r, true, openEditor))));
   }
 
   function renderStats() {
@@ -3278,7 +3266,7 @@
     const they = unmatched.length === 1 ? 'it has' : 'they have';
     const list = h('details', { class: 'lookup-list', ontoggle: (e) => { lookupListOpen = e.target.open; } },
       h('summary', {}, `Show ${unmatched.length === 1 ? 'it' : `the ${unmatched.length}`}`),
-      h('ul', { class: 'records' }, unmatched.sort(SORTS.artist).map((record) => recordRow(record, true))));
+      h('ul', { class: 'records' }, unmatched.sort(SORTS.artist).map((record) => recordRow(record, true, openEditor))));
     list.open = lookupListOpen;
     panel.replaceChildren(
       h('div', { class: 'lookup-row' },
@@ -3790,7 +3778,6 @@
 
   $('#edit-dialog').addEventListener('close', onEditorClosed);
   $('#edit-cancel').addEventListener('click', () => $('#edit-dialog').close('cancel'));
-  $('#edit-delete').addEventListener('click', deleteEditing);
   $('#edit-pressing-btn').addEventListener('click', togglePressingPicker);
   $('#pressing-filter').addEventListener('input', renderPressingList);
   $('#edit-form').elements.format.addEventListener('change', onEditFormat);
@@ -3798,16 +3785,6 @@
     field.addEventListener('input', typeHex);
     field.addEventListener('change', typeHex);
   }
-  $('#edit-details').addEventListener('click', () => {
-    const id = editingId;
-    $('#edit-dialog').close('details');
-    if (id && store.get(id)) openRecord(id);
-  });
-  $('#edit-discography').addEventListener('click', () => {
-    const record = store.get(editingId);
-    $('#edit-dialog').close('discography');
-    if (record) goToDiscography(record);
-  });
 
   $('#search-form').addEventListener('submit', onSearchSubmit);
   $('#search-form').elements.q.addEventListener('input', onSearchInput);
