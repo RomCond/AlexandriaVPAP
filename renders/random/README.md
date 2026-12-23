@@ -20,3 +20,7 @@ The splatter picture uses a made-up color, to test the words on a busy record.
 3. **Slide across**: the old record rolls off to the left and the new one rolls in from the right. The cover slides the same way.
 
 To try one, open `/renders/random/mockup.html?v=a&change=1` (or 2 or 3) and tap the button. `&from=rumours&pick=okc&t=0.5` stops half a second into the change from one to the other; leave out `from` for the first pick. `&lid=0` keeps a CD's small case shut. Without `change`, the mockup still shows the earlier opening, where the cover starts in the middle.
+
+## Built
+
+`built/` shows the real app from `claude/random-page`. `random-swipe.mp4` is the page on a phone with a dot for the finger: the button, a slow swipe left, a swipe let go early, a flick right to a CD, and the button again. The order of the picks is fixed for the video. The stills are 390x844, 320x568 and 1280x860, at 2x. `phone-dark-hint.png` has the line that says you can swipe, which goes after the first swipe. `phone-split.png` and `phone-splatter.png` use made-up vinyl colors.
