@@ -209,6 +209,45 @@ As a rough guide, a person who opens or switches back to the app 20 times a day 
 
 `docs/investigations/sync-reads/measure.js` measures these numbers in the emulator, for this version and the one before it, and the listener's in this version.
 
+## Limit the key and check usage
+
+Both are optional, and neither changes the app.
+
+### Limit where the key works
+
+The `apiKey` in `js/sync-config.js` is public by design, and the access rules are what protect each collection. This limit stops other websites from casually reusing your key. It doesn't stop a script that fakes your site's address. It takes about 5 minutes.
+
+1. Open [the Credentials page](https://console.cloud.google.com/apis/credentials) in the Google Cloud console, and sign in with the Google account you use for Firebase.
+2. At the top of the page, check that your Firebase project is selected. If not, click the project name and choose it.
+3. Under **API Keys**, click **Browser key (auto created by Firebase)**. The key's settings open.
+4. Find **API restrictions**. Firebase normally fills in this list. Check that it has **Identity Toolkit API**, **Token Service API** and **Google Cloud Firestore API**, which sign-in and sync need, and leave the rest as it is. If **Generative Language API** is there, remove it.
+5. Under **Application restrictions**, choose **Websites**.
+6. Click **Add**, enter `romcond.github.io`, and click **Done**. Do the same for `romcond.github.io/*`. Don't add `/AlexandriaVPAP/`, since browsers often send only the first part of the address, and the key would then stop working.
+7. Add two more the same way: the `authDomain` in `js/sync-config.js`, once as it is and once with `/*` after it. The Google sign-in window runs at that address.
+8. If you run the app with `npm start`, also add `localhost` and `localhost/*`. Without them, sync stops working there.
+9. Check that the list has all the addresses, then click **Save**. You return to the list of keys.
+
+To test it, open your site, tap the cloud button, tap **Sign out**, then **Sign in with Google**, then **Sync now**. The window should say "Synced just now." If it doesn't, check the addresses for typing mistakes, wait a little and try again.
+
+To undo it, open the key again, set **Application restrictions** to **None**, and click **Save**. If sync still fails, wait a little and try again. Records stay on each device in the meantime.
+
+### Check usage
+
+1. In the Firebase console, open **Firestore Database**, then the **Usage** tab.
+2. Compare the day's numbers with the free limits:
+
+| What | Free on the Spark plan |
+| --- | --- |
+| Reads | 50,000 a day |
+| Writes | 20,000 a day |
+| Deletes | 20,000 a day |
+
+Reads are the number to watch. [What it costs](#what-it-costs) says how many to expect. The daily counts start again around midnight Pacific time. A look now and then is enough.
+
+### Why the app doesn't use App Check
+
+App Check is Firebase's way to refuse requests that don't come from your app. For a few people it costs more than it gives: the rules already keep collections private, and App Check could lock out a real person whose browser blocks or fails its check. Reconsider it if reads climb far above what the people who sync explain.
+
 ## Update the rules after an app update
 
 Some app updates need new access rules. This one does. The app now stores a count with each part of the collection, and the old rules refuse it. The new rules refuse writes from the old app, which doesn't keep the counts. Without that, another device would never notice what the old app wrote.
