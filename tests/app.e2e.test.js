@@ -905,13 +905,13 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.locator('.toggle', { hasText: 'Vinyl only' }).click();
     assert.equal(await text(page, '#disco-progress-text'), 'You have 3 of 6');
 
-    // Wishlist from the discography: the button flips to "On wishlist", and tapping that takes it off again
+    // Wishlist from the discography: the button flips to "Wishlisted", and tapping that takes it off again
     const missingRow = (title) => page.locator('#disco-missing .result', { hasText: title });
     const wishCount = () => page.locator('#count-wishlist').textContent();
     await missingRow('Amnesiac').getByRole('button', { name: 'Wishlist', exact: true }).click();
     await missingRow('The Bends (Deluxe Edition)').getByRole('button', { name: 'Wishlist', exact: true }).click();
     assert.equal(await wishCount(), '2');
-    await missingRow('Amnesiac').getByRole('button', { name: 'On wishlist', exact: true }).click();
+    await missingRow('Amnesiac').getByRole('button', { name: 'Wishlisted', exact: true }).click();
     assert.equal(await wishCount(), '1');
     await missingRow('Amnesiac').getByRole('button', { name: 'Wishlist', exact: true }).click();
     assert.equal(await wishCount(), '2');
@@ -2264,11 +2264,11 @@ test('a search result goes on the wishlist and off it from the same button, with
     assert.deepEqual(await titles('wishlist'), [], 'Undo takes it off');
 
     await button('Wishlist').click();
-    await button('On wishlist').click();
+    await button('Wishlisted').click();
     await toastSays(page, 'Removed OK Computer from your wishlist');
     assert.deepEqual(await titles('wishlist'), []);
     await page.click('.toast-action');
-    await button('On wishlist').waitFor();
+    await button('Wishlisted').waitFor();
     assert.deepEqual(await titles('wishlist'), ['OK Computer'], 'Undo puts it back');
 
     // Adding it takes it off the wishlist, and Undo puts it back there
@@ -2277,7 +2277,7 @@ test('a search result goes on the wishlist and off it from the same button, with
     assert.deepEqual(await row.getByRole('button').allTextContents(), ['In collection']);
     assert.deepEqual([await titles('records'), await titles('wishlist')], [['OK Computer'], []]);
     await page.click('.toast-action');
-    await button('On wishlist').waitFor();
+    await button('Wishlisted').waitFor();
     assert.deepEqual([await titles('records'), await titles('wishlist')], [[], ['OK Computer']]);
     assert.deepEqual(errors, []);
     await context.close();
@@ -2307,7 +2307,7 @@ test('a wish made from a barcode keeps its pressing through Got it, and goes on 
     assert.deepEqual(await page.locator('#search-results .actions button').allTextContents(), ['Wishlist', 'Add as CD']);
     await page.getByRole('button', { name: 'Wishlist', exact: true }).click();
     await toastSays(page, 'Added Pablo Honey to your wishlist on CD');
-    assert.deepEqual(await page.locator('#search-results .actions button').allTextContents(), ['On wishlist', 'Add as CD']);
+    assert.deepEqual(await page.locator('#search-results .actions button').allTextContents(), ['Wishlisted', 'Add as CD']);
 
     await openTab(page, 'collection');
     await openTab(page, 'wishlist');

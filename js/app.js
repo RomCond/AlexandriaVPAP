@@ -1383,7 +1383,7 @@
         ? h('button', { type: 'button', disabled: true }, 'In collection')
         : h('div', { class: 'actions' },
           wish
-            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'On wishlist')
+            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'Wishlisted')
             : h('button', { type: 'button', class: 'small', onclick: () => wishWithUndo(input) }, 'Wishlist'),
           h('button', { type: 'button', class: 'small primary', onclick: () => addFromResult(result) }, result.medium === oneMedium() ? 'Add' : `Add as ${WORDS[result.medium].noun}`)));
   }
@@ -2488,7 +2488,7 @@
           listed(item) || disco.loading ? null : confirmNote(item.key, item.title, medium, item.small ? 'Only on 45 or 10"' : undefined)),
         h('div', { class: 'actions' },
           wish
-            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'On wishlist')
+            ? h('button', { type: 'button', class: 'small wished', onclick: () => unwishWithUndo(wish) }, 'Wishlisted')
             : h('button', { type: 'button', class: 'small', onclick: () => wishWithUndo(input) }, 'Wishlist'),
           h('button', { type: 'button', class: 'small', onclick: () => addWithUndo({ ...input, format: addFormat(medium) }) }, 'Got it')));
     }));

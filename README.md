@@ -98,7 +98,7 @@ Search lists vinyl or CDs, whichever the switch shows. Each album or single that
 
 One tap adds a record, and the app fills in its year and cover art. You can add anything that isn't in the database by hand. You keep one copy per album on vinyl and one on CD, so one you already have shows "In collection" instead of an Add button. A deluxe edition counts as its own album.
 
-**Wishlist**, beside **Add** on each result, puts the album on your wishlist instead. It then says **On wishlist**, and another tap takes it off. A wish made from a barcode keeps that exact pressing or edition, also when **Got it** moves it into your collection. **Add it by hand** has **Add to wishlist** beside its Add button.
+**Wishlist**, beside **Add** on each result, puts the album on your wishlist instead. It then says **Wishlisted**, and another tap takes it off. A wish made from a barcode keeps that exact pressing or edition, also when **Got it** moves it into your collection. **Add it by hand** has **Add to wishlist** beside its Add button.
 
 To scan a barcode on a phone, tap **Scan barcode** on the Add page and point the camera at the barcode on the sleeve. The app searches for it as if you had typed the numbers. The button shows in any browser that lets the page use the camera. If you block the camera, the app says how to allow it. If it reads nothing for 8 seconds, it suggests how to hold the record.
 
