@@ -1,6 +1,8 @@
 <!doctype html>
 <!-- Mockup of the new Random page. ?v=a|b is the version, &pick=<id> the record (none: before the first
-     pick), &t=<seconds> freezes the opening there, &still=1 stops the turning. -->
+     pick), &change=1|2|3 is how A goes from one pick to the next (1 sink and rise, 2 spin change, 3 slide
+     across), &from=<id> the pick before it (none: the first pick), &lid=1 or 0 opens a CD's small case or
+     leaves it shut, &t=<seconds> freezes the opening there, &still=1 stops the turning. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -10,6 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Inter:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="../../css/styles.css">
 <link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="change.css">
 </head>
 <body>
 <header class="app-header">
@@ -178,5 +181,6 @@ const RECORDS = [
 const DISC_PHOTOS = {"okc":{"release":"4b3d18cc-8937-36f4-8de0-481088be58e6","image":"17486849547","crop":[0.5,0.5,0.502]}};
 </script>
 <script src="mockup.js"></script>
+<script src="change.js"></script>
 </body>
 </html>

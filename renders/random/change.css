@@ -1,0 +1,40 @@
+/* The three changes between picks, on version A. Everything that differs from one pick to the next is
+   drawn twice, the old one and the new one, in the same place. */
+[data-change] .now-front, [data-change] .now-tray { display: none; }
+/* A CD's case is wider than a sleeve. Its width is always kept free, so the buttons never move. */
+[data-change] .slot { position: relative; width: 118px; perspective: 900px; }
+/* Before the first pick Details is there but can't be tapped yet, so nothing moves when it can. */
+[data-change] .picker #random-details { display: inline-flex; transition: none; }
+[data-change] .picker #random-details:disabled { opacity: 0.4; }
+
+[data-change] .now-disc {
+  top: 0;
+  will-change: transform, opacity;
+}
+@media (prefers-color-scheme: dark) { [data-change] .now-disc { --tint: oklch(from var(--album) clamp(0.46, l, 0.7) c h); } }
+@media (prefers-color-scheme: light) { [data-change] .now-disc { --tint: var(--album); } }
+/* The extra turning of a change, around the disc's own steady turn. */
+.now-extra { position: absolute; inset: 0; border-radius: 50%; }
+.now-extra .now-turn { animation: none; }
+[data-change] .now-patch { background: radial-gradient(ellipse var(--patch-x) var(--patch-y) at 50% 18.5%, var(--patch) 0 62%, transparent 100%); }
+
+.cov { position: absolute; top: 0; left: 0; width: 104px; height: 104px; }
+.cov.cd-cov { width: 118.144px; }
+.cov .sleeve { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: var(--surface-2); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 5px rgb(0 0 0 / 0.35); }
+.cov .sleeve-empty { font-size: 2.4rem; }
+.cov .cover { position: absolute; inset: 0; }
+/* The hub stays under the lid. */
+.cov .cd-tray { isolation: isolate; box-shadow: 0 1px 5px rgb(0 0 0 / 0.4); }
+.cov .cd-lid { z-index: 1; container-type: size; }
+.cov .cd-face { transform: translateZ(2px); }
+.cov .cd-face.inside { transform: translateZ(1px) rotateY(180deg); }
+/* The disc in the open case. */
+.cov-disc { position: absolute; top: 2%; left: 14.6%; height: 96%; aspect-ratio: 1; }
+.cov-disc canvas { display: block; width: 100%; height: 100%; }
+/* 3: the covers slide inside this frame, which has a little room for their shadow. */
+[data-change="3"] .slot { clip-path: inset(-6px); }
+/* The buttons take the width that's left, whatever their words, so they keep their size at 320px too. */
+[data-change] .picker { grid-template-columns: auto minmax(0, 1fr); }
+[data-change] .actions { grid-template-columns: minmax(0, 1fr); }
+[data-change] .actions .big { padding-inline: 8px; }
+@media (min-width: 700px) { [data-change] .picker { grid-template-columns: auto minmax(0, 1fr) 170px; } }

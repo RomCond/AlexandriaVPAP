@@ -200,6 +200,10 @@
     }
   }
 
+  // ?change=1, 2 or 3 is version A with the newer changes between picks, in change.js.
+  window.Mock = { V, CD, CASE, CAA, q, el, text, load, coverUrl, coverBox, bakeCd, mainColor, average, rgb, light, words, layout, mix };
+  if (q.has('change')) return;
+
   let at = RECORDS.findIndex((r) => r.id === q.get('pick'));
   if (q.has('vinyl') && RECORDS[at]) RECORDS[at].vinyl = { color: `#${q.get('vinyl')}`, pattern: q.get('pattern') || 'solid' };
   const draw = () => show(RECORDS[at]).then(() => { document.body.dataset.ready = '1'; });
