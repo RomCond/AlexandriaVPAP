@@ -137,12 +137,12 @@ Then your friend taps **Check again**. Once you've approved, their collection sy
 
 Google stays the first choice. For friends and family without a Google account, the sync window also has **Use email instead**. It works once you turn it on in Firebase. Until then, anyone who tries it sees "Email sign-in isn't turned on for this site yet", and Google sign-in works as before.
 
-You can do these steps before or after the updated app is live. Do them in this order, so nobody can ask for access with an email that isn't theirs. The Firebase console lists **Authentication** under **Security** in its menu on the left, or under **Build** in older versions.
+Merge the updated app first, then do these steps in this order, so nobody can ask for access with an email that isn't theirs. Google sign-in keeps working throughout, whatever the order. The Firebase console lists **Authentication** under **Security** in its menu on the left, or under **Build** in older versions.
 
 Publish the new rules first:
 
 1. In the Firebase console, open **Authentication**, then the **Users** tab. Find your own row and copy the id in the **User UID** column. Paste it somewhere for a moment.
-2. Open `firestore.rules` in this repository and copy all of it.
+2. Open `firestore.rules` in this repository and copy all of it. The new version mentions `email_verified`.
 3. In the Firebase console, open **Firestore Database**, then the **Rules** tab.
 4. Replace everything in the editor with what you copied.
 5. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, and keep the quotes around it.
