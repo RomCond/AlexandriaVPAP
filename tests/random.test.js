@@ -69,6 +69,70 @@ test('with nothing else to pick there is no next record', () => {
   assert.equal(picker.next(shelf(2)).id, 'r1');
 });
 
+test('a planned record still stands after going back to another', () => {
+  const picker = R.createPicker(first);
+  const pool = shelf(8);
+  for (const id of ['r0', 'r1']) picker.take(id);
+  assert.equal(picker.next(pool).id, 'r2');
+  picker.take('r0');
+  assert.equal(picker.next(pool).id, 'r2');
+  // Going back to a record makes it the last one picked, so it isn't picked again from there.
+  const two = R.createPicker(first);
+  for (const id of ['r0', 'r1', 'r0']) two.take(id);
+  assert.equal(two.next(shelf(2)).id, 'r1');
+});
+
+const any = () => true;
+function trailOf(...ids) {
+  const trail = R.createTrail();
+  ids.forEach(trail.add);
+  return trail;
+}
+// Goes that way until there's nothing left, and says where it went.
+function walk(trail, step, from, stands = any) {
+  const went = [];
+  for (let now = from; trail.peek(step, now, stands); went.push(now)) {
+    const next = trail.peek(step, now, stands);
+    assert.equal(trail.go(step, now, stands), true);
+    now = next;
+  }
+  return went;
+}
+
+test('you can go back through the last three picks and forward again', () => {
+  const trail = trailOf('a', 'b', 'c', 'd', 'e');
+  assert.equal(trail.peek(1, 'e', any), null);
+  assert.deepEqual(walk(trail, -1, 'e'), ['d', 'c', 'b']);
+  assert.equal(trail.go(-1, 'b', any), false);
+  assert.deepEqual(walk(trail, 1, 'b'), ['c', 'd', 'e']);
+  assert.equal(R.createTrail().peek(-1, undefined, any), null, 'nothing before the first pick');
+  assert.equal(trailOf('a').peek(-1, 'a', any), null);
+});
+
+test('a new pick after going back takes the place of the ones ahead', () => {
+  const trail = trailOf('a', 'b', 'c');
+  walk(trail, -1, 'c');
+  trail.go(1, 'a', any);
+  trail.add('x');
+  assert.equal(trail.peek(1, 'x', any), null);
+  assert.deepEqual(walk(trail, -1, 'x'), ['b', 'a']);
+  trail.cut();
+  assert.equal(trail.peek(1, 'a', any), null);
+});
+
+test('going back and forward passes over picks that are deleted or hidden', () => {
+  const trail = trailOf('a', 'b', 'c', 'd');
+  const without = (...gone) => (id) => !gone.includes(id);
+  assert.deepEqual(walk(trail, -1, 'd', without('c')), ['b', 'a']);
+  assert.deepEqual(walk(trail, 1, 'a', without('b', 'c')), ['d']);
+  assert.equal(trail.peek(-1, 'd', without('a', 'b', 'c')), null);
+  // The pick on screen was hidden, so nothing shows: the one before it is next, or itself once it's back.
+  assert.equal(trail.peek(-1, undefined, without('d')), 'c');
+  assert.equal(trail.peek(-1, undefined, any), 'd');
+  // Two picks of the same record with the one between them gone: there's no going back to what's showing.
+  assert.equal(trailOf('a', 'b', 'a').peek(-1, 'a', without('b')), null);
+});
+
 test('letting go picks past a quarter of the width, or on a flick, whichever way it went', () => {
   for (const way of [-1, 1]) {
     assert.equal(R.swipe(way * 100, 0, 390), way);

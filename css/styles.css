@@ -1486,12 +1486,12 @@ button.wished {
   .big-disc { --tint: oklch(from var(--album) clamp(0.46, l, 0.7) c h); }
 }
 
-/* The next record rolls in over the old one. */
+/* The new record rolls in over the old one. */
 .big-disc { z-index: 2; }
 .big-disc[data-pick="now"] { z-index: 1; }
 .big-disc[data-pick="old"] { z-index: 0; }
 .big-disc.has-album { transition: none; } /* a color that fades would paint the whole disc each frame */
-/* The next record waits just past the side, already drawn. */
+/* The next record and the one before wait just past the side, already drawn. */
 .big-disc.waiting { left: calc(100% + 40px); }
 
 .big-roll, .big-light {
@@ -1596,11 +1596,10 @@ button.wished {
 }
 
 .big-notes { font-style: italic; }
-.big-words .big-hint { margin-top: 10px; font-size: 0.8rem; }
 
 /* On a very short screen only the title and artist fit. Details has the rest. */
 @container (max-height: 239px) {
-  .big-meta, .big-notes, .big-hint { display: none; }
+  .big-meta, .big-notes { display: none; }
   .big-words .big-title { -webkit-line-clamp: 3; }
 }
 

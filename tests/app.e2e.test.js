@@ -1150,7 +1150,7 @@ test('the next pick\'s cover loads ahead, and the 500px one shows while the 1200
     // share the connection with two others.
     await pickMedium(page, 'Vinyl');
     await page.selectOption('#random-format', 'Double LP');
-    await page.locator('#pick-cover .pick-art:not([data-pick]) img.shown[src$="/rg-kida/front-1200"]').waitFor({ state: 'attached' });
+    await page.locator('#pick-cover .pick-art[data-pick="next"] img.shown[src$="/rg-kida/front-1200"]').waitFor({ state: 'attached' });
     assert.equal(calls(500), 0);
     assert.equal(await page.locator('.pick-title').count(), 0, 'nothing is picked yet');
     await page.click('#spin-btn');
@@ -4034,10 +4034,11 @@ const shelfOf = (...titles) => ({
   })),
 });
 const picked = (page) => page.evaluate(() => (document.querySelector('.pick-title') || {}).textContent || null);
-// Settled: one record showing, and the next one drawn and waiting, or none when there's no other.
+// Settled: one record showing, and the next one drawn and waiting, or with 1 none, when there's no other.
 const atRest = (page, discs = 2) => page.waitForFunction((n) => {
   const all = [...document.querySelectorAll('.big-disc')];
-  return all.length === n && all.filter((disc) => disc.dataset.pick === 'now').length === 1 && all.filter((disc) => disc.classList.contains('waiting')).length === n - 1
+  const count = (pick) => all.filter((disc) => disc.dataset.pick === pick).length;
+  return count('now') === 1 && count('next') === n - 1 && !count('old') && all.filter((disc) => disc.classList.contains('waiting')).length === all.length - 1
     && !document.querySelector('.pick-area.dragging') && document.querySelector('.big-disc[data-pick="now"]').getAnimations().length === 0;
 }, discs);
 const discX = (page, which = '[data-pick="now"]') => page.locator(`.big-disc${which}`).evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e);
@@ -4071,7 +4072,7 @@ async function openRandom(browser, shelf, options = TOUCH_PHONE) {
   return app;
 }
 
-test('on Random a swipe either way picks another, a short drag rolls back, and a flick is enough', { skip: !chromium && 'playwright is not installed' }, async () => {
+test('on Random a swipe left picks another, a short drag rolls back, and a flick is enough', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
     const { context, page, errors } = await openRandom(browser, shelfOf('One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'));
@@ -4079,20 +4080,19 @@ test('on Random a swipe either way picks another, a short drag rolls back, and a
     await page.click('#spin-btn');
     await atRest(page);
     let last = await picked(page);
-    assert.match(await text(page, `${WORDS} .big-hint`), /^Swipe/);
     const buttons = await page.evaluate(() => ['.pick-box', '#spin-btn', '#random-details'].map((q) => document.querySelector(q).getBoundingClientRect().toJSON()));
 
     // The record follows the finger, with the next one coming in behind it, before anything is picked
-    for (const way of [-1, 1]) {
-      const from = [195 - way * 80, 600];
+    for (const y of [600, 640]) {
+      const from = [275, y];
       await touch.down(...from);
-      await touch.move(from, [from[0] + way * 130, 604]);
+      await touch.move(from, [from[0] - 130, y + 4]);
       await page.waitForTimeout(100);
       const x = await discX(page);
-      assert.ok(x * way > 110 && x * way <= 130, `the record is ${x}px along`);
-      const next = page.locator('.big-disc:not([data-pick])');
+      assert.ok(x < -110 && x >= -130, `the record is ${x}px along`);
+      const next = page.locator('.big-disc[data-pick="next"]');
       const box = await next.boundingBox();
-      assert.ok(way < 0 ? box.x < 390 - 100 : box.x + box.width > 100, 'the next one shows at the other side');
+      assert.ok(box.x < 390 - 100, 'the next one shows at the other side');
       assert.equal(await picked(page), last, 'nothing is picked yet');
       await touch.up();
       await page.waitForFunction((was) => document.querySelector('.pick-title').textContent !== was, last);
@@ -4100,11 +4100,10 @@ test('on Random a swipe either way picks another, a short drag rolls back, and a
       await atRest(page);
       assert.equal(await discX(page), 0);
       assert.equal(await text(page, `${WORDS} .big-title`), last, 'the record says what was picked');
-      assert.equal(await page.locator('.big-hint').count(), 0, 'no hint once you have swiped');
     }
 
     // Let go early, slowly: it rolls back, and the same record stays next
-    const nextTitle = () => page.locator('.big-words:not([data-pick]) .big-title').textContent();
+    const nextTitle = () => page.locator('.big-words[data-pick="next"] .big-title').textContent();
     const waiting = await nextTitle();
     await touch.swipe([250, 600], [190, 600], { rest: 120 });
     await atRest(page);
@@ -4147,16 +4146,11 @@ test('on Random a swipe either way picks another, a short drag rolls back, and a
     await atRest(page);
     for (let i = 1; i < seen.length; i++) assert.ok(!seen.slice(Math.max(0, i - 5), i).includes(seen[i]), `no repeats: ${seen}`);
     assert.equal(await text(page, `${WORDS} .big-title`), await picked(page));
-    assert.equal(await page.locator('.pick-art').count(), 2);
+    assert.equal(await page.locator('.pick-art').count(), 3, 'the pick, the next one and the one before');
     assert.deepEqual(await page.evaluate(() => ['.pick-box', '#spin-btn', '#random-details'].map((q) => document.querySelector(q).getBoundingClientRect().toJSON())), buttons, 'the box and its buttons never moved');
     assert.equal(await page.evaluate(() => location.hash), '#random', 'and none of it was a tap');
     await shot(page, '05c-random-swiped');
 
-    // The hint is gone for good on this device
-    await page.reload();
-    await atRest(page);
-    await page.click('#spin-btn');
-    assert.equal(await page.locator('.big-hint').count(), 0);
     assert.deepEqual(errors, []);
     await context.close();
   } finally {
@@ -4211,18 +4205,23 @@ test('on a PC you can drag Random\'s record, or press the arrow keys', { skip: !
     await atRest(page);
     assert.equal(await picked(page), last, 'a short drag rolls back');
 
-    for (const key of ['ArrowLeft', 'ArrowRight']) {
+    // Left picks another, and right goes back. Then left is the one you came from.
+    const picks = [last];
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowLeft']) {
       await page.locator('#spin-btn').focus();
       await page.keyboard.press(key);
       const now = await picked(page);
       assert.notEqual(now, last, key);
       last = now;
+      picks.push(now);
       // It rolls the way the key points
       await page.waitForTimeout(500);
       const x = await discX(page, '[data-pick="old"]');
       assert.ok(key === 'ArrowLeft' ? x < 0 : x > 0, `${key} rolls to ${x}`);
       await atRest(page);
     }
+    assert.equal(picks[2], picks[0]);
+    assert.equal(picks[3], picks[1]);
     // The menus keep their own keys, and so does every other page
     await page.locator('#random-artist').focus();
     await page.keyboard.press('ArrowRight');
@@ -4244,11 +4243,11 @@ test('Random\'s next record is chosen again when the filters, the switch or that
   try {
     const { context, page, errors } = await openRandom(browser, shelfOf('One', 'Two', 'CD Three', 'CD Four'));
     const touch = await finger(page);
-    const next = () => page.locator('.big-words:not([data-pick]) .big-title').textContent();
+    const next = () => page.locator('.big-words[data-pick="next"] .big-title').textContent();
     // Each filter's record is the one that comes in, and only the last one counts as picked
     for (const i of [0, 1, 2, 3]) {
       await page.selectOption('#random-artist', { label: `Artist ${i}` });
-      await page.waitForFunction((title) => (document.querySelector('.big-words:not([data-pick]) .big-title') || {}).textContent === title, ['One', 'Two', 'CD Three', 'CD Four'][i]);
+      await page.waitForFunction((title) => (document.querySelector('.big-words[data-pick="next"] .big-title') || {}).textContent === title, ['One', 'Two', 'CD Three', 'CD Four'][i]);
       assert.equal(await picked(page), null);
     }
     await touch.swipe([300, 600], [120, 600]);
@@ -4283,14 +4282,14 @@ test('Random\'s next record is chosen again when the filters, the switch or that
     await pickMedium(page, 'Vinyl');
     await atRest(page);
     assert.equal(await picked(page), null, 'the switch leaves the pick out');
-    await touch.swipe([100, 600], [290, 600]);
+    await touch.swipe([290, 600], [100, 600]);
     await atRest(page);
     assert.equal(await page.locator('.big-disc[data-pick="now"]').getAttribute('data-medium'), 'vinyl');
     await pickMedium(page, 'All');
     await atRest(page);
     const vinyl = await picked(page);
     await page.selectOption('#random-format', 'CD');
-    await touch.swipe([100, 600], [290, 600]);
+    await touch.swipe([290, 600], [100, 600]);
     await atRest(page);
     assert.match(await picked(page), /^CD/, `from ${vinyl} to a CD`);
     assert.equal(await page.locator(`${PICKED} .cd-tray`).count(), 1);
@@ -4307,6 +4306,140 @@ test('Random\'s next record is chosen again when the filters, the switch or that
     await touch.up();
     await atRest(page, 1);
     assert.equal(await picked(page), last);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('swiping right on Random goes back through the last three, and left comes forward again', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'Two', 'Three', 'Four', 'Five', 'Six', 'CD Seven', 'CD Eight'));
+    const touch = await finger(page);
+    const left = () => touch.swipe([300, 600], [120, 600]);
+    const right = () => touch.swipe([90, 600], [270, 600]);
+    // Both sides are drawn and waiting, or only the ones named.
+    const drawn = (...sides) => page.waitForFunction((want) => ['next', 'back'].every((side) => document.querySelectorAll(`.big-disc.waiting[data-pick="${side}"]`).length === Number(want.includes(side))), sides);
+    const go = async (swipe) => {
+      await swipe();
+      await atRest(page);
+      assert.equal(await text(page, `${WORDS} .big-title`), await picked(page));
+      return picked(page);
+    };
+    // Nothing before the first pick, or before the blank page: it gives a little and rolls back
+    const nothingBack = async () => {
+      const last = await picked(page);
+      await drawn('next');
+      await touch.down(90, 600);
+      await touch.move([90, 600], [300, 600]);
+      await page.waitForTimeout(80);
+      const x = await discX(page);
+      assert.ok(x > 10 && x < 50, `it gives ${x}px`);
+      await touch.up();
+      await atRest(page);
+      assert.equal(await discX(page), 0);
+      assert.equal(await picked(page), last);
+      assert.equal(await page.locator('#random-status').isHidden(), true);
+    };
+    await nothingBack();
+    const picks = [await go(left)];
+    await nothingBack();
+    for (let i = 0; i < 4; i++) picks.push(await go(left));
+
+    // One drag can show both sides: the one before on the left, then the next one on the right
+    await drawn('next', 'back');
+    const coming = (side) => page.locator(`.big-disc[data-pick="${side}"]:not(.waiting)`).count();
+    await touch.down(195, 600);
+    await touch.move([195, 600], [320, 600]);
+    await page.waitForTimeout(80);
+    assert.deepEqual([await coming('back'), await coming('next')], [1, 0]);
+    await touch.move([320, 600], [70, 600]);
+    await page.waitForTimeout(80);
+    assert.deepEqual([await coming('back'), await coming('next')], [0, 1]);
+    await touch.move([70, 600], [190, 600]);
+    await page.waitForTimeout(120);
+    await touch.up();
+    await atRest(page);
+    assert.equal(await picked(page), picks[4]);
+
+    // Three back and no more, and the same three forward, then a new one
+    for (const i of [3, 2, 1]) assert.equal(await go(right), picks[i]);
+    await nothingBack();
+    for (const i of [2, 3, 4]) assert.equal(await go(left), picks[i]);
+    picks.push(await go(left));
+    assert.ok(!picks.slice(0, 5).includes(picks[5]), `a new one: ${picks}`);
+
+    // Quick swipes, each before the last one has landed
+    for (const [swipe, i] of [[right, 4], [right, 3], [left, 4], [right, 3]]) {
+      await swipe();
+      assert.equal(await picked(page), picks[i]);
+    }
+    await atRest(page);
+
+    // The button picks a new one from there, and the ones ahead are gone
+    const last = await go(() => page.click('#spin-btn'));
+    assert.ok(!picks.slice(1).includes(last), `${last} is new after ${picks}`);
+    assert.equal(await go(right), picks[3]);
+    assert.equal(await go(left), last);
+
+    // Changing a filter does the same
+    await go(right);
+    await page.selectOption('#random-format', 'CD');
+    assert.match(await go(left), /^CD/);
+    assert.equal(await go(right), picks[3], 'the filters only choose new ones');
+
+    // Reloading the app forgets them
+    await page.reload();
+    await atRest(page);
+    await go(left);
+    await nothingBack();
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('going back on Random passes over records that are deleted or that the switch leaves out', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'CD Two', 'Three', 'Four', 'Five'));
+    // Picks these in order, with the artist filter
+    for (const i of [0, 1, 2, 3]) {
+      await page.selectOption('#random-artist', { label: `Artist ${i}` });
+      await page.click('#spin-btn');
+      await atRest(page, 1);
+    }
+    await page.selectOption('#random-artist', '');
+    await atRest(page);
+    const go = async (key, discs = 2) => {
+      await page.locator('#spin-btn').focus();
+      await page.keyboard.press(key);
+      await atRest(page, discs);
+      return picked(page);
+    };
+    assert.equal(await go('ArrowRight'), 'Three');
+    assert.equal(await go('ArrowLeft'), 'Four');
+    await page.evaluate(() => {
+      const kept = JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((r) => r.title !== 'Three');
+      localStorage.setItem('alexandria.records.v1', JSON.stringify(kept));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'alexandria.records.v1' }));
+    });
+    await page.waitForFunction(() => document.querySelector('.big-words[data-pick="back"] .big-title')?.textContent === 'CD Two');
+    assert.equal(await go('ArrowRight'), 'CD Two');
+    assert.equal(await page.locator(`${PICKED} .cd-tray`).count(), 1);
+    assert.equal(await go('ArrowLeft'), 'Four');
+    await pickMedium(page, 'Vinyl');
+    await atRest(page);
+    assert.equal(await go('ArrowRight'), 'One');
+    assert.equal(await go('ArrowLeft'), 'Four');
+    // The switch can hide the pick itself. Right then brings back the last one it still shows.
+    await pickMedium(page, 'CD');
+    await atRest(page);
+    assert.equal(await picked(page), null);
+    assert.equal(await go('ArrowRight', 1), 'CD Two');
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

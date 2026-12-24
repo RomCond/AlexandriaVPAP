@@ -1,6 +1,7 @@
 /*
  * What the Random page decides and works out, apart from the page itself:
  * - createPicker() chooses the next record ahead of time, so it can show while you drag.
+ * - createTrail() keeps the last few picks, to go back to.
  * - swipe() says whether letting go picks it, and finish() and glide() how it rolls there.
  * - look() says where everything is part of the way through.
  * - wordColors() keeps the title readable on any color of vinyl.
@@ -20,7 +21,7 @@
   /*
    * Chooses the next record before it's asked for. next(pool, filters) gives the same one until the
    * filters change, or the record is edited or no longer in the pool, and then chooses again. Only
-   * take(), when it's really picked, counts it among the last picks.
+   * take(), when it's really picked or gone back to, counts it among the last picks.
    */
   function createPicker(pickRandom) {
     let recent = [];
@@ -42,10 +43,60 @@
 
     function take(id) {
       recent = [...recent.filter((other) => other !== id), id].slice(-REMEMBER);
-      planned = null;
+      if (planned && planned.id === id) planned = null;
     }
 
     return { next, take };
+  }
+
+  // ---------- Going back ----------
+
+  const BACK = 3; // how many picks you can go back
+
+  /*
+   * The picks in the order they came, and which of them is showing. `step` is -1 for the pick before and
+   * 1 for the one after, once you've gone back. Picks that stands(id) says no to are passed over, and so
+   * is `now`, the pick on screen. When nothing is on screen, because the last pick was hidden or deleted
+   * and is back, that one counts as the pick before.
+   */
+  function createTrail() {
+    let ids = [];
+    let at = -1;
+
+    function find(step, now, stands) {
+      for (let i = step < 0 ? at : at + 1; i >= 0 && i < ids.length; i += step) {
+        if (ids[i] !== now && stands(ids[i])) return i;
+      }
+      return -1;
+    }
+
+    // The id of the pick there, or null.
+    function peek(step, now, stands) {
+      const i = find(step, now, stands);
+      return i < 0 ? null : ids[i];
+    }
+
+    // Goes to the pick peek() gives. False when there is none.
+    function go(step, now, stands) {
+      const i = find(step, now, stands);
+      if (i < 0) return false;
+      at = i;
+      return true;
+    }
+
+    // Forgets the picks after this one.
+    function cut() {
+      ids = ids.slice(0, at + 1);
+    }
+
+    // A new pick, after the one showing.
+    function add(id) {
+      cut();
+      ids = [...ids, id].slice(-(BACK + 1));
+      at = ids.length - 1;
+    }
+
+    return { peek, go, cut, add };
   }
 
   // ---------- Moving ----------
@@ -87,7 +138,7 @@
     return low * low * (3 - 2 * low);
   }
 
-  // With nothing else to pick, the record gives a little and holds.
+  // With nothing on that side to go to, the record gives a little and holds.
   const give = (x, width) => Math.sign(x) * width * 0.12 * (1 - Math.exp(-Math.abs(x) / (width * 0.4)));
 
   const part = (v, from, to) => Math.max(0, Math.min(1, (v - from) / (to - from)));
@@ -132,5 +183,5 @@
     return { ink, patch, cover: busy ? 0.95 : 0.8 };
   }
 
-  return { createPicker, swipe, finish, glide, give, look, wordColors, contrast };
+  return { createPicker, createTrail, swipe, finish, glide, give, look, wordColors, contrast };
 });

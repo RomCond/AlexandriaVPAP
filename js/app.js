@@ -1507,11 +1507,13 @@
   /*
    * The big record under the box, whose top half fills the rest of the screen. A pick is drawn as a
    * `sheet`: its disc and its words on the record area, and its cover in the box. The next record is
-   * chosen and drawn ahead of time, waiting out of view, so it can follow a finger in at once.
+   * chosen ahead of time. It and the one before are drawn and wait out of view, so either can follow a
+   * finger in at once. Going left shows the next one, and going right the one before.
    * js/random.js has the choosing and the movement. Only transforms and opacity move, and each disc is
    * one flat picture, so it stays smooth on a phone.
    */
   const picker = R.createPicker(S.pickRandom);
+  const trail = R.createTrail(); // kept while the app is open
   const ROLL_MS = 950;
   const FADE_MS = 300; // the whole change, with reduced motion
   const TURN_MS = 10000; // one turn of the record
@@ -1522,11 +1524,11 @@
 
   let pickId = null;
   let sheet = null; // what's showing: the pick, or the blank page before one
-  let nextSheet = null;
+  const beside = { next: null, back: null }; // the sheets that wait: the next record's, and the one before
   let leaving = null; // the old one, while it rolls away
   let rolling = []; // the animations under way
-  let drag = null; // { id, startX, startY, x, moving, times }
-  let waiting = null; // the timer that draws the next one
+  let drag = null; // { id, startX, startY, x, shown, side, moving, trail }
+  let waiting = null; // the timer that draws the ones beside it
   let outOfDate = false; // something changed while a record was moving
 
   const area = () => $('#pick-area');
@@ -1567,7 +1569,7 @@
     else refreshSheets();
   }
 
-  // Draws the pick again when something about it changed, and gets the next one ready.
+  // Draws the pick again when something about it changed, and gets the ones beside it ready.
   function refreshSheets() {
     outOfDate = false;
     const current = currentPick();
@@ -1580,41 +1582,60 @@
       }
       showSheet(sheet);
     }
-    getNextReady();
+    getSidesReady();
   }
 
-  // Drawing a disc takes a moment, so it waits until nothing else is going on.
-  function getNextReady() {
+  const sideOf = (way) => (way < 0 ? 'next' : 'back');
+
+  // The record on that side, or null. After going back, the next one is the pick you came from.
+  function recordAt(side) {
+    const id = trail.peek(side === 'next' ? 1 : -1, currentId(), inTrail);
+    if (id) return store.get(id);
+    return side === 'next' ? picker.next(poolNow(), filtersNow()) : null;
+  }
+  const currentId = () => (currentPick() || {}).id;
+  // Deleted records are passed over, and so are the ones the switch leaves out.
+  const inTrail = (id) => Boolean(store.get(id)) && shown([store.get(id)]).length > 0;
+
+  // Drawing a disc takes a moment, so it waits until nothing else is going on, and does one at a time.
+  function getSidesReady() {
     clearTimeout(waiting);
-    if (nextSheet && !nextStands()) dropNext();
-    if (!nextSheet) waiting = setTimeout(() => !drag && !rolling.length && currentView() === 'random' && ensureNext(), 150);
+    const missing = ['next', 'back'].filter((side) => {
+      const record = recordAt(side);
+      if (stands(side, record)) return false;
+      dropSide(side);
+      return record;
+    });
+    if (!missing.length) return;
+    waiting = setTimeout(() => {
+      if (drag || rolling.length || currentView() !== 'random') return;
+      ensureSide(missing[0]);
+      getSidesReady();
+    }, 150);
   }
 
-  function dropNext() {
-    if (nextSheet) removeSheet(nextSheet);
-    nextSheet = null;
+  function dropSide(side) {
+    if (beside[side]) removeSheet(beside[side]);
+    beside[side] = null;
   }
 
-  // Whether the record drawn as the next one is still the one to pick, and still looks like that.
-  function nextStands() {
-    const record = picker.next(poolNow(), filtersNow());
-    return Boolean(nextSheet && record && record.id === nextSheet.record.id && sheetKey(record) === nextSheet.key);
+  // Whether the record drawn on that side is still the one that belongs there, and still looks like that.
+  function stands(side, record = recordAt(side)) {
+    const made = beside[side];
+    return Boolean(made && record && record.id === made.record.id && sheetKey(record) === made.key);
   }
 
-  // The next record's sheet, drawn now if it isn't yet. Null when there's nothing else to pick.
-  function ensureNext() {
-    clearTimeout(waiting);
-    if (nextStands()) return nextSheet;
-    dropNext();
-    const record = picker.next(poolNow(), filtersNow());
+  // That side's sheet, drawn now if it isn't yet. Null when there's no record to show there.
+  function ensureSide(side) {
+    const record = recordAt(side);
+    if (stands(side, record)) return beside[side];
+    dropSide(side);
     if (!record) return null;
-    nextSheet = drawSheet(record);
-    nextSheet.disc.classList.add('waiting');
-    for (const part of [nextSheet.words, nextSheet.patch, nextSheet.cover]) part.style.opacity = 0;
-    nextSheet.spin.pause();
-    area().append(nextSheet.disc, nextSheet.words);
-    $('#pick-cover').append(nextSheet.cover);
-    return nextSheet;
+    const made = drawSheet(record);
+    putAway(made, side);
+    area().append(made.disc, made.words);
+    $('#pick-cover').append(made.cover);
+    return made;
   }
 
   // ---------- Random: drawing a pick ----------
@@ -1697,8 +1718,6 @@
   }
 
   function pickWords(record) {
-    const hint = store.getPref('swipedRandom', false) ? null
-      : h('p', { class: 'big-hint' }, window.matchMedia('(pointer: coarse)').matches ? 'Swipe the record to pick another' : 'Drag the record to pick another');
     if (!record) return [h('p', { class: 'big-title' }, "Can't decide?"), h('p', { class: 'big-artist' }, 'Let your shelf choose.')];
     const size = record.title.length > 34 ? ' long' : record.title.length > 14 ? ' medium' : '';
     return [
@@ -1706,9 +1725,8 @@
       h('p', { class: `big-title${size}` }, record.title),
       h('p', { class: 'big-artist' }, record.artist),
       h('p', { class: 'big-meta' }, meta(record.year, formatText(record))),
-      record.notes ? h('p', { class: 'big-notes' }, record.notes) : null,
-      hint,
-    ].filter(Boolean);
+      ...(record.notes ? [h('p', { class: 'big-notes' }, record.notes)] : []),
+    ];
   }
 
   // The words' color and the patch behind them, for a disc of this color.
@@ -1781,12 +1799,18 @@
 
   // ---------- Random: picking another ----------
 
-  // The button and the arrow keys. way is -1 to roll left, 1 to roll right.
-  function pickAnother(way = -1) {
+  // The button always picks a new one, also after going back.
+  function pickAnother() {
+    trail.cut();
+    rollTo(-1);
+  }
+
+  // The button and the arrow keys. way is -1 to roll left, to the next record, and 1 to roll right, to the
+  // one before.
+  function rollTo(way) {
     endMove();
-    const next = ensureNext();
-    if (!next) {
-      sayNoOther();
+    if (!ensureSide(sideOf(way))) {
+      if (way < 0) sayNoOther();
       nudge(way);
       return;
     }
@@ -1805,32 +1829,36 @@
   const reach = () => (area().clientWidth + area().clientHeight * 2) / 2;
 
   /*
-   * Makes the next record the pick, and rolls it in from where the finger left it, or from the side.
+   * Makes the record on that side the pick, and rolls it in from where the finger left it, or from the side.
    * `at` gives the place at each share of the time, in pixels, or `ease` the share of the way.
    */
   function rollOver(way, { from, ms, far, at, ease }) {
-    const next = nextSheet;
-    picker.take(next.record.id);
-    pickId = next.record.id;
-    leaving = sheet;
+    const next = beside[sideOf(way)];
+    const { id } = next.record;
+    if (!trail.go(-way, currentId(), inTrail)) trail.add(id);
+    picker.take(id);
+    pickId = id;
+    leaving = { sheet, side: sideOf(-way) };
     sheet = next;
-    nextSheet = null;
+    beside[sideOf(way)] = null;
+    dropSide(sideOf(-way)); // the old one goes there
     setStatus('#random-status', '');
     $('#spin-btn').textContent = 'Pick another';
     $('#random-details').disabled = false;
     sayPick(currentPick());
-    for (const part of [leaving.disc, leaving.cover, leaving.words]) part.dataset.pick = 'old';
+    const old = leaving.sheet;
+    for (const part of [old.disc, old.cover, old.words]) part.dataset.pick = 'old';
     showSheet(next);
     if (stillness.matches) {
       const fade = (parts, frames) => parts.map((part) => part.animate(frames, { duration: FADE_MS, fill: 'both' }));
       rolling = [
         ...fade([next.disc, next.cover, next.words], [{ opacity: 0 }, { opacity: 1 }]),
-        ...fade([leaving.cover, leaving.words], [{ opacity: 1 }, { opacity: 0 }]),
+        ...fade([old.cover, old.words], [{ opacity: 1 }, { opacity: 0 }]),
       ];
     } else {
       next.spin.play();
       const place = at || ((t) => from + (way * far - from) * ease(t));
-      play(leaving, next, stepsOf(ms, place, way, far), ms);
+      play(old, next, stepsOf(ms, place, way, far), ms);
       openCase(next, ms);
     }
     whenOver(rolling[0]);
@@ -1842,11 +1870,11 @@
     const { ms, at } = R.finish(x, 0, speed);
     const way = Math.sign(x);
     if (!ms || stillness.matches) return endMove();
-    play(sheet, nextSheet, stepsOf(ms, at, way, far), ms);
+    play(sheet, beside[sideOf(way)], stepsOf(ms, at, way, far), ms);
     whenOver(rolling[0]);
   }
 
-  // A little way and back, when there's nothing else to pick.
+  // A little way and back, when there's nothing on that side.
   function nudge(way) {
     if (stillness.matches || !sheet) return;
     const most = way * Math.min(36, area().clientWidth * 0.08);
@@ -1898,42 +1926,62 @@
       rolling.forEach((animation) => animation.cancel());
       rolling = [];
     }
-    if (leaving) removeSheet(leaving);
-    leaving = null;
+    if (leaving) {
+      // The old one stays drawn, one swipe away.
+      if (leaving.sheet.record) putAway(leaving.sheet, leaving.side);
+      else removeSheet(leaving.sheet);
+      leaving = null;
+    }
     if (drag) {
       drag = null;
       area().classList.remove('dragging');
     }
     if (!sheet) return;
     showSheet(sheet);
-    if (nextSheet) putAway(nextSheet);
+    for (const side of ['next', 'back']) if (beside[side]) putAway(beside[side], side);
     if (currentView() !== 'random') return;
     if (outOfDate) refreshSheets();
-    else getNextReady();
+    else getSidesReady();
   }
 
-  function putAway(made) {
+  // Out of view on that side, ready to come in.
+  function putAway(made, side) {
+    beside[side] = made;
+    for (const part of [made.disc, made.cover, made.words]) part.dataset.pick = side;
     made.disc.classList.add('waiting');
     made.disc.style.transform = made.roll.style.transform = made.cover.style.transform = '';
     for (const part of [made.words, made.patch, made.cover]) part.style.opacity = 0;
     made.spin.pause();
+    // A CD goes back in its case.
+    if (made.lid) for (const part of [made.lid, made.inside]) part.getAnimations().forEach((animation) => animation.cancel());
   }
 
   // ---------- Random: swiping ----------
 
-  // Shows both records `x` pixels along, under the finger.
+  // Shows both records `x` pixels along, under the finger. Past the middle, the other side's comes in.
   function dragTo(x) {
-    drag.shown = nextSheet ? Math.max(-reach(), Math.min(reach(), x)) : R.give(x, area().clientWidth);
+    const side = x ? sideOf(x) : drag.side || 'next';
+    if (side !== drag.side) {
+      if (beside[drag.side]) putAway(beside[drag.side], drag.side);
+      drag.side = side;
+      const made = ensureSide(side);
+      if (made) {
+        made.disc.classList.remove('waiting');
+        if (!stillness.matches) made.spin.play();
+      }
+    }
+    const coming = beside[side];
+    drag.shown = coming ? Math.max(-reach(), Math.min(reach(), x)) : R.give(x, area().clientWidth);
     if (stillness.matches) return;
-    const step = R.look(drag.shown || 0.01, reach(), area().clientHeight);
-    for (const [made, side] of [[sheet, 'old'], [nextSheet, 'next']]) {
+    const step = R.look(drag.shown || (side === 'next' ? -0.01 : 0.01), reach(), area().clientHeight);
+    for (const [made, part] of [[sheet, 'old'], [coming, 'next']]) {
       if (!made) continue;
-      made.disc.style.transform = shift(step[side].x);
-      made.roll.style.transform = turned(step[side].turn);
-      made.cover.style.transform = shift(step[side].cover * SLIDE);
+      made.disc.style.transform = shift(step[part].x);
+      made.roll.style.transform = turned(step[part].turn);
+      made.cover.style.transform = shift(step[part].cover * SLIDE);
       made.cover.style.opacity = 1;
-      made.words.style.opacity = step[side].words;
-      made.patch.style.opacity = step[side].patch;
+      made.words.style.opacity = step[part].words;
+      made.patch.style.opacity = step[part].patch;
     }
   }
 
@@ -1942,7 +1990,7 @@
     if (!event.isPrimary || event.button !== 0) return;
     const width = document.documentElement.clientWidth;
     if (event.pointerType !== 'mouse' && (event.clientX < SCREEN_EDGE || event.clientX > width - SCREEN_EDGE)) return;
-    drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: 0, shown: 0, moving: false, trail: [] };
+    drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: 0, shown: 0, side: null, moving: false, trail: [] };
   }
 
   const START = 8; // pixels before it counts as a swipe
@@ -1963,10 +2011,6 @@
       drag.startX += Math.sign(dx) * START; // so it doesn't jump as it starts
       area().setPointerCapture(drag.id);
       area().classList.add('dragging');
-      if (ensureNext()) {
-        nextSheet.disc.classList.remove('waiting');
-        if (!stillness.matches) nextSheet.spin.play();
-      }
     }
     drag.x = event.clientX - drag.startX;
     drag.trail.push([event.timeStamp, drag.x]);
@@ -1998,29 +2042,25 @@
     const speed = finished ? speedOf(done, now) : 0;
     drag = null;
     area().classList.remove('dragging');
-    // The next record may have been edited or deleted since the finger went down.
-    const way = finished && nextStands() ? R.swipe(done.x, speed, area().clientWidth) : 0;
-    if (!way) {
-      if (finished && !nextSheet && R.swipe(done.x, speed, area().clientWidth)) sayNoOther();
-      rollBack(x, nextSheet ? speed : 0);
+    const way = finished ? R.swipe(done.x, speed, area().clientWidth) : 0;
+    // The record coming in may have been edited or deleted since the finger went down.
+    if (!way || !stands(done.side)) {
+      if (way < 0 && !beside.next) sayNoOther();
+      rollBack(x, beside[done.side] ? speed : 0);
       return;
-    }
-    if (!store.getPref('swipedRandom', false)) {
-      store.setPref('swipedRandom', true);
-      for (const made of [sheet, nextSheet]) made.words.querySelectorAll('.big-hint').forEach((hint) => hint.remove());
     }
     const { ms, at } = R.finish(x, way * reach(), speed);
     rollOver(way, { from: x, ms: Math.max(ms, 16), far: reach(), at });
   }
 
-  // Left and right pick another too, unless a menu, a field or a window has the keyboard.
+  // Left picks another and right goes back, as swiping does, unless a menu, a field or a window has the keyboard.
   function onRandomKey(event) {
     const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!way || currentView() !== 'random' || event.defaultPrevented || event.repeat) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.target.closest('select, input, textarea, [contenteditable]') || document.querySelector('dialog[open]')) return;
     event.preventDefault();
-    pickAnother(way);
+    rollTo(way);
   }
 
   // ---------- Record page ----------
@@ -4264,6 +4304,7 @@
   for (const id of ['#random-format', '#random-artist']) {
     $(id).addEventListener('change', () => {
       setStatus('#random-status', '');
+      trail.cut(); // from here on, the next record is one the filters let through
       endMove();
     });
   }

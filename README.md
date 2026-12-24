@@ -11,7 +11,7 @@ The app used to be called Record Catalog.
 - **Import a list.** If your records are already in a note or a spreadsheet, tap **Import** on the Collection page and paste the list or choose the file. The app then looks each record up on MusicBrainz in the background. See [Importing records](#importing-records).
 - **Browse the collection.** The buttons next to the search box switch between covers, three across on a phone, and a slim list. The app remembers your choice. Records are grouped under the first letter of the artist's name, ignoring a leading "The". On a list of more than 20 records sorted by artist or title, a strip of letters shows on the right side. Tap a letter, or slide a finger along the strip, to jump to it. **Filter** opens the format filter and the sort order: artist, recently added, year (grouped by decade), genre or title. Sorted by genre, records group under their genre and sort by artist within it. See [Genres](#genres). Tap a record to open its page.
 - **Look at a record.** Each record has its own page, with the sleeve and the record pulled out in its vinyl's color, or a CD's case with the disc out, the tracklist, credits, photos and links. See [Record pages](#record-pages).
-- **Pick one at random.** You can limit the pick to a format or an artist. The app avoids repeating any of your last five picks. A big record in the pick's vinyl color, or its CD, turns on the lower half of the screen. Tap **Pick another**, or swipe the record. See [The Random page](#the-random-page).
+- **Pick one at random.** You can limit the pick to a format or an artist. The app avoids repeating any of your last five picks. A big record in the pick's vinyl color, or its CD, turns on the lower half of the screen. Tap **Pick another** or swipe left for the next one, and swipe right to go back. See [The Random page](#the-random-page).
 - **Show the vinyl's color.** Pick your pressing from the album's vinyl pressings on MusicBrainz, or pick the color yourself. See [Vinyl colors and pressings](#vinyl-colors-and-pressings). For a whole collection, **Find colored pressings** lists only the albums that came out in color, and **Scan my shelf** sets each record's pressing from its barcode. See [Finding colored pressings](#finding-colored-pressings) and [Scan my shelf](#scan-my-shelf).
 - **See what you're missing.** Pick an artist, and the app compares their discography with your collection. It lists what you have and what you're missing, and **Copy list** puts the missing titles on your clipboard to take to the record store. Tap **Got it** when you find one, or **Wishlist** to save it for later. See [How the missing list works](#how-the-missing-list-works).
 - **See your shelf at a glance.** The Stats tab draws your collection as a colored record, or a silver disc for CDs, split by genre, artist or decade. See [Stats](#stats).
@@ -160,10 +160,10 @@ The box on top has the format and artist filters, the pick's cover, **Pick anoth
 There are three ways to pick another:
 
 - Tap **Pick another**. The old record rolls off to the left, and the new one rolls in from the right.
-- Swipe the record left or right, or drag it with a mouse. It follows your finger, with the next one coming in behind it. Let go past about a quarter of the screen's width, or flick it, and the next one is picked. Let go sooner and it rolls back. Swiping up and down still scrolls the page, and swipes that start at the very edge of the screen are left to the phone.
-- Press the left or right arrow key.
+- Swipe the record left, or drag it with a mouse. It follows your finger, with the next one coming in behind it. Let go past about a quarter of the screen's width, or flick it, and the next one is picked. Let go sooner and it rolls back. Swiping up and down still scrolls the page, and swipes that start at the very edge of the screen are left to the phone.
+- Press the left arrow key.
 
-A line under the title says you can swipe, until the first time you do on that device.
+To go back to the record before, swipe right or press the right arrow key. You can go back through the last three. From there, swiping left or the left arrow key goes forward through the same records again, and then picks a new one. **Pick another** always picks a new one. So does swiping left once you change a filter. Going back passes over records you've deleted and ones the switch leaves out, but not ones the filters leave out. With nothing to go back to, the record moves a little and rolls back. The app forgets the last three when you close or reload it.
 
 The app chooses the next record ahead of time and loads its cover, its pressing's colors and a CD's photo, so it's there when you swipe. It chooses again if you change a filter or the switch, or edit or delete that record, and a record you never saw doesn't count among the last five picks. When only one record matches, it moves a little and rolls back.
 
@@ -253,7 +253,7 @@ index.html            page markup for every view
 css/styles.css        styles, light and dark
 js/vinyl.js           a disc's look: vinyl color from pressing notes, the label from a disc photo
 js/cd.js              a CD's case, and how it opens
-js/random.js          choosing the next random pick, and how records roll and follow a finger
+js/random.js          choosing the next random pick, going back, and how records roll and follow a finger
 js/store.js           records, backups, caching, and the matching logic
 js/stats.js           groups the collection by genre, artist or decade for the Stats tab
 js/xlsx.js            reads the sheets of an Excel file
