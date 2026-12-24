@@ -396,13 +396,14 @@
 
   // ---------- Navigation ----------
 
-  const VIEWS = ['collection', 'add', 'random', 'discography', 'stats', 'record', 'colors'];
+  const VIEWS = ['collection', 'add', 'random', 'discography', 'stats', 'record', 'colors', 'shared'];
 
   // #wishlist is the Collection tab showing the wishlist instead of your records. #record/<id> is a
-  // record's own page.
+  // record's own page, and #shared/<id> is a share link.
   function currentRoute() {
     const route = location.hash.slice(1);
     if (route.startsWith('record/')) return 'record';
+    if (route.startsWith('shared/')) return 'shared';
     return route === 'wishlist' || VIEWS.includes(route) ? route : 'collection';
   }
 
@@ -458,6 +459,7 @@
     if (view === 'stats') renderStats();
     if (view === 'record') renderRecordPage(true);
     if (view === 'colors') openColorFinder();
+    if (view === 'shared') openShared();
     window.scrollTo(0, scrollSpots.get(currentEntry) || 0);
   }
 
@@ -2286,15 +2288,17 @@
     return detail.caseArt;
   }
 
+  // A vinyl color someone picked, in words, like "Blue marbled".
+  function pickedVinyl({ color, pattern }) {
+    const swatch = SWATCHES.find(([, hex]) => hex === color);
+    return `${swatch ? swatch[0] : color}${pattern === 'solid' ? '' : ` ${(PATTERN_NAMES[pattern] || '').toLowerCase()}`}`;
+  }
+
   // The vinyl as you'd describe it: the pressing's note, like "Blue marbled", or the color you picked.
   function vinylText(record) {
     const look = V.discLook(record);
     const pressing = V.pressingOf(record);
-    if (look.vinyl.source === 'manual') {
-      const swatch = SWATCHES.find(([, hex]) => hex === look.vinyl.color);
-      const pattern = look.vinyl.pattern === 'solid' ? '' : ` ${(PATTERN_NAMES[look.vinyl.pattern] || '').toLowerCase()}`;
-      return `${swatch ? swatch[0] : look.vinyl.color}${pattern}, your choice`;
-    }
+    if (look.vinyl.source === 'manual') return `${pickedVinyl(look.vinyl)}, your choice`;
     if (look.vinyl.source === 'pressing' && pressing && pressing.note) return pressing.note;
     return 'Black';
   }
@@ -3270,6 +3274,7 @@
     domainNotAuthorized: () => "Firebase doesn't allow sign-in from this site's address yet. Add it to the authorized domains in the Firebase console.",
     googleSignInOff: () => "Google sign-in isn't turned on in the Firebase console yet.",
     popupBlocked: () => 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
+    shareTooBig: () => 'These lists are too big for one link. Try sharing only one of them.',
     failed: (message) => `Sync didn't work. ${message}`.trim(),
   };
 
@@ -3477,6 +3482,228 @@
     confirmingSync = null;
     renderSync();
     $('#sync-dialog').showModal();
+  }
+
+  // ---------- Sharing ----------
+
+  const sharing = Alexandria.share.startSharing(store, sync);
+  const SHARE_LISTS = Alexandria.share.LISTS;
+  const shareSwitch = (list) => $(`#share-${list}`);
+  const shareUrl = (id) => `${location.origin}${location.pathname}#shared/${id}`;
+
+  // Which of the two steps that stop the link working waits for a second tap: 'renew', 'stop' or null.
+  let confirmingShare = null;
+
+  // Why the link can't be made yet, as the dialog's text and the button that helps, or null when it can.
+  function shareBlocked() {
+    const { phase, user, access } = sync.state;
+    if (phase === 'starting') return { text: 'Starting…' };
+    if (phase === 'unavailable') return { text: "Sharing couldn't start. Check your connection and reload the page." };
+    if (!user) return { text: 'Sign in to make a private link to your wishlist or collection.', label: 'Sign in with Google', run: () => sync.signIn() };
+    if (access === null) return phase === 'idle' ? { text: "Couldn't check your access.", label: 'Try again', run: () => sync.syncNow() } : { text: 'Checking your access…' };
+    if (access !== 'owner' && access !== 'approved') {
+      return { text: "To share, you need this site's owner to let you sync first.", label: 'Open sync', run: () => {
+        $('#share-dialog').close();
+        openSync();
+      } };
+    }
+    if (sharing.state.status === 'off') {
+      return { text: access === 'owner'
+        ? 'Sharing needs new access rules in Firebase. "Turn on sharing" in docs/firebase-setup.md has the steps. Then try again.'
+        : "Sharing isn't turned on for this site yet.",
+      label: 'Try again', run: () => sharing.check() };
+    }
+    if (sharing.state.status === 'unknown') return sharing.state.problem ? { text: "Couldn't check for your link.", label: 'Try again', run: () => sharing.check() } : { text: 'Looking for your link…' };
+    return null;
+  }
+
+  function shareActions(share, busy) {
+    const button = (text, className, id, onclick) => h('button', { type: 'button', class: className, id, disabled: busy, onclick }, text);
+    const confirm = (step) => {
+      confirmingShare = step;
+      renderShare();
+    };
+    if (confirmingShare) {
+      const renewing = confirmingShare === 'renew';
+      const go = () => {
+        const step = confirmingShare;
+        confirmingShare = null;
+        sharing[step]();
+      };
+      return [
+        h('span', { class: 'small' }, renewing ? 'The link you have sent stops working. Make a new one?' : 'The link stops working for everyone. Stop sharing?'),
+        button(renewing ? 'Make a new link' : 'Stop sharing', 'small danger', 'share-confirm', go),
+        button('Cancel', 'small link', 'share-cancel', () => confirm(null)),
+      ];
+    }
+    return [
+      h('a', { class: 'button small', id: 'share-open', href: `#shared/${share.id}`, onclick: () => $('#share-dialog').close() }, 'See what they see'),
+      button('New link', 'small link', 'share-renew', () => confirm('renew')),
+      button('Stop sharing', 'small link danger', 'share-stop', () => confirm('stop')),
+    ];
+  }
+
+  // The dialog's fields stay in the page and only change here, so a sync while you type loses nothing.
+  function renderShare() {
+    $('#share-btn').hidden = sync.state.phase === 'off';
+    const dialog = $('#share-dialog');
+    if (!dialog.open) return;
+    const blocked = shareBlocked();
+    const { share, busy, problem } = sharing.state;
+    const shownProblem = blocked && !sync.state.user ? sync.state.problem : problem;
+    $('#share-problem').hidden = !shownProblem;
+    $('#share-problem').textContent = shownProblem ? SYNC_PROBLEMS[shownProblem.kind](shownProblem.message) : '';
+    $('#share-controls').hidden = Boolean(blocked);
+    $('#share-connect').hidden = !(blocked && blocked.label);
+    if (blocked) {
+      $('#share-text').textContent = blocked.text;
+      $('#share-connect').textContent = blocked.label || '';
+      $('#share-connect').onclick = blocked.run || null;
+      return;
+    }
+    $('#share-text').textContent = !share ? 'Make a private link to send to family and friends.'
+      : sync.state.paused ? "Your link is on. Sync is paused, so it won't show new changes until sync resumes."
+        : 'Your link is on. It shows changes after each sync.';
+    $('#share-link-row').hidden = !share;
+    $('#share-make').hidden = Boolean(share);
+    $('#share-make').disabled = busy || !SHARE_LISTS.some((list) => shareSwitch(list).checked);
+    $('#share-actions').hidden = !share;
+    for (const list of SHARE_LISTS) {
+      const input = shareSwitch(list);
+      if (share && !busy) input.checked = share[list];
+      // The last list on is turned off with Stop sharing.
+      input.disabled = busy || Boolean(share && share[list] && !SHARE_LISTS.some((other) => other !== list && share[other]));
+    }
+    if (!share) return;
+    $('#share-link').value = shareUrl(share.id);
+    $('#share-send').textContent = navigator.share ? 'Send link' : 'Copy link';
+    if (document.activeElement !== $('#share-name') && !busy) $('#share-name').value = share.name;
+    const focused = $('#share-actions').contains(document.activeElement);
+    $('#share-actions').replaceChildren(...shareActions(share, busy));
+    if (focused) $('#share-actions').querySelector('button, a').focus();
+  }
+
+  function openShare() {
+    confirmingShare = null;
+    $('#share-dialog').showModal();
+    renderShare();
+    sharing.check();
+  }
+
+  async function sendShareLink() {
+    const { share } = sharing.state;
+    const url = shareUrl(share.id);
+    if (!navigator.share) {
+      copyText(url, 'Copied your link');
+      return;
+    }
+    try {
+      await navigator.share({ title: sharedTitle(share.name, SHARE_LISTS.filter((list) => share[list])), url });
+    } catch (e) {
+      if (e.name !== 'AbortError') copyText(url, 'Copied your link'); // closing the share menu isn't a problem
+    }
+  }
+
+  // Enter in the name box submits too. With a link already made, leaving the box saves the name.
+  function onShareSubmit(event) {
+    if (event.submitter === $('#share-close')) return;
+    event.preventDefault();
+    if (sharing.state.share || $('#share-make').disabled) return;
+    sharing.start({ name: $('#share-name').value, wishlist: shareSwitch('wishlist').checked, collection: shareSwitch('collection').checked });
+  }
+
+  function onShareChange(patch) {
+    if (sharing.state.share) sharing.change(patch);
+    else renderShare();
+  }
+
+  // ---- The page a link opens ----
+
+  // The link on screen: { id, status, name, updatedAt, lists, list }, where status is loading, ready,
+  // gone, off or failed, lists has the records of each list it shows, and list is the one picked.
+  let shared = null;
+
+  const SHARED_STATUS = {
+    loading: 'Loading…',
+    gone: "This link doesn't work. It may have been turned off or replaced, so ask for a new one.",
+    off: 'Sharing is turned off on this site.',
+    failed: "Couldn't load this list. Check your connection and try again.",
+  };
+
+  // "Ana's wishlist", or "Shared wishlist" when no name was given.
+  const sharedTitle = (name, lists) => `${name ? `${name}'s` : 'Shared'} ${lists.length > 1 ? 'records' : lists[0] || 'list'}`;
+
+  async function openShared() {
+    const id = location.hash.slice('#shared/'.length);
+    if (shared && shared.id === id && shared.status === 'ready') {
+      renderShared();
+      return;
+    }
+    const mine = { id, status: 'loading', name: '', updatedAt: null, lists: {}, list: null };
+    shared = mine;
+    $('#shared-filter').value = '';
+    renderShared();
+    try {
+      const service = Alexandria.share.LINK_ID.test(id) ? await sync.ready : undefined;
+      const share = service ? await service.readShared(id) : null;
+      if (share) {
+        for (const list of SHARE_LISTS) {
+          const records = Alexandria.share.readList(share[list]);
+          if (records) mine.lists[list] = records.sort(SORTS.artist);
+        }
+        Object.assign(mine, { name: String(share.name || ''), updatedAt: share.updatedAt, list: SHARE_LISTS.find((list) => mine.lists[list]) || null });
+      }
+      mine.status = share ? 'ready' : service === null ? 'off' : 'gone';
+    } catch (error) {
+      mine.status = error && error.code === 'permission-denied' ? 'gone' : 'failed';
+    }
+    if (shared === mine) renderShared();
+  }
+
+  // The color or pressing to look for, in words, when one was picked. A color with no name of its own
+  // would only show as a code like #1d4ed8, which means nothing to someone in a record store.
+  function sharedVinyl(record) {
+    if (S.mediumOf(record) === 'cd') return null;
+    const { vinyl } = V.discLook(record);
+    const pressing = V.pressingOf(record);
+    if (vinyl.source === 'manual') return SWATCHES.some(([, hex]) => hex === vinyl.color) ? pickedVinyl(vinyl) : 'colored vinyl';
+    return pressing && pressing.note ? pressing.note : null;
+  }
+
+  const discogsUrl = (record) => `https://www.discogs.com/search/?type=all&q=${encodeURIComponent(`${record.artist} ${record.title}`)}`;
+
+  function sharedRow(record, wanted) {
+    return h('li', { class: 'wish' },
+      h('div', { class: 'record' },
+        cover(record, 'sm'),
+        h('span', { class: 'record-text' },
+          h('span', { class: 'record-title' }, record.title),
+          h('span', { class: 'record-meta' }, meta(record.artist, record.year, record.format, sharedVinyl(record))))),
+      wanted ? h('a', { class: 'button small', href: discogsUrl(record), target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Find ${record.title} on Discogs` }, 'Find it') : null);
+  }
+
+  function renderShared() {
+    const { status, name, lists, list, updatedAt } = shared;
+    const ready = status === 'ready';
+    const has = SHARE_LISTS.filter((each) => lists[each]);
+    $('#shared-heading').textContent = ready ? sharedTitle(name, has) : 'Shared list';
+    setStatus('#shared-status', SHARED_STATUS[status]);
+    $('#shared-retry').hidden = status !== 'failed';
+    $('#shared-lists').hidden = !ready || !list;
+    if (!ready || !list) return;
+    $('#shared-switch').hidden = has.length < 2;
+    for (const button of $('#shared-switch').children) {
+      button.setAttribute('aria-pressed', String(button.dataset.list === list));
+      button.querySelector('.count').textContent = shown(lists[button.dataset.list] || []).length;
+    }
+    const all = shown(lists[list]);
+    const query = S.fold($('#shared-filter').value.trim());
+    const matching = all.filter((record) => S.fold(`${record.artist} ${record.title} ${record.year || ''}`).includes(query));
+    $('#shared-tools').hidden = !all.length;
+    $('#shared-summary').textContent = meta(
+      !all.length ? 'Nothing here yet' : matching.length === all.length ? countOf(all) : `Showing ${matching.length} of ${countOf(all)}`,
+      updatedAt && `updated ${ago(Date.parse(updatedAt))}`);
+    $('#shared-list').replaceChildren(...matching.map((record) => sharedRow(record, list === 'wishlist')));
   }
 
   // ---------- Importing ----------
@@ -4340,6 +4567,7 @@
     if (currentView() === 'discography') renderDiscoArtists();
     if (currentView() === 'record') renderRecordPage();
     if (currentView() === 'stats') renderStats();
+    if (currentView() === 'shared' && shared) renderShared();
   }
 
   store.onChange(() => {
@@ -4358,6 +4586,23 @@
 
   $('#sync-button').addEventListener('click', openSync);
   sync.onChange(renderSync);
+
+  $('#share-btn').addEventListener('click', openShare);
+  $('#share-send').addEventListener('click', sendShareLink);
+  $('#share-form').addEventListener('submit', onShareSubmit);
+  $('#share-name').addEventListener('change', (e) => onShareChange({ name: e.target.value }));
+  for (const list of SHARE_LISTS) shareSwitch(list).addEventListener('change', (e) => onShareChange({ [list]: e.target.checked }));
+  $('#shared-filter').addEventListener('input', renderShared);
+  $('#shared-retry').addEventListener('click', openShared);
+  for (const button of $('#shared-switch').children) {
+    button.addEventListener('click', () => {
+      shared.list = button.dataset.list;
+      renderShared();
+    });
+  }
+  sync.onChange(renderShare);
+  sharing.onChange(renderShare);
+  renderShare();
   window.addEventListener('storage', () => store.reload());
   window.addEventListener('hashchange', showView);
   renderSync();

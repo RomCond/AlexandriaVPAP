@@ -16,6 +16,7 @@ The app used to be called Record Catalog.
 - **See what you're missing.** Pick an artist, and the app compares their discography with your collection. It lists what you have and what you're missing, and **Copy list** puts the missing titles on your clipboard to take to the record store. Tap **Got it** when you find one, or **Wishlist** to save it for later. See [How the missing list works](#how-the-missing-list-works).
 - **See your shelf at a glance.** The Stats tab draws your collection as a colored record, or a silver disc for CDs, split by genre, artist or decade. See [Stats](#stats).
 - **Keep a wishlist.** Put records on it from a search on Add, by hand, or from an artist's discography. The Collection tab switches between your records and your wishlist. Tap **Got it** on a wishlist record to move it into your collection, or tap its cover or title to open its page, where you can remove it. Adding a record any other way also takes it off the wishlist.
+- **Share your lists.** Send a private link to your wishlist, your collection or both, and whoever has it can see them without an account. See [Sharing](#sharing).
 - **Sync between devices.** With a Firebase project set up, you sign in with Google and the same collection shows on your phone and your computer. The owner can pause sync for everyone. See [Sync between devices](#sync-between-devices).
 
 On a phone, the five tabs are a bar along the bottom of the screen. On a wider screen, they sit in the header.
@@ -62,7 +63,7 @@ npm run test:rules   # the access rules, in Firebase's emulator
 
 The browser tests need Playwright (`npm install`, then `npx playwright install chromium`). They answer MusicBrainz and Discogs calls with fixed sample data, so they run offline and give the same result every time. Chromium on Linux has no barcode reader of its own, so the scanning tests stand in for one, and a barcode drawn on a canvas stands in for the camera. The fallback reader tests answer jsDelivr from the `barcode-detector` package that `npm install` puts in `node_modules`, and are skipped without it. Set `SCREENSHOT_DIR=some/folder` to save screenshots of each view.
 
-The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with a test account standing in for your id, and run the app's own Firebase calls through a request, an approval, a removal, and pausing and resuming sync.
+The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with the sharing section from `docs/sharing-rules.txt` added and a test account standing in for your id. They also run the app's own Firebase calls through a request, an approval, a removal, a share link, and pausing and resuming sync.
 
 The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffice. To make them again, run `python3 tests/fixtures/make-xlsx-fixtures.py`.
 
@@ -82,13 +83,31 @@ A sync first reads one small document that counts the changes to each part of th
 
 **If your published rules don't mention `settings`, publish the new ones too.** Sync keeps working until you do, but the pause switch can't save, and nobody's app can read it. [Publish the rules for the pause switch](docs/firebase-setup.md#publish-the-rules-for-the-pause-switch) has the steps.
 
-Friends and family can sync their own collections through your Firebase project too. They sign in and tap **Request access**, and you approve or deny each request from the same window. You can remove someone's access later. You can also pause sync for everyone, yourself included, with **Pause sync for everyone** in the same window. Records stay on each device and sync when you resume. Each person syncs a separate collection, and nobody can read anyone else's. The access rules you publish in the Firebase console enforce this, and they're the only place your account id goes.
+Friends and family can sync their own collections through your Firebase project too. They sign in and tap **Request access**, and you approve or deny each request from the same window. You can remove someone's access later. You can also pause sync for everyone, yourself included, with **Pause sync for everyone** in the same window. Records stay on each device and sync when you resume. Each person syncs a separate collection, and nobody can read anyone else's unless that person [shares it](#sharing). The access rules you publish in the Firebase console enforce this, and they're the only place your account id goes.
 
 Versions of the app from before CDs keep one copy of an album whatever its format, and a tab can keep running one for weeks. Left alone, it would drop the CD of an album you also have on vinyl. So CDs are saved and synced with a mark on their title and album link that those versions read as a different album. On a device that hasn't reloaded yet, such a CD shows as "Aja (CD)" with no cover, and nothing is lost. Reload the page there to see it as a CD.
 
 Until `js/sync-config.js` is filled in, the app hides sync and loads nothing from Firebase. Setting `enabled: false` in that file turns sync off, so the app runs only on each device.
 
 To measure what each kind of sync reads, run `docs/investigations/sync-reads/measure.js` in the emulator. Its first lines show the command.
+
+## Sharing
+
+Tap **Share** at the bottom of the Collection page to make a private link to your wishlist, your collection or both. Send it to family and friends, and they can look up what you want and what you have before buying a gift. They need no account. On the wishlist, **Find it** searches Discogs for the record.
+
+The page shows each record's cover, title, artist, year and format, and the vinyl color or pressing you picked. It also shows the name you typed, which you can leave empty. Your notes, your email and the dates you added things never leave your own copy. Anyone the link is passed on to can open it too.
+
+The link follows your lists. After a sync that changed something it shows, the shared page has the change. While the owner has paused sync, the page stays as it was.
+
+To stop, open **Share** again:
+
+- Turn off **Wishlist** or **Collection** to take one of them off the page.
+- **New link** makes a new address and ends the old one for everyone who has it.
+- **Stop sharing** deletes the shared copy, and the link stops working.
+
+You need to be signed in with sync access to share. Signing out leaves the link on. When the site's owner removes someone's access, that person's link stops working.
+
+Sharing runs on the same Firebase project as sync, and needs a new section in the access rules. Until the owner publishes it, everything else works as before and **Share** says it isn't turned on. [Turn on sharing](docs/firebase-setup.md#turn-on-sharing) has the steps.
 
 ## Adding records
 
@@ -260,6 +279,7 @@ js/xlsx.js            reads the sheets of an Excel file
 js/musicbrainz.js     MusicBrainz and Cover Art Archive client, and the Discogs barcode lookup
 js/scanner.js         camera barcode reading, with a fallback reader from jsDelivr
 js/sync.js            sync between devices through Firebase
+js/share.js           share links to your wishlist and collection
 js/sync-config.js     your Firebase project's web config
 js/app.js             the UI
 firestore.rules       the access rules to publish in the Firebase console
@@ -267,7 +287,7 @@ apple-touch-icon.png  the icon for a phone's home screen
 manifest.webmanifest  the name, icons and colors for installing the app
 icons/                the tab, install and link preview icons, and brand-icons.js, which draws them
 icons/cd/             the drawings of a CD's case, and draw-closed.js, which draws the one in the cover grid
-docs/                 the sync setup guide and the notes on choosing a sync service
+docs/                 the sync setup guide, the sharing section of the access rules, and the notes on choosing a sync service
 docs/investigations/  measurements behind the design, each report next to the scripts that took them
 tests/                unit tests, browser tests, and tests of the access rules
 ```

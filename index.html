@@ -123,6 +123,8 @@
         <button type="button" id="export-btn">Export backup</button>
         <a class="button" href="#colors" id="colors-btn">Find colored pressings</a>
         <button type="button" id="shelf-btn" hidden>Scan my shelf</button>
+        <!-- Hidden until sync is set up, since sharing runs on the same Firebase project. -->
+        <button type="button" id="share-btn" aria-haspopup="dialog" aria-controls="share-dialog" hidden>Share</button>
       </div>
     </section>
 
@@ -260,6 +262,24 @@
     <section id="view-record" class="view" aria-labelledby="record-title" hidden>
       <div id="record-page"></div>
     </section>
+
+    <!-- What someone with a share link sees -->
+    <section id="view-shared" class="view" aria-labelledby="shared-heading" hidden>
+      <h1 id="shared-heading" class="view-title">Shared list</h1>
+      <p class="status" id="shared-status" role="status" hidden></p>
+      <button type="button" id="shared-retry" hidden>Try again</button>
+      <div id="shared-lists" hidden>
+        <div class="segmented" id="shared-switch" role="group" aria-label="Lists">
+          <button type="button" data-list="wishlist">Wishlist <span class="count"></span></button>
+          <button type="button" data-list="collection">Collection <span class="count"></span></button>
+        </div>
+        <div class="browse-tools" id="shared-tools">
+          <input type="search" id="shared-filter" placeholder="Search this list" aria-label="Search this list">
+        </div>
+        <p class="summary muted" id="shared-summary"></p>
+        <ul class="records" id="shared-list"></ul>
+      </div>
+    </section>
   </main>
 
   <dialog id="edit-dialog" aria-labelledby="edit-heading">
@@ -353,6 +373,33 @@
     </form>
   </dialog>
 
+  <dialog id="share-dialog" aria-labelledby="share-heading">
+    <form method="dialog" class="edit-form" id="share-form">
+      <h2 id="share-heading" tabindex="-1" autofocus>Share your lists</h2>
+      <p id="share-text"></p>
+      <button type="button" class="primary" id="share-connect" hidden></button>
+      <div id="share-controls" hidden>
+        <div class="share-link" id="share-link-row">
+          <input id="share-link" readonly aria-label="Your link">
+          <button type="button" class="primary" id="share-send">Copy link</button>
+        </div>
+        <label class="field"><span>Name people see</span><input id="share-name" maxlength="60" autocomplete="off" placeholder="Your first name"></label>
+        <div class="share-lists" role="group" aria-label="What the link shows">
+          <label class="sync-switch"><input type="checkbox" role="switch" id="share-wishlist" checked><span>Wishlist</span></label>
+          <label class="sync-switch"><input type="checkbox" role="switch" id="share-collection"><span>Collection</span></label>
+        </div>
+        <p class="muted small" id="share-privacy">Anyone who has the link can see these lists, without an account. Your notes and email are never shown.</p>
+        <button class="primary" value="make" id="share-make">Make link</button>
+        <div class="share-actions" id="share-actions"></div>
+      </div>
+      <p class="small danger" id="share-problem" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button value="close" id="share-close">Close</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="scan-dialog" aria-labelledby="scan-heading">
     <div class="edit-form">
       <h2 id="scan-heading" tabindex="-1" autofocus>Scan a barcode</h2>
@@ -395,6 +442,7 @@
   <script src="js/stats.js"></script>
   <script src="js/sync-config.js"></script>
   <script src="js/sync.js"></script>
+  <script src="js/share.js"></script>
   <script src="js/musicbrainz.js"></script>
   <script src="js/scanner.js"></script>
   <script src="js/app.js"></script>
