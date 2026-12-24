@@ -318,8 +318,9 @@
 
   /*
    * How a record's disc looks: { vinyl: { color, color2, pattern, source }, label: { color, photo, source } }.
-   * - The vinyl is the record's own choice when it has one (source 'manual'), else the color its
-   *   pressing's text names ('pressing'), else black ('default'). color2 is the second color of a
+   * - The vinyl is the record's own choice when it has one (source 'manual'), else the color you typed
+   *   in its pressing details ('typed'), else the color its pressing's text names ('pressing'), else
+   *   black ('default'). color2 is the second color of a
    *   two-color pattern: the one chosen or named, else one that goes with color.
    * - The label is the pressing's photo ('photo'), when LABEL_MODE is 'photo' and the label was found in
    *   it, else the color read from that photo ('pressing'), else the album cover's color ('cover').
@@ -331,10 +332,15 @@
     let vinyl = { color: BLACK, color2: null, pattern: 'solid', source: 'default' };
     if (record.vinyl) {
       vinyl = { color: record.vinyl.color, color2: record.vinyl.color2 || null, pattern: record.vinyl.pattern, source: 'manual' };
-    } else if (pressing && (pressing.colors.length || pressing.pattern)) {
-      const pattern = pressing.pattern || 'solid';
-      const color = pressing.colors[0] || (pattern === 'clear' ? CLEAR : BLACK);
-      vinyl = { color, color2: pressing.colors[1] || null, pattern, source: 'pressing' };
+    } else {
+      const named = (look, source) => {
+        if (!look || !(look.colors.length || look.pattern)) return null;
+        const pattern = look.pattern || 'solid';
+        const color = look.colors[0] || (pattern === 'clear' ? CLEAR : BLACK);
+        return { color, color2: look.colors[1] || null, pattern, source };
+      };
+      const typed = record.ownPressing && record.ownPressing.note;
+      vinyl = named(typed && parseVinylText(typed), 'typed') || named(pressing, 'pressing') || vinyl;
     }
     if (!vinyl.color2) vinyl.color2 = autoColor2(vinyl.color, vinyl.pattern);
 
