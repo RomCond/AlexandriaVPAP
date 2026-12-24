@@ -557,12 +557,12 @@
     return out;
   }
 
-  // Painted patterns as image URLs, by colors and seed. Painting takes a moment, so each is painted once.
+  // Painted patterns, by colors and seed: { canvas, url }, with url made when it's first needed.
+  // Painting takes a moment, so each is painted once.
   const painted = new Map();
   const PAINT_SIZE = 640;
 
-  function paintedLayer(pattern, color, color2, seed) {
-    if (typeof document === 'undefined') return 'none';
+  function paintedPattern(pattern, color, color2, seed) {
     const key = `${pattern}|${color}|${color2}|${seed}`;
     if (!painted.has(key)) {
       const canvas = document.createElement('canvas');
@@ -570,20 +570,29 @@
       canvas.height = PAINT_SIZE;
       const ctx = canvas.getContext('2d');
       ctx.putImageData(new ImageData(paintPattern(pattern, color, color2, seed, PAINT_SIZE), PAINT_SIZE, PAINT_SIZE), 0, 0);
-      painted.set(key, `url("${canvas.toDataURL('image/jpeg', 0.9)}")`);
+      painted.set(key, { canvas, url: null });
     }
     return painted.get(key);
   }
 
+  function paintedLayer(pattern, color, color2, seed) {
+    if (typeof document === 'undefined') return 'none';
+    const layer = paintedPattern(pattern, color, color2, seed);
+    layer.url = layer.url || `url("${layer.canvas.toDataURL('image/jpeg', 0.9)}")`;
+    return layer.url;
+  }
+
   // Two halves, with a soft line between them the way the colors meet in the press.
+  const splitAngle = (random) => Math.round(random() * 360);
   function splitLayer(color, color2, random) {
-    return `linear-gradient(${Math.round(random() * 360)}deg, ${color} 48.5%, ${color2} 51.5%)`;
+    return `linear-gradient(${splitAngle(random)}deg, ${color} 48.5%, ${color2} 51.5%)`;
   }
 
   const svgUrl = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
-  // Speckles of the second color, a few of them big, spread over the grooves.
-  function splatterLayer(color2, random) {
+  // Speckles of the second color, a few of them big, spread over the grooves. Places and sizes are
+  // shares of a disc 100 across.
+  function splatterDots(random) {
     const dots = [];
     for (let i = 0; i < 70; i++) {
       const angle = random() * Math.PI * 2;
@@ -591,9 +600,22 @@
       const size = random() < 0.1 ? 1.1 + random() * 1.1 : 0.3 + random() * 0.7;
       const x = (50 + Math.cos(angle) * at).toFixed(1);
       const y = (50 + Math.sin(angle) * at).toFixed(1);
-      dots.push(`<ellipse cx="${x}" cy="${y}" rx="${size.toFixed(2)}" ry="${(size * (0.6 + random() * 0.5)).toFixed(2)}" transform="rotate(${Math.round(random() * 180)} ${x} ${y})"/>`);
+      dots.push({ x, y, rx: size.toFixed(2), ry: (size * (0.6 + random() * 0.5)).toFixed(2), angle: Math.round(random() * 180) });
     }
+    return dots;
+  }
+
+  function splatterLayer(color2, random) {
+    const dots = splatterDots(random).map(({ x, y, rx, ry, angle }) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${angle} ${x} ${y})"/>`);
     return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="${color2}">${dots.join('')}</g></svg>`);
+  }
+
+  // Grooves are a little lighter than dark vinyl, and a little darker than light vinyl. Over two colors
+  // they are a faint grey that shows on both. Not for plain black vinyl, which has its own.
+  function grooveColor({ color, pattern }) {
+    if (TWO_COLOR.includes(pattern) && pattern !== 'splatter') return '#8080802e';
+    const light = isLight(color);
+    return `${mix(color, light ? '#000000' : '#ffffff', light ? 0.12 : 0.1)}${pattern === 'clear' ? '50' : '80'}`;
   }
 
   /*
@@ -603,17 +625,12 @@
   function discStyle(look, seed = '') {
     const { color, color2, pattern } = look.vinyl;
     const random = seeded(`${seed}|${pattern}|${color}|${color2}`);
-    const light = isLight(color);
     const clear = pattern === 'clear';
     // Plain black vinyl keeps the theme's own black and grooves.
     const black = color === BLACK && pattern === 'solid';
     const props = {
       '--vinyl-color': black ? 'var(--vinyl)' : clear ? `${color}8c` : color,
-      // Grooves are a little lighter than dark vinyl, and a little darker than light vinyl. Over two
-      // colors they are a faint grey that shows on both.
-      '--vinyl-lines': black ? 'var(--vinyl-groove)'
-        : TWO_COLOR.includes(pattern) && pattern !== 'splatter' ? '#8080802e'
-          : `${mix(color, light ? '#000000' : '#ffffff', light ? 0.12 : 0.1)}${clear ? '50' : '80'}`,
+      '--vinyl-lines': black ? 'var(--vinyl-groove)' : grooveColor(look.vinyl),
       '--vinyl-pattern': pattern === 'splatter' ? splatterLayer(color2, random)
         : pattern === 'split' ? splitLayer(color, color2, random)
           : FIELDS[pattern] ? paintedLayer(pattern, color, color2, seed) : 'none',
@@ -660,6 +677,87 @@
     shown.onerror = () => shown.remove();
     if (shown.getAttribute('src') !== photo.url) shown.src = photo.url;
     else if (shown.complete && shown.naturalWidth) shown.classList.add('shown');
+  }
+
+  /*
+   * The same disc drawn on a square canvas, for the big record on Random: one flat picture turns more
+   * smoothly there than a page of layers. `scale` is canvas pixels to a CSS pixel, for the grooves. The
+   * label shows `cover`, an image, or the label's color until there is one. Plain black is a shade
+   * lighter than elsewhere, so a record this big stands out from the dark page.
+   */
+  const BIG_BLACK = '#14171f';
+  const BIG_BLACK_GROOVE = '#2a2f3b';
+  const LABEL_SHARE = 0.32;
+
+  function paintDisc(canvas, look, seed, { scale = 1, cover = null, labelColor = '#6e92ff' } = {}) {
+    const { color, color2, pattern } = look.vinyl;
+    const random = seeded(`${seed}|${pattern}|${color}|${color2}`);
+    const black = color === BLACK && pattern === 'solid';
+    const size = canvas.width;
+    const r = size / 2;
+    const ctx = canvas.getContext('2d');
+    const circle = (radius) => {
+      ctx.beginPath();
+      ctx.arc(r, r, radius, 0, 2 * Math.PI);
+    };
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    circle(r - 0.5);
+    ctx.clip();
+    ctx.fillStyle = black ? BIG_BLACK : pattern === 'clear' ? `${color}8c` : color;
+    ctx.fillRect(0, 0, size, size);
+    if (pattern === 'split') {
+      // As CSS draws it: across the whole square, 0 degrees up and turning clockwise.
+      const angle = (splitAngle(random) * Math.PI) / 180;
+      const reach = r * (Math.abs(Math.sin(angle)) + Math.abs(Math.cos(angle)));
+      const [dx, dy] = [Math.sin(angle) * reach, -Math.cos(angle) * reach];
+      const halves = ctx.createLinearGradient(r - dx, r - dy, r + dx, r + dy);
+      halves.addColorStop(0.485, color);
+      halves.addColorStop(0.515, color2);
+      ctx.fillStyle = halves;
+      ctx.fillRect(0, 0, size, size);
+    } else if (pattern === 'splatter') {
+      ctx.fillStyle = color2;
+      for (const dot of splatterDots(random)) {
+        ctx.beginPath();
+        ctx.ellipse((dot.x * size) / 100, (dot.y * size) / 100, (dot.rx * size) / 100, (dot.ry * size) / 100, (dot.angle * Math.PI) / 180, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    } else if (FIELDS[pattern]) {
+      ctx.drawImage(paintedPattern(pattern, color, color2, seed).canvas, 0, 0, size, size);
+    }
+    ctx.strokeStyle = black ? BIG_BLACK_GROOVE : grooveColor(look.vinyl);
+    ctx.lineWidth = scale;
+    ctx.globalAlpha = 0.9;
+    for (let at = r * 0.385; at < r * 0.955; at += 3 * scale) {
+      circle(at);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    ctx.save();
+    circle(r * LABEL_SHARE);
+    ctx.clip();
+    ctx.fillStyle = labelColor;
+    ctx.fillRect(0, 0, size, size);
+    if (cover) {
+      // The middle square of the cover fills the label.
+      const side = Math.min(cover.naturalWidth, cover.naturalHeight);
+      const at = r * (1 - LABEL_SHARE);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(cover, (cover.naturalWidth - side) / 2, (cover.naturalHeight - side) / 2, side, side, at, at, size * LABEL_SHARE, size * LABEL_SHARE);
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgb(255 255 255 / 0.18)';
+    ctx.lineWidth = scale;
+    circle(r * LABEL_SHARE);
+    ctx.stroke();
+    // The spindle hole.
+    ctx.globalCompositeOperation = 'destination-out';
+    circle(r * 0.0145);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   // ---------- Checking saved values ----------
@@ -716,6 +814,7 @@
     discStyle,
     paintPattern,
     renderDisc,
+    paintDisc,
     pressingOf,
     shownFront,
     labelPhotoUrl,
