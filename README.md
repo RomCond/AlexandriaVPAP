@@ -63,7 +63,7 @@ npm run test:rules   # the access rules, in Firebase's emulator
 
 The browser tests need Playwright (`npm install`, then `npx playwright install chromium`). They answer MusicBrainz and Discogs calls with fixed sample data, so they run offline and give the same result every time. Chromium on Linux has no barcode reader of its own, so the scanning tests stand in for one, and a barcode drawn on a canvas stands in for the camera. The fallback reader tests answer jsDelivr from the `barcode-detector` package that `npm install` puts in `node_modules`, and are skipped without it. Set `SCREENSHOT_DIR=some/folder` to save screenshots of each view.
 
-The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with the sharing section from `docs/sharing-rules.txt` added and a test account standing in for your id. They also run the app's own Firebase calls through a request, an approval, a removal, a share link, and pausing and resuming sync.
+The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with a test account standing in for your id. They also run the app's own Firebase calls through a request, an approval, a removal, a share link, and pausing and resuming sync.
 
 The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffice. To make them again, run `python3 tests/fixtures/make-xlsx-fixtures.py`.
 
@@ -107,7 +107,7 @@ To stop, open **Share** again:
 
 You need to be signed in with sync access to share. Signing out leaves the link on. When the site's owner removes someone's access, that person's link stops working.
 
-Sharing runs on the same Firebase project as sync, and needs a new section in the access rules. Until the owner publishes it, everything else works as before and **Share** says it isn't turned on. [Turn on sharing](docs/firebase-setup.md#turn-on-sharing) has the steps.
+Sharing runs on the same Firebase project as sync, and needs the access rules from this version of `firestore.rules`. Until the owner publishes them, everything else works as before and **Share** says it isn't turned on. [Turn on sharing](docs/firebase-setup.md#turn-on-sharing) has the steps.
 
 ## Adding records
 
@@ -287,7 +287,7 @@ apple-touch-icon.png  the icon for a phone's home screen
 manifest.webmanifest  the name, icons and colors for installing the app
 icons/                the tab, install and link preview icons, and brand-icons.js, which draws them
 icons/cd/             the drawings of a CD's case, and draw-closed.js, which draws the one in the cover grid
-docs/                 the sync setup guide, the sharing section of the access rules, and the notes on choosing a sync service
+docs/                 the sync setup guide and the notes on choosing a sync service
 docs/investigations/  measurements behind the design, each report next to the scripts that took them
 tests/                unit tests, browser tests, and tests of the access rules
 ```

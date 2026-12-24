@@ -164,15 +164,17 @@ Keep the filled-in rules in the console only. Don't commit them.
 
 ## Turn on sharing
 
-[Sharing](../README.md#sharing) lets someone send a private link to their wishlist or collection. It needs one more section in the access rules, which is in [`docs/sharing-rules.txt`](sharing-rules.txt). Your current rules stay as they are, and sync works the same before and after.
+[Sharing](../README.md#sharing) lets someone send a private link to their wishlist or collection. It needs the rules from this version of `firestore.rules`, which add one section, `shares`, and leave the rest as it was. Sync works the same before and after. Until you publish them, **Share** says that sharing needs new access rules.
 
-1. In the Firebase console, open **Firestore Database**, then the **Rules** tab. Your published rules are there, with your account id filled in.
-2. Copy everything in `docs/sharing-rules.txt`.
-3. Paste it above the last two lines of the rules, which each hold only a `}`.
-4. Click **Publish**.
-5. In the app, open **Share** and tap **Try again**, or reload the page.
+1. Wait until the updated app is live on your site. GitHub Pages takes a few minutes after the merge.
+2. Open `firestore.rules` in this repository and copy all of it.
+3. In the Firebase console, open **Firestore Database**, then the **Rules** tab.
+4. Replace everything in the editor with what you copied.
+5. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, and keep the quotes around it. The rules you are replacing have it in the same place, so copy it from there first.
+6. Click **Publish**.
+7. In the app, open **Share** and tap **Try again**, or reload the page.
 
-If you ever paste the whole of `firestore.rules` into the console again, add this section again too. Without it, links stop opening until you do.
+Keep the filled-in rules in the console only. Don't commit them.
 
 A link opens a separate copy, so nobody gets to read a synced collection. The person with the link can read that one copy and change nothing. Nobody can list the links there are, and that includes you in the app. You can see the copies in the Firebase console, as you can the synced collections.
 
@@ -268,4 +270,4 @@ Deleting someone's sync documents in the console doesn't delete anything from th
 
 ## Check the rules on your computer
 
-`npm run test:rules` runs the rules in Firebase's emulator, on your computer, against cases such as a stranger reading someone else's collection, a guest approving themselves, a pending guest syncing, a count going down, a write from the old app, anyone but you writing the pause switch, and someone reading, listing or changing a share they shouldn't. It runs the rules with the sharing section added. It also runs the app's own Firebase calls through a request, an approval, a removal, a share link, and pausing and resuming sync. It needs Java and `npm install`, and the first run downloads the emulator. It never touches your Firebase project.
+`npm run test:rules` runs the rules in Firebase's emulator, on your computer, against cases such as a stranger reading someone else's collection, a guest approving themselves, a pending guest syncing, a count going down, a write from the old app, anyone but you writing the pause switch, and someone reading, listing or changing a share they shouldn't. It also runs the app's own Firebase calls through a request, an approval, a removal, a share link, and pausing and resuming sync. It needs Java and `npm install`, and the first run downloads the emulator. It never touches your Firebase project.

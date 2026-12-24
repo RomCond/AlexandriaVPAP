@@ -1,17 +1,19 @@
 /*
  * firestore.rules against the Firestore emulator. Run with `npm run test:rules`, which starts the
  * emulator, so it needs Java and the packages from `npm install`. The rules are the ones in this
- * repository, with the sharing section added and the owner placeholder swapped for OWNER in memory.
+ * repository, with the owner placeholder swapped for OWNER in memory.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const RULES = require('./rules-text.js');
+const fs = require('fs');
+const path = require('path');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
 const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, serverTimestamp, Timestamp, query, where, writeBatch, runTransaction, onSnapshot, setLogLevel } = require('firebase/firestore');
 
 setLogLevel('silent');
 
 const OWNER = 'owner-uid';
+const RULES = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8');
 const LIMIT = 400000;
 
 const people = {

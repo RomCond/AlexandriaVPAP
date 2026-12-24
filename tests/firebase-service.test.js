@@ -1,17 +1,19 @@
 /*
  * The app's Firebase service and sync session against the Auth and Firestore emulators, under the
- * rules in firestore.rules with the sharing section. Run with `npm run test:rules`. It loads Firebase from npm at the version
+ * rules in firestore.rules. Run with `npm run test:rules`. It loads Firebase from npm at the version
  * the app loads from Google's CDN, and signs in with the emulator's stand-in Google accounts.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const RULES = require('./rules-text.js');
+const fs = require('fs');
+const path = require('path');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
 const S = require('../js/store.js');
 const Sync = require('../js/sync.js');
 const Share = require('../js/share.js');
 
 const PROJECT = 'demo-alexandria';
+const RULES = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8');
 const accounts = {
   owner: { sub: 'google-owner', name: 'Site Owner', email: 'owner@example.com' },
   ana: { sub: 'google-ana', name: 'Ana', email: 'ana@example.com' },
