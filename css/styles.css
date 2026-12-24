@@ -617,6 +617,28 @@ button.small {
   gap: 8px;
 }
 
+/* A cover of your own, in the add form and the edit dialog. */
+.own-cover {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.own-cover-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.edit-head .own-cover-buttons { margin-top: 6px; }
+.form-grid > .status, .edit-head + .status { margin: 0; }
+.edit-head + .status { margin-top: 12px; }
+
+/* The pressing details you type yourself. */
+.own-pressing > summary {
+  width: fit-content;
+  padding: 10px 0;
+  color: var(--accent);
+  font-size: 0.925rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.own-pressing > .form-grid { grid-template-columns: 1fr 1fr; margin: 2px 0 8px; }
+
 /* The genre field in the edit dialog, with the genres MusicBrainz has for the record to pick from. */
 .genre-field > label {
   color: var(--muted);

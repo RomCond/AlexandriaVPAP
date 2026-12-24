@@ -278,3 +278,12 @@ test('a look says whether its pressing has its own front cover, through saving t
   assert.equal(own.front, true);
   assert.deepEqual(V.cleanLooks([own, { ...plain, front: 'yes' }]).map((look) => look.front), [true, false]);
 });
+
+test('the vinyl color you type wins over the pressing\'s, and a color you pick wins over both', () => {
+  const green = { releaseId: 'rel-1', pressing: V.cleanPressing({ id: 'rel-1', colors: ['#2e8b3a'], pattern: 'solid' }) };
+  const typed = { ...green, ownPressing: { note: 'Red and white splatter' } };
+  const { vinyl } = V.discLook(typed);
+  assert.deepEqual([vinyl.color, vinyl.color2, vinyl.pattern, vinyl.source], ['#c8102e', '#f2f2f2', 'splatter', 'typed']);
+  assert.equal(V.discLook({ ...typed, vinyl: { color: '#1f5fbf', pattern: 'solid' } }).vinyl.color, '#1f5fbf');
+  assert.deepEqual(V.discLook({ ...green, ownPressing: { note: 'Heavy' } }).vinyl, V.discLook(green).vinyl, 'words that name no color change nothing');
+});
