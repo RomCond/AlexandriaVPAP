@@ -91,6 +91,16 @@ test('a shared list keeps what the page shows, and leaves out notes, times and i
   assert.deepEqual([read.artist, read.title, read.year, read.format, read.releaseGroupId, read.vinyl.color], ['Steely Dan', 'Aja', 1977, 'LP', 'rg-aja', '#aa0000']);
 });
 
+test('a cover of your own stays out, and of your own pressing details only the color goes in', () => {
+  const store = S.createStore(S.memoryStorage());
+  const ownCover = `data:image/jpeg;base64,${'A'.repeat(400)}`;
+  const record = store.add({ artist: 'Can', title: 'Ege Bamyasi', releaseGroupId: 'rg-ege', ownCover, coverColor: 'rgb(1 2 3)', ownPressing: { note: 'Blue marbled', barcode: '4015887000123' } });
+  assert.equal(record.ownCover, ownCover);
+  const text = Share.listText(store.all());
+  assert.doesNotMatch(text, /data:image|rgb\(|4015887000123/);
+  assert.deepEqual(Share.readList(text)[0].ownPressing, { note: 'Blue marbled' });
+});
+
 test('the same records give the same text whatever order they are in', () => {
   const store = S.createStore(S.memoryStorage());
   for (const title of ['One', 'Two', 'Three']) store.add({ artist: 'Can', title });

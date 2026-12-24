@@ -155,11 +155,26 @@
       <details class="card" id="manual-add">
         <summary>Can't find it? Add it by hand</summary>
         <form id="manual-form" class="form-grid">
+          <div class="span-2 own-cover">
+            <div id="manual-cover"></div>
+            <div class="own-cover-buttons">
+              <button type="button" class="small" id="manual-cover-add">Add a cover</button>
+              <button type="button" class="link small" id="manual-cover-remove" hidden>Remove</button>
+              <input type="file" id="manual-cover-file" accept="image/*" aria-label="Cover image" hidden>
+            </div>
+          </div>
+          <p class="status span-2" id="manual-cover-status" role="status" hidden></p>
           <label class="field"><span>Artist</span><input name="artist" required autocomplete="off"></label>
           <label class="field"><span>Title</span><input name="title" required autocomplete="off"></label>
           <label class="field"><span>Year</span><input name="year" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="1997"></label>
           <label class="field"><span>Format</span><select name="format"></select></label>
-          <label class="field span-2"><span>Notes</span><input name="notes" autocomplete="off" placeholder="Pressing, condition, where you found it"></label>
+          <label class="field span-2"><span>Genre</span><input name="genre" list="manual-genre-list" maxlength="40" autocomplete="off"></label>
+          <datalist id="manual-genre-list"></datalist>
+          <label class="field span-2"><span>Notes</span><input name="notes" autocomplete="off" placeholder="Condition, where you found it"></label>
+          <details class="span-2 own-pressing" id="manual-pressing">
+            <summary></summary>
+            <div class="form-grid"></div>
+          </details>
           <div class="span-2 manual-actions">
             <button type="submit" class="primary" id="manual-submit">Add record</button>
             <button type="button" id="manual-wish">Add to wishlist</button>
@@ -286,8 +301,16 @@
     <form method="dialog" id="edit-form" class="edit-form">
       <div class="edit-head">
         <div id="edit-cover"></div>
-        <h2 id="edit-heading" tabindex="-1" autofocus>Edit record</h2>
+        <div>
+          <h2 id="edit-heading" tabindex="-1" autofocus>Edit record</h2>
+          <div class="own-cover-buttons">
+            <button type="button" class="small" id="edit-cover-add">Use my own cover</button>
+            <button type="button" class="link small" id="edit-cover-remove" hidden>Remove</button>
+            <input type="file" id="edit-cover-file" accept="image/*" aria-label="Cover image" hidden>
+          </div>
+        </div>
       </div>
+      <p class="status" id="edit-cover-status" role="status" hidden></p>
       <div class="form-grid">
         <label class="field span-2"><span>Artist</span><input name="artist" required autocomplete="off"></label>
         <label class="field span-2"><span>Title</span><input name="title" required autocomplete="off"></label>
@@ -317,6 +340,10 @@
           <p class="status" id="pressing-status" role="status" hidden></p>
           <ul class="pressing-list" id="pressing-list"></ul>
         </div>
+        <details class="own-pressing" id="edit-own-pressing">
+          <summary></summary>
+          <div class="form-grid"></div>
+        </details>
         <div class="vinyl-choice" id="vinyl-choice">
           <span class="choice-label" id="vinyl-pattern-label">Pattern</span>
           <div class="toggles" id="vinyl-patterns" role="group" aria-labelledby="vinyl-pattern-label"></div>

@@ -2046,7 +2046,7 @@ test('a private link shows a wishlist to someone with no account, follows change
         records: [{ id: 'r1', artist: 'Radiohead', title: 'Kid A', year: 2000, format: 'LP', releaseGroupId: 'rg-kida', notes: 'Found in Austin', addedAt: '2026-01-01T00:00:00.000Z' }],
         wishlist: [
           { id: 'w1', artist: 'Radiohead', title: 'OK Computer', year: 1997, format: 'LP', releaseGroupId: 'rg-okc', vinyl: wantedVinyl, notes: 'Only if cheap', addedAt: '2026-01-02T00:00:00.000Z' },
-          { id: 'w2', artist: 'Portishead', title: 'Dummy', year: 1994, format: 'CD', releaseGroupId: 'rg-dummy', addedAt: '2026-01-03T00:00:00.000Z' },
+          { id: 'w2', artist: 'Portishead', title: 'Dummy', year: 1994, format: 'CD', releaseGroupId: 'rg-dummy', ownPressing: { note: 'Gold disc' }, addedAt: '2026-01-03T00:00:00.000Z' },
         ],
       })(context);
     };
@@ -2078,6 +2078,7 @@ test('a private link shows a wishlist to someone with no account, follows change
     assert.equal(await text(guest.page, '#shared-heading'), "R's wishlist");
     assert.deepEqual(await guest.page.locator('#shared-list .record-title').allInnerTexts(), ['Dummy', 'OK Computer']);
     assert.match(await text(guest.page, '#shared-list li:nth-child(2) .record-meta'), /^Radiohead · 1997 · LP · colored vinyl$/);
+    assert.equal(await text(guest.page, '#shared-list li:nth-child(1) .record-meta'), 'Portishead · 1994 · CD · Gold disc', 'what you typed about the edition shows');
     assert.equal(await guest.page.locator('#shared-switch').isVisible(), false, 'one list needs no switch');
     assert.match(await text(guest.page, '#shared-summary'), /^2 albums · updated just now$/);
     assert.doesNotMatch(await text(guest.page, 'main'), /Only if cheap|Austin|example\.com/);
@@ -2568,6 +2569,173 @@ test('Add it by hand puts a record on the wishlist', { skip: !chromium && 'playw
     await page.locator('#collection-list .wish', { hasText: 'Tago Mago' }).getByRole('button', { name: 'Got it' }).click();
     await toastSays(page, 'Added Tago Mago');
     assert.deepEqual((await savedList(page, 'records')).map(facts), [['Can', 'Tago Mago', 1971, 'Double LP', 'Original sleeve']]);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// A picture like one off a phone: bigger than a cover, taller than wide and full of detail, with a green
+// band above and below the square in its middle that the app should cut off.
+const sleevePhoto = async (page, color) => Buffer.from(await page.evaluate((fill) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1500;
+  canvas.height = 2000;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#00ff00';
+  ctx.fillRect(0, 0, 1500, 2000);
+  ctx.fillStyle = fill;
+  ctx.fillRect(0, 250, 1500, 1500);
+  for (let i = 0; i < 3000; i++) {
+    ctx.fillStyle = `hsl(${(i * 47) % 60} 80% ${30 + (i % 50)}% / 0.35)`;
+    ctx.beginPath();
+    ctx.arc((i * 7919) % 1500, 950 + ((i * 104729) % 740), 12 + (i % 40), 0, 7);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#fff4e0';
+  ctx.font = '700 190px sans-serif';
+  ctx.fillText('THE LOCALS', 110, 560);
+  ctx.font = '400 110px sans-serif';
+  ctx.fillText('Garage Demo', 110, 730);
+  return canvas.toDataURL('image/png').split(',')[1];
+}, color), 'base64');
+const picture = (name, buffer) => ({ name, mimeType: 'image/png', buffer });
+
+test('a record added by hand takes a cover, a genre and pressing details of your own', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, coverCalls } = await openApp(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+    await openTab(page, 'add');
+    await page.click('#manual-add > summary');
+    const form = page.locator('#manual-form');
+    const field = (name) => form.locator(`[name=${name}]`);
+    const detail = (name) => form.locator(`[data-field=${name}]`);
+    await field('artist').fill('The Locals');
+    await field('title').fill('Garage Demo');
+    await field('year').fill('1984');
+    await field('genre').fill('surf rock');
+    assert.equal(await detail('note').isVisible(), false, 'pressing details stay folded away until asked for');
+
+    // A file that isn't a picture says so, and a real one shows at once
+    await page.setInputFiles('#manual-cover-file', picture('notes.png', Buffer.from('not a picture')));
+    await page.locator('#manual-cover-status', { hasText: "can't open that file" }).waitFor();
+    assert.equal(await page.locator('#manual-cover img').count(), 0);
+    await page.setInputFiles('#manual-cover-file', picture('front.png', await sleevePhoto(page, '#b3261e')));
+    await page.locator('#manual-cover img.shown').waitFor();
+    assert.equal(await page.locator('#manual-cover-status').isVisible(), false);
+    assert.equal(await text(page, '#manual-cover-add'), 'Change cover');
+
+    await page.click('#manual-pressing summary');
+    // A year the browser refuses opens the details again to show which box is wrong
+    await detail('year').fill('84');
+    await page.click('#manual-pressing summary');
+    await page.click('#manual-submit');
+    await detail('year').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('alexandria.records.v1')), null);
+    await detail('year').fill('1985');
+    await detail('note').fill('Blue marbled');
+    await detail('country').fill('US');
+    await detail('label').fill('Garage Tapes');
+    await detail('catalog').fill('GT 001');
+    await shot(page, 'own-cover-add-form');
+    await page.click('#manual-submit');
+    await toastSays(page, 'Added Garage Demo');
+
+    const [saved] = await savedList(page, 'records');
+    assert.deepEqual([saved.year, saved.genre], [1984, 'surf rock']);
+    assert.deepEqual(saved.ownPressing, { year: '1985', country: 'US', label: 'Garage Tapes', catalog: 'GT 001', note: 'Blue marbled' });
+    assert.ok(saved.ownCover.length > 5000 && saved.ownCover.length <= 40000, `${saved.ownCover.length} characters`);
+    const kept = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return { size: [img.naturalWidth, img.naturalHeight], corner: [...ctx.getImageData(3, 3, 1, 1).data] };
+    }, saved.ownCover);
+    assert.equal(kept.size[0], kept.size[1], 'square');
+    assert.ok(kept.size[0] >= 300);
+    assert.ok(kept.corner[0] > 150 && kept.corner[1] < 80, `the green band is cut off: ${kept.corner}`);
+
+    // The form is empty again for the next one
+    assert.equal(await page.locator('#manual-cover img').count(), 0);
+    assert.equal(await text(page, '#manual-cover-add'), 'Add a cover');
+    assert.equal(await detail('note').isVisible(), false);
+
+    // The collection, the record's page and Random show the cover
+    await openTab(page, 'collection');
+    const tile = page.locator('#collection-list .tile', { hasText: 'Garage Demo' });
+    await tile.locator('img.shown[src^="data:image/jpeg"]').waitFor();
+    await shot(page, 'own-cover-collection');
+    await tile.click();
+    await page.locator('#record-page .art-sleeve img.shown[src^="data:image/jpeg"]').waitFor();
+    const facts = await page.locator('.record-pressing .fact').allInnerTexts();
+    assert.deepEqual(facts.map((fact) => fact.split(/\n+/)), [['Released', '1985 · United States'], ['Label', 'Garage Tapes'], ['Catalog no.', 'GT 001'], ['Vinyl', 'Blue marbled']]);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('alexandria.records.v1'))[0].coverColor);
+    await shot(page, 'own-cover-record-page');
+    await openTab(page, 'random');
+    await page.click('#spin-btn');
+    await page.locator(`${PICKED} img.shown[src^="data:image/jpeg"]`).waitFor();
+    await shot(page, 'own-cover-random');
+
+    assert.deepEqual(coverCalls, [], 'nothing about it was asked of the Cover Art Archive');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the edit screen swaps an album\'s cover for your own and back, and takes pressing details', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+    await seedShelf(page, [{ id: 'bleachers', artist: 'Bleachers', title: 'Bleachers', year: 2024, releaseGroupId: 'rg-bleachers', artistId: 'a-bleachers' }]);
+    const tile = page.locator('#collection-list .tile', { hasText: 'Bleachers' });
+    const own = '#edit-cover img[src^="data:image/jpeg"]';
+    const save = () => page.click('#edit-dialog button[value=save]');
+    await editFromList(page, tile);
+    await page.setInputFiles('#edit-cover-file', picture('front.png', await sleevePhoto(page, '#1f5fbf')));
+    await page.locator(own).waitFor();
+
+    // Cancel keeps nothing
+    await page.click('#edit-cancel');
+    assert.equal((await savedRecord(page, 'bleachers')).ownCover, undefined);
+    await page.click('#record-edit');
+    await page.locator('#edit-cover img[src*="rg-bleachers"]').waitFor();
+
+    // A pressing with a cover of its own doesn't take over from yours, or offer the choice
+    await page.setInputFiles('#edit-cover-file', picture('front.png', await sleevePhoto(page, '#1f5fbf')));
+    await page.locator(own).waitFor();
+    await page.click('#edit-pressing-btn');
+    await page.locator('.pressing-row', { hasText: 'DH04' }).getByRole('button', { name: 'This one' }).click();
+    await page.locator('#edit-pressing-summary', { hasText: 'Dirty Hit' }).waitFor();
+    assert.equal(await page.locator('#edit-cover-choice').isVisible(), false);
+    assert.equal(await page.locator(own).count(), 1);
+    await page.click('#edit-own-pressing summary');
+    await page.fill('#edit-own-pressing [data-field=note]', 'Pink');
+    assert.equal(await page.inputValue('#vinyl-hex'), '#f08bb4', 'the disc follows the color as you type it');
+    await shot(page, 'own-cover-edit');
+    await save();
+    await page.locator('#record-page .art-sleeve img[src^="data:image/jpeg"]').first().waitFor();
+    assert.deepEqual((await savedRecord(page, 'bleachers')).ownPressing, { note: 'Pink' });
+    await page.locator('.record-pressing .fact', { hasText: 'Pink' }).waitFor();
+
+    // Removing it brings the pressing's cover back
+    await page.click('#record-edit');
+    assert.equal(await page.locator('#edit-own-pressing').getAttribute('open'), '');
+    await page.click('#edit-cover-remove');
+    await page.locator('#edit-cover img[src*="/release/rel-bl-alt/777-"]').waitFor();
+    assert.equal(await page.locator('#edit-cover-choice').isVisible(), true);
+    await page.fill('#edit-own-pressing [data-field=note]', '');
+    await save();
+    await page.locator('#record-page .art-sleeve img[src*="/release/rel-bl-alt/777-"]').first().waitFor();
+    const saved = await savedRecord(page, 'bleachers');
+    assert.ok(!('ownCover' in saved) && !('ownPressing' in saved));
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

@@ -131,7 +131,7 @@
     if (!albumColors.has(url)) {
       albumColors.set(url, new Promise((resolve) => {
         const img = new Image();
-        img.crossOrigin = 'anonymous';
+        if (!item.ownCover) img.crossOrigin = 'anonymous';
         img.onload = () => {
           try {
             resolve(mainColor(img));
@@ -145,14 +145,16 @@
     }
     // Each record showing this cover keeps its color, as one that switched back to it does.
     return albumColors.get(url).then((color) => {
-      if (color) store.setCoverColor(item.id, color, V.shownFront(item));
+      if (color) store.setCoverColor(item.id, color, S.shownCover(item));
       return color || fallback;
     });
   }
 
-  // The address of the cover a record or search result shows, at px pixels: its pressing's own front
-  // cover (V.shownFront), else its album's, or null when it has neither.
+  // The address of the cover a record or search result shows, at px pixels: the image you added, which
+  // comes in one size, else its pressing's own front cover (V.shownFront), else its album's, or null
+  // when it has none of them.
   function coverUrl(item, px) {
+    if (item.ownCover) return item.ownCover;
     const front = V.shownFront(item);
     if (front) return mb.releaseImageUrl(item.releaseId, front, px);
     return item.releaseGroupId ? mb.coverUrl(item.releaseGroupId, px) : null;
@@ -247,7 +249,9 @@
       // the collection has already loaded it, or sooner because it is smaller. While the cover's
       // color is still being read, though, a third download slowed the sharp cover by about half a
       // second on 4G, so then it asks for 1200px alone (docs/investigations/random-cover-speed.md).
-      if (px > 500 && (loadedCovers.has(url(500)) || item.coverColor)) {
+      if (item.ownCover) {
+        add(px);
+      } else if (px > 500 && (loadedCovers.has(url(500)) || item.coverColor)) {
         add(500);
         add(px);
       } else {
@@ -866,14 +870,143 @@
     $('#manual-submit').textContent = `Add ${item}`;
     $('#add-hint').textContent = `Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the ${cd ? 'case' : 'sleeve'}. Results show up as you type. Only ${item}s are listed, plus ${cd ? 'studio albums, EPs, soundtracks and mixtapes' : 'studio albums'} that aren't confirmed on ${WORDS[oneMedium()].noun} yet.`;
     $('#small-records-field').hidden = cd;
+    namePressingFields('#manual-pressing', oneMedium());
   }
 
   // A search result or discography line for an album you have shows the cover your record shows.
-  const withOwnCover = (item, record) => (record ? { ...item, releaseId: record.releaseId, pressing: record.pressing, albumCover: record.albumCover } : item);
+  const withOwnCover = (item, record) => (record ? { ...item, releaseId: record.releaseId, pressing: record.pressing, albumCover: record.albumCover, ownCover: record.ownCover } : item);
+
+  // ---------- Your own cover and pressing details ----------
+
+  // Sizes and JPEG qualities to try for a cover you add, best first, until one is small enough to keep.
+  const OWN_COVER_TRIES = [[600, 0.8], [600, 0.7], [500, 0.75], [500, 0.65], [500, 0.55], [400, 0.6], [400, 0.45], [300, 0.4]];
+
+  // An image file as a small square JPEG, cut from its middle like every cover is shown.
+  async function readOwnCover(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = () => reject(new Error("This browser can't open that file as a picture. Try a JPEG or PNG."));
+        img.src = url;
+      });
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      for (const [most, quality] of OWN_COVER_TRIES) {
+        const size = Math.min(most, side);
+        canvas.width = size;
+        canvas.height = size;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#fff'; // behind a see-through picture
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        const jpeg = canvas.toDataURL('image/jpeg', quality);
+        if (jpeg.length <= S.OWN_COVER_LENGTH) return jpeg;
+      }
+      throw new Error("That picture couldn't be made small enough to keep. Try another one.");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  /*
+   * The buttons that add, change and remove a cover of your own, in the add form ('manual') and the
+   * edit dialog ('edit'). `change` gets the new image, or null. `forId` gives the record being edited.
+   * Returns { show(ownCover), reset() }; reset drops a picture that is still being read.
+   */
+  function ownCoverButtons(prefix, addLabel, change, forId = () => null) {
+    const [add, remove, input] = ['add', 'remove', 'file'].map((name) => $(`#${prefix}-cover-${name}`));
+    const status = `#${prefix}-cover-status`;
+    let reading = 0;
+    add.addEventListener('click', () => input.click());
+    remove.addEventListener('click', () => {
+      reading++;
+      setStatus(status, '');
+      change(null);
+      add.focus();
+    });
+    input.addEventListener('change', async () => {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      const mine = ++reading;
+      setStatus(status, 'Reading the picture…', 'busy');
+      try {
+        const ownCover = await readOwnCover(file);
+        if (mine !== reading) return;
+        if (!store.hasRoomForCover(ownCover, forId())) throw new Error('Your own covers have used up their space. Remove one from another record to add this one.');
+        setStatus(status, '');
+        change(ownCover);
+      } catch (e) {
+        if (mine === reading) setStatus(status, e.message, 'error');
+      }
+    });
+    return {
+      show(ownCover) {
+        add.textContent = ownCover ? 'Change cover' : addLabel;
+        remove.hidden = !ownCover;
+      },
+      reset() {
+        reading++;
+        setStatus(status, '');
+      },
+    };
+  }
+
+  // The pressing details you can type: the field in record.ownPressing, its name on each medium, and
+  // what the box shows while it's empty.
+  const PRESSING_FIELDS = [
+    ['note', { vinyl: 'Vinyl color', cd: 'Edition' }, { vinyl: 'Blue marbled', cd: '2011 remaster' }],
+    ['year', { vinyl: 'Year pressed', cd: 'Year released' }, { vinyl: '2016', cd: '2011' }],
+    ['country', 'Country', 'US'],
+    ['label', 'Label', 'Columbia'],
+    ['catalog', 'Catalog no.', 'CL 1355'],
+    ['barcode', 'Barcode', ''],
+  ];
+  const onMedium = (words, medium) => (typeof words === 'string' ? words : words[medium]);
+  const pressingField = (box, field) => $(`${box} [data-field="${field}"]`);
+
+  function makePressingFields(box) {
+    $(`${box} .form-grid`).append(...PRESSING_FIELDS.map(([field]) => h('label', { class: 'field' }, h('span', {}),
+      h('input', {
+        'data-field': field, autocomplete: 'off', maxlength: field === 'year' ? 4 : 80, inputmode: ['year', 'barcode'].includes(field) ? 'numeric' : null, pattern: field === 'year' ? '\\d{4}' : null,
+      }))));
+    // A box the browser won't save has to show, so it can say why.
+    $(box).addEventListener('invalid', () => { $(box).open = true; }, true);
+  }
+
+  function namePressingFields(box, medium) {
+    $(`${box} summary`).textContent = medium === 'cd' ? 'Edition details' : 'Pressing details';
+    for (const [field, name, example] of PRESSING_FIELDS) {
+      const input = pressingField(box, field);
+      input.previousElementSibling.textContent = onMedium(name, medium);
+      input.placeholder = onMedium(example, medium);
+    }
+  }
+
+  const readPressingFields = (box) => S.cleanOwnPressing(Object.fromEntries(PRESSING_FIELDS.map(([field]) => [field, pressingField(box, field).value])));
+
+  // Every genre in the collection, plus `more`, as suggestions for a genre box.
+  function suggestGenres(list, more = []) {
+    const known = new Set(more);
+    for (const record of store.all()) {
+      const genre = S.primaryGenre(record);
+      if (genre) known.add(genre);
+    }
+    $(list).replaceChildren(...[...known].sort((a, b) => compare(S.fold(a), S.fold(b))).map((genre) => h('option', { value: genre })));
+  }
 
   // ---------- Edit dialog ----------
 
   let editingId = null;
+  // The cover and pressing details of your own as the dialog shows them, saved with Save.
+  let ownDraft = { ownCover: null, ownPressing: null };
+  const editCover = ownCoverButtons('edit', 'Use my own cover', (ownCover) => {
+    ownDraft.ownCover = ownCover;
+    renderVinylEditor();
+  }, () => editingId);
 
   function openEditor(id) {
     const record = store.get(id);
@@ -889,6 +1022,10 @@
     fillGenreField(record);
     $('#edit-heading').textContent = `Edit ${WORDS[S.mediumOf(record)].item}`;
     delete $('#edit-cover').dataset.cover;
+    ownDraft = { ownCover: record.ownCover || null, ownPressing: record.ownPressing || null };
+    editCover.reset();
+    for (const [field] of PRESSING_FIELDS) pressingField('#edit-own-pressing', field).value = (record.ownPressing || {})[field] || '';
+    $('#edit-own-pressing').open = Boolean(record.ownPressing);
     const dialog = $('#edit-dialog');
     dialog.classList.remove('has-album');
     $('#edit-disc').style.setProperty('--label', labelColor(record));
@@ -900,6 +1037,7 @@
 
   function onEditorClosed() {
     stopPressingLoad();
+    editCover.reset();
     if ($('#edit-dialog').returnValue !== 'save' || !editingId) return;
     const fields = $('#edit-form').elements;
     const before = store.get(editingId);
@@ -912,6 +1050,7 @@
         notes: fields.notes.value,
         genre: fields.genre.value,
         vinyl: vinylDraft.vinyl,
+        ...ownDraft,
       };
       if (before && vinylDraft.releaseId !== before.releaseId) Object.assign(patch, { releaseId: vinylDraft.releaseId, pressing: vinylDraft.pressing });
       if (before && vinylDraft.albumCover !== before.albumCover) patch.albumCover = vinylDraft.albumCover;
@@ -966,14 +1105,15 @@
     openVinylEditor(draftMedium() === S.mediumOf(record) ? record : { ...record, releaseId: null, pressing: null });
   }
 
-  const draftRecord = () => ({ ...store.get(editingId), ...vinylDraft, format: $('#edit-form').elements.format.value });
+  const draftRecord = () => ({ ...store.get(editingId), ...vinylDraft, ...ownDraft, format: $('#edit-form').elements.format.value });
 
   function pressingSummary(record) {
     const { release } = WORDS[S.mediumOf(record)];
     const pressing = V.pressingOf(record);
     if (pressing) return meta(pressing.about || `Your ${release}`, pressing.note);
     if (record.releaseId) return `Your ${release}, from its barcode`;
-    if (!record.releaseGroupId) return `Add this album from search to choose its ${release}.`;
+    if (record.ownPressing) return `Your ${release}, as you described it`;
+    if (!record.releaseGroupId) return `Describe your ${release} under ${release === 'edition' ? 'Edition' : 'Pressing'} details.`;
     return S.mediumOf(record) === 'cd' ? 'Edition not chosen.' : 'Pressing not chosen. The vinyl shows black unless you pick a color.';
   }
 
@@ -986,6 +1126,7 @@
     $('#vinyl-heading').textContent = cd ? 'Edition' : 'Vinyl';
     $('#edit-pressing-btn').textContent = `Which ${WORDS[medium].release} do I have?`;
     $('#pressing-filter').setAttribute('aria-label', `Filter ${WORDS[medium].release}s`);
+    namePressingFields('#edit-own-pressing', medium);
     $('#edit-disc').hidden = cd;
     $('#vinyl-choice').hidden = cd;
     V.renderDisc($('#edit-disc'), look, record.id);
@@ -1006,7 +1147,7 @@
   }
 
   // The cover at the top of the dialog follows the draft. When your pressing has its own front cover,
-  // you can show it or the album's cover.
+  // you can show it or the album's cover, unless you added a cover of your own.
   function renderCoverChoice(record) {
     const box = $('#edit-cover');
     const shown = coverUrl(record, 500) || '';
@@ -1016,7 +1157,8 @@
     }
     const pressing = V.pressingOf(record);
     const choice = $('#edit-cover-choice');
-    choice.hidden = !(pressing && pressing.front);
+    choice.hidden = !(pressing && pressing.front) || Boolean(record.ownCover);
+    editCover.show(record.ownCover);
     const option = (albumCover, label) => h('button', {
       type: 'button', class: 'toggle', 'aria-pressed': String(Boolean(record.albumCover) === albumCover), onclick: () => setDraftCover(albumCover),
     }, label);
@@ -1247,12 +1389,7 @@
     $('#edit-genre-help').textContent = looked.length
       ? 'Leave it empty to use the top genre on MusicBrainz, or pick another.'
       : record.genresCheckedAt ? 'MusicBrainz has no genres for this record. Type one to sort it by.' : 'Type a genre to sort this record by.';
-    const known = new Set(looked);
-    for (const other of store.all()) {
-      const genre = S.primaryGenre(other);
-      if (genre) known.add(genre);
-    }
-    $('#edit-genre-list').replaceChildren(...[...known].sort((a, b) => compare(S.fold(a), S.fold(b))).map((genre) => h('option', { value: genre })));
+    suggestGenres('#edit-genre-list', looked);
     const picks = looked.map((genre, i) => h('button', {
       type: 'button',
       class: 'small',
@@ -1485,6 +1622,14 @@
     $('#manual-add').open = true;
   }
 
+  let manualOwnCover = null;
+  const manualCover = ownCoverButtons('manual', 'Add a cover', setManualCover);
+  function setManualCover(ownCover) {
+    manualOwnCover = ownCover;
+    $('#manual-cover').replaceChildren(cover({ artist: '', title: '', ownCover }, 'md'));
+    manualCover.show(ownCover);
+  }
+
   // `save` is addWithUndo or wishWithUndo.
   function saveManual(save) {
     const form = $('#manual-form');
@@ -1494,12 +1639,19 @@
       title: fields.title.value,
       year: fields.year.value,
       format: fields.format.value,
+      genre: fields.genre.value,
       notes: fields.notes.value,
+      ownCover: manualOwnCover,
+      ownPressing: readPressingFields('#manual-pressing'),
     });
     if (!added) return;
     // Keep the artist filled in, since people often add several records by one artist.
     const artist = fields.artist.value;
     form.reset();
+    manualCover.reset();
+    setManualCover(null);
+    $('#manual-pressing').open = false;
+    suggestGenres('#manual-genre-list');
     fields.artist.value = artist;
     fields.title.focus();
   }
@@ -2294,8 +2446,10 @@
     return `${swatch ? swatch[0] : color}${pattern === 'solid' ? '' : ` ${(PATTERN_NAMES[pattern] || '').toLowerCase()}`}`;
   }
 
-  // The vinyl as you'd describe it: the pressing's note, like "Blue marbled", or the color you picked.
+  // The vinyl as you'd describe it: your own words for it, else the color you picked, else the
+  // pressing's note, like "Blue marbled".
   function vinylText(record) {
+    if (record.ownPressing && record.ownPressing.note) return record.ownPressing.note;
     const look = V.discLook(record);
     const pressing = V.pressingOf(record);
     if (look.vinyl.source === 'manual') return `${pickedVinyl(look.vinyl)}, your choice`;
@@ -2313,34 +2467,51 @@
   // What the tracklist and photos are from when you haven't said which pressing you have.
   const sourceWord = (record, state) => (noCds(record, state) ? 'release' : WORDS[S.mediumOf(record)].release);
 
+  // The facts of a pressing, from what you typed about it and its MusicBrainz release. What you typed wins.
+  function pressingRows(record, release) {
+    const own = record.ownPressing || {};
+    const from = release || {};
+    const cd = S.mediumOf(record) === 'cd';
+    return [
+      factRow('Released', meta(own.year || releaseDate(from.date), countryName(own.country || from.country))),
+      factRow('Label', own.label || from.label),
+      factRow('Catalog no.', own.catalog || from.catalog),
+      factRow('Barcode', own.barcode || from.barcode),
+      factRow('Format', from.format),
+      cd ? factRow('Edition', own.note) : factRow('Vinyl', vinylText(record)),
+      factRow('Note', from.note),
+    ];
+  }
+
   // Your pressing, or a CD's edition, as a list of facts to check against the sleeve.
-  function pressingCard(record, state) {
+  function pressingCard(record, state, isWish) {
     const { noun, release: word } = WORDS[S.mediumOf(record)];
     const title = `Your ${word}`;
-    const canChoose = Boolean(record.releaseGroupId);
-    const change = canChoose && !noCds(record, state)
+    const canChoose = Boolean(record.releaseGroupId) && !noCds(record, state);
+    const own = record.ownPressing;
+    const change = isWish ? null : canChoose
       ? h('button', { type: 'button', class: 'link small', id: 'record-change-pressing', onclick: () => choosePressingFor(record) }, record.releaseId ? 'Change' : 'Choose')
-      : null;
-    const vinyl = S.mediumOf(record) === 'vinyl' ? factRow('Vinyl', vinylText(record)) : null;
+      : h('button', { type: 'button', class: 'link small', id: 'record-own-pressing', onclick: () => describePressing(record) }, own ? 'Edit' : 'Add details');
     if (!record.releaseId) {
+      if (own) return card('record-pressing', title, change, h('dl', { class: 'facts' }, pressingRows(record, null)));
       const data = state.status === 'ready' ? state.data : null;
       const count = data && data.pressings;
-      const why = !canChoose
-        ? `Added by hand, so there is no ${word} to show. Add the album from search to link it to MusicBrainz.`
+      const why = !record.releaseGroupId
+        ? `Added by hand, so there is no ${word} to look up. You can add its details yourself.`
         : noCds(record, state) ? 'MusicBrainz lists no CDs of this album.' : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, `${noun} ${word}`)} of this album.` : ''}`;
-      return card('record-pressing', title, change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, vinyl));
+      return card('record-pressing', title, change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, pressingRows(record, null)));
     }
-    if (state.status === 'loading') return card('record-pressing', title, change, placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, vinyl));
+    if (state.status === 'loading') return card('record-pressing', title, change, own ? null : placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, pressingRows(record, null)));
     const release = state.status === 'ready' && state.data.release;
-    if (!release) return card('record-pressing', title, change, h('dl', { class: 'facts' }, factRow(word.charAt(0).toUpperCase() + word.slice(1), (V.pressingOf(record) || {}).about), vinyl));
-    return card('record-pressing', title, change, h('dl', { class: 'facts' },
-      factRow('Released', meta(releaseDate(release.date), countryName(release.country))),
-      factRow('Label', release.label),
-      factRow('Catalog no.', release.catalog),
-      factRow('Barcode', release.barcode),
-      factRow('Format', release.format),
-      vinyl,
-      factRow('Note', release.note)));
+    const about = release ? null : factRow(word.charAt(0).toUpperCase() + word.slice(1), (V.pressingOf(record) || {}).about);
+    return card('record-pressing', title, change, h('dl', { class: 'facts' }, about, pressingRows(record, release)));
+  }
+
+  // Opens the edit dialog at the pressing details you type yourself.
+  function describePressing(record) {
+    openEditor(record.id);
+    $('#edit-own-pressing').open = true;
+    $('#edit-own-pressing').scrollIntoView({ block: 'center' });
   }
 
   // Opens the edit dialog with the list of pressings open.
@@ -2554,7 +2725,7 @@
         h('button', { type: 'button', id: 'record-discography', onclick: () => openArtist(record) }, icon(ICONS.disc), 'Discography')));
 
     const main = h('div', { class: 'record-main' },
-      isWish ? null : pressingCard(record, state),
+      isWish && !record.ownPressing ? null : pressingCard(record, state, isWish),
       state.status === 'none'
         ? card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, "This record was added by hand, so it isn't linked to MusicBrainz and has no tracklist. Add the album from search to link it."))
         : tracklistCard(record, state, groups),
@@ -3660,9 +3831,10 @@
     if (shared === mine) renderShared();
   }
 
-  // The color or pressing to look for, in words, when one was picked. A color with no name of its own
+  // The color or pressing to look for, in words, when one was typed or picked. A color with no name of its own
   // would only show as a code like #1d4ed8, which means nothing to someone in a record store.
   function sharedVinyl(record) {
+    if (record.ownPressing && record.ownPressing.note) return record.ownPressing.note;
     if (S.mediumOf(record) === 'cd') return null;
     const { vinyl } = V.discLook(record);
     const pressing = V.pressingOf(record);
@@ -4451,7 +4623,10 @@
   }, name === 'all' ? 'All' : WORDS[name].name)));
   checkForCds();
   fillFormatSelects();
+  makePressingFields('#manual-pressing');
+  makePressingFields('#edit-own-pressing');
   renderAdd();
+  setManualCover(null);
   $('#small-records').checked = smallRecords();
   $('#small-records').addEventListener('change', (e) => setSmallRecords(e.target.checked));
 
@@ -4499,6 +4674,11 @@
   $('#edit-pressing-btn').addEventListener('click', togglePressingPicker);
   $('#pressing-filter').addEventListener('input', renderPressingList);
   $('#edit-form').elements.format.addEventListener('change', onEditFormat);
+  // The disc in the dialog takes the vinyl color as you type it.
+  $('#edit-own-pressing').addEventListener('input', () => {
+    ownDraft.ownPressing = readPressingFields('#edit-own-pressing');
+    renderVinylEditor();
+  });
   for (const field of [$('#vinyl-hex'), $('#vinyl-hex-2')]) {
     field.addEventListener('input', typeHex);
     field.addEventListener('change', typeHex);
@@ -4521,6 +4701,7 @@
     event.preventDefault();
     saveManual(addWithUndo);
   });
+  $('#manual-add').addEventListener('toggle', () => suggestGenres('#manual-genre-list'));
   $('#manual-wish').addEventListener('click', () => {
     if ($('#manual-form').reportValidity()) saveManual(wishWithUndo);
   });

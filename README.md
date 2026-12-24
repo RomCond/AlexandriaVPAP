@@ -7,7 +7,7 @@ The app used to be called Record Catalog.
 ## What it does
 
 - **Keep vinyl and CDs together.** They share one collection. The switch next to the name shows **All**, **Vinyl** or **CD** on every screen. See [Vinyl and CDs](#vinyl-and-cds).
-- **Add records.** Type part of an album or artist name, or a barcode, and tap a result. The app fills in the year and cover. You can also scan the barcode with a phone's camera, or add a record by hand. Tap **Wishlist** instead of **Add** for one you're still looking for. For a barcode MusicBrainz doesn't know, the app asks Discogs what the record is. See [Adding records](#adding-records) and [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know).
+- **Add records.** Type part of an album or artist name, or a barcode, and tap a result. The app fills in the year and cover. You can also scan the barcode with a phone's camera, or add a record by hand, with a cover and pressing details of your own. See [Your own covers and pressing details](#your-own-covers-and-pressing-details). Tap **Wishlist** instead of **Add** for one you're still looking for. For a barcode MusicBrainz doesn't know, the app asks Discogs what the record is. See [Adding records](#adding-records) and [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know).
 - **Import a list.** If your records are already in a note or a spreadsheet, tap **Import** on the Collection page and paste the list or choose the file. The app then looks each record up on MusicBrainz in the background. See [Importing records](#importing-records).
 - **Browse the collection.** The buttons next to the search box switch between covers, three across on a phone, and a slim list. The app remembers your choice. Records are grouped under the first letter of the artist's name, ignoring a leading "The". On a list of more than 20 records sorted by artist or title, a strip of letters shows on the right side. Tap a letter, or slide a finger along the strip, to jump to it. **Filter** opens the format filter and the sort order: artist, recently added, year (grouped by decade), genre or title. Sorted by genre, records group under their genre and sort by artist within it. See [Genres](#genres). Tap a record to open its page.
 - **Look at a record.** Each record has its own page, with the sleeve and the record pulled out in its vinyl's color, or a CD's case with the disc out, the tracklist, credits, photos and links. See [Record pages](#record-pages).
@@ -95,7 +95,7 @@ To measure what each kind of sync reads, run `docs/investigations/sync-reads/mea
 
 Tap **Share** at the bottom of the Collection page to make a private link to your wishlist, your collection or both. Send it to family and friends, and they can look up what you want and what you have before buying a gift. They need no account. On the wishlist, **Find it** searches Discogs for the record.
 
-The page shows each record's cover, title, artist, year and format, and the vinyl color or pressing you picked. It also shows the name you typed, which you can leave empty. Your notes, your email and the dates you added things never leave your own copy. Anyone the link is passed on to can open it too.
+The page shows each record's cover, title, artist, year and format, and the vinyl color or pressing you picked or typed. A [cover you added yourself](#your-own-covers-and-pressing-details) isn't shared, so that record shows the Cover Art Archive's cover or a plain sleeve. It also shows the name you typed, which you can leave empty. Your notes, your email and the dates you added things never leave your own copy. Anyone the link is passed on to can open it too.
 
 The link follows your lists. After a sync that changed something it shows, the shared page has the change. While the owner has paused sync, the page stays as it was.
 
@@ -119,7 +119,7 @@ On CD, soundtracks, EPs and mixtapes that MusicBrainz has no CD of show too, wit
 
 When a barcode turns out to be the other one, the app says so and offers **Add as CD** or **Add as vinyl**. A cassette's barcode gets a message saying so instead of a result. MusicBrainz is missing many vinyl pressings, so for a barcode it has no release for, the app asks [Discogs](https://www.discogs.com) what the record is and searches for that artist and album instead. When MusicBrainz has nothing under that name either, the app fills in **Add it by hand** with what Discogs says. See [Barcodes MusicBrainz doesn't know](#barcodes-musicbrainz-doesnt-know). Search includes LPs and 12" records, and leaves out 45s (7") and 10" records unless you tick **Include 45s and 10" records** on the Add page. The **45s and 10"** chip in the discography is the same setting.
 
-One tap adds a record, and the app fills in its year and cover art. You can add anything that isn't in the database by hand. You keep one copy per album on vinyl and one on CD, so one you already have shows "In collection" instead of an Add button. A deluxe edition counts as its own album.
+One tap adds a record, and the app fills in its year and cover art. You can add anything that isn't in the database by hand, with its year, genre, notes, [cover and pressing details](#your-own-covers-and-pressing-details). You keep one copy per album on vinyl and one on CD, so one you already have shows "In collection" instead of an Add button. A deluxe edition counts as its own album.
 
 **Wishlist**, beside **Add** on each result, puts the album on your wishlist instead. It then says **Wishlisted**, and another tap takes it off. A wish made from a barcode keeps that exact pressing or edition, also when **Got it** moves it into your collection. **Add it by hand** has **Add to wishlist** beside its Add button.
 
@@ -206,6 +206,18 @@ Some pressings have a cover of their own, like the Dirty Hit alternative cover o
 
 The app finds the front cover in the same Cover Art Archive list of the release's images it reads for the label photo, so it costs no extra request, and keeps the image id with the pressing like the rest of the lookup. A pressing chosen before this version gets its front cover the next time the record shows on Random or its page, or is saved from its edit screen: one Cover Art Archive request. The app doesn't check whether a pressing's front is the same image as the album's, so it shows the pressing's front whenever there is one.
 
+## Your own covers and pressing details
+
+For a record MusicBrainz and Discogs don't have, or have wrong, you can fill in the rest yourself, in **Add it by hand** or in a record's edit screen.
+
+**Add a cover**, or **Use my own cover** in the edit screen, takes a picture from your device. On a phone that can be a photo you take on the spot. The app keeps the square in the middle of the picture, so crop a photo to the sleeve first. Your cover shows everywhere in place of any other, and the background color follows it. **Remove** goes back to the cover from the Cover Art Archive, if there is one.
+
+The app saves the picture with the record as a JPEG of up to 600px and about 30 KB, so it syncs and goes into backups with no setup. All of them together can take 1.2 MB, which is room for at least 30, so they never crowd out the records themselves. Past that, the app asks you to remove one first.
+
+**Pressing details**, or **Edition details** for a CD, has boxes for the vinyl color, year, country, label, catalog number and barcode. All are optional. The record is drawn in the color you type, like "Blue marbled", unless you pick one from the swatches. When you also chose a pressing from MusicBrainz, what you typed shows in place of what it says. A record with details of its own is left out of **Find colored pressings**.
+
+Reload the app on your other devices after the update that brought these. A page left open from before it drops your cover and details from a record you edit there.
+
 ## Finding colored pressings
 
 Most records are black, so after an import the job is finding the few that aren't. **Find colored pressings**, at the bottom of the Collection page, checks the vinyl pressings MusicBrainz lists for each album you haven't given a pressing or a color, and reads the color noted for each one. It shows "Checked 120 of 340" as it goes, at about a second per album, after any search or lookup you start. Once started, it keeps going whenever the app is open, so you can leave the page and come back. It waits while the device is offline. Each album is checked once: the app keeps what it found with the record and syncs it, and like a genre lookup it doesn't count as a change you made, so a choice made on another device wins.
@@ -226,7 +238,7 @@ Holding the same sleeve up for a few seconds counts once. The list shows each sc
 
 ## Genres
 
-Each record's genre comes from [MusicBrainz](https://musicbrainz.org/doc/Genre), where listeners vote on the genres of albums and artists. The app takes the album's genre with the most votes, when it has at least 3 votes. Fewer votes are often one listener's guess, and many albums have none, so then it takes the artist's top genre instead. A tie between the album's top genres goes to the one the artist has more votes for. Records with neither, and records you typed in by hand, show under "Genre unknown". The app keeps the top three genres and when it looked them up, so it asks only once. When MusicBrainz had no genres, it asks again after 90 days.
+Each record's genre comes from [MusicBrainz](https://musicbrainz.org/doc/Genre), where listeners vote on the genres of albums and artists. The app takes the album's genre with the most votes, when it has at least 3 votes. Fewer votes are often one listener's guess, and many albums have none, so then it takes the artist's top genre instead. A tie between the album's top genres goes to the one the artist has more votes for. Records with neither, and records you typed in by hand without a genre, show under "Genre unknown". The app keeps the top three genres and when it looked them up, so it asks only once. When MusicBrainz had no genres, it asks again after 90 days.
 
 The app looks up genres in the background, one record a second or so, a moment after you add a record. Records added before this version get theirs a few seconds after the app opens. Searches, discographies and import lookups go first. A record costs one request, or two when the album's genres don't settle it. Records by the same artist share the artist's request.
 
@@ -261,7 +273,7 @@ The app saves each discography you open and shows the saved copy at once next ti
 
 Covers load at 500px in lists and the cover grid, and at 1200px for the random pick and a record's page. Those sizes keep them sharp on phone screens. When the collection has already loaded a cover, or its color is already saved, those two show the 500px cover first and fade the 1200px one in over it. A cover the collection has loaded shows straight away. While Random is open, the next pick's cover loads ahead.
 
-A record whose pressing has its own front cover shows that one instead. See [Pressing covers](#pressing-covers).
+A record whose pressing has its own front cover shows that one instead. See [Pressing covers](#pressing-covers). A cover you added yourself wins over both. See [Your own covers and pressing details](#your-own-covers-and-pressing-details).
 
 To read a cover's main color, the app needs the image server to allow cross-origin reads. If it doesn't, the app uses the record's placeholder color. The app reads each cover's color once and saves it with the record, and backups include it. Like a pressing or genre lookup, saving the color doesn't count as a change you made.
 

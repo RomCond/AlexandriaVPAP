@@ -1338,6 +1338,83 @@ test('choosing the album cover over the pressing\'s is your own change, and read
   assert.equal(store.update('kob', { notes: 'Mint' }).albumCover, true, 'kept through other edits');
 });
 
+const OWN_COVER = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+
+test('a cover and pressing details of your own are saved, backed up and synced with the record', () => {
+  const storage = S.memoryStorage();
+  const store = S.createStore(storage);
+  const demo = store.add({
+    artist: 'The Locals', title: 'Demo', genre: 'surf rock', ownCover: OWN_COVER,
+    ownPressing: { year: 1984, label: '  Garage  Tapes ', catalog: '', price: 'no such field' },
+  });
+  assert.deepEqual(demo.ownPressing, { year: '1984', label: 'Garage Tapes' }, 'tidied, with the empty and unknown boxes left out');
+  const same = (copy) => assert.deepEqual([copy.ownCover, copy.ownPressing, copy.genre], [OWN_COVER, demo.ownPressing, 'surf rock']);
+  same(S.createStore(storage).get(demo.id));
+  const backup = S.createStore(S.memoryStorage());
+  restore(backup, store.exportJSON());
+  same(backup.get(demo.id));
+  const other = S.createStore(S.memoryStorage());
+  other.applySyncState(JSON.parse(JSON.stringify(store.syncState())));
+  same(other.get(demo.id));
+
+  const plain = store.add(kindOfBlue);
+  assert.ok(!('ownCover' in plain) && !('ownPressing' in plain), 'a record without them is saved as before');
+  for (const bad of ['https://example.com/a.jpg', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:image/jpeg;base64,"><b>', `data:image/jpeg;base64,${'A'.repeat(S.OWN_COVER_LENGTH)}`]) {
+    assert.equal(S.cleanRecord({ ...kindOfBlue, ownCover: bad }).ownCover, undefined);
+  }
+});
+
+test('changing your own cover reads the cover color again, and taking it away brings back the other cover', () => {
+  const store = S.createStore(S.memoryStorage());
+  store.add(kindOfBlue);
+  store.setCoverColor('kob', 'rgb(1 2 3)');
+  assert.equal(store.update('kob', { ownCover: OWN_COVER }).coverColor, null);
+  store.setCoverColor('kob', 'rgb(1 2 3)');
+  assert.equal(store.get('kob').coverColor, null, 'the color of a cover it no longer shows');
+  store.setCoverColor('kob', 'rgb(4 5 6)', OWN_COVER);
+  assert.equal(store.update('kob', { notes: 'Mint' }).coverColor, 'rgb(4 5 6)', 'kept through other edits');
+  const without = store.update('kob', { ownCover: null });
+  assert.deepEqual([without.ownCover, without.coverColor], [undefined, null]);
+});
+
+test('a copy from a version of the app without your own cover and details does not win over the same edit with them', () => {
+  const mine = { ...S.cleanRecord({ ...kindOfBlue, ownCover: OWN_COVER, ownPressing: { note: 'Blue' } }), updatedAt: at(3) };
+  const { ownCover, ownPressing, ...dropped } = mine;
+  for (const [a, b] of [[mine, dropped], [dropped, mine]]) {
+    const [merged] = S.mergeSyncStates(syncState({ records: [a] }), syncState({ records: [b] })).records;
+    assert.deepEqual([merged.ownCover, merged.ownPressing], [ownCover, ownPressing]);
+  }
+});
+
+test('a cover that does not fit on the device leaves everything as it was', () => {
+  const storage = S.memoryStorage();
+  let full = false;
+  const store = S.createStore({
+    ...storage,
+    getItem: (key) => storage.getItem(key),
+    removeItem: (key) => storage.removeItem(key),
+    setItem(key, value) {
+      if (full && value.includes(OWN_COVER)) throw new Error('QuotaExceededError');
+      storage.setItem(key, value);
+    },
+  });
+  store.add(kindOfBlue);
+  full = true;
+  assert.throws(() => store.update('kob', { notes: 'Mint', ownCover: OWN_COVER }), /no room left/);
+  assert.deepEqual([store.get('kob').notes, store.get('kob').ownCover], [S.cleanRecord(kindOfBlue).notes, undefined]);
+  assert.throws(() => store.add({ artist: 'Can', title: 'Tago Mago', ownCover: OWN_COVER }), /no room left/);
+  assert.equal(store.all().length, 1);
+});
+
+test('your own covers have a limit together, and replacing one does not count it twice', () => {
+  const store = S.createStore(S.memoryStorage());
+  const big = `data:image/jpeg;base64,${'A'.repeat(S.OWN_COVER_LENGTH - 40)}`;
+  const fits = Math.floor(S.OWN_COVERS_TOTAL / big.length);
+  for (let i = 0; i < fits; i++) store[i % 2 ? 'add' : 'addToWishlist']({ id: `r${i}`, artist: 'Can', title: `Live ${i}`, ownCover: big });
+  assert.equal(store.hasRoomForCover(big), false);
+  assert.equal(store.hasRoomForCover(big, 'r1'), true);
+});
+
 test('a merge brings a front cover looked up on the other device along, without making the record newer', () => {
   const base = { ...kindOfBlue, format: 'LP', addedAt: at(1) };
   // The phone picked the pressing before the app kept front covers and read the album cover's color.
@@ -1599,6 +1676,7 @@ const bleachers = (fields = {}) => ({ id: 'bl', artist: 'Bleachers', title: 'Ble
 test('the finder checks each album you haven\'t given a pressing or color, once', () => {
   assert.equal(S.needsColorCheck(bleachers()), true);
   assert.equal(S.needsColorCheck(bleachers({ releaseGroupId: null })), false, 'typed in by hand');
+  assert.equal(S.needsColorCheck(bleachers({ ownPressing: { note: 'Red' } })), false, 'you described the pressing');
   assert.equal(S.needsColorCheck(bleachers({ releaseId: 'rel-1' })), false, 'pressing chosen');
   assert.equal(S.needsColorCheck(bleachers({ vinyl: { color: '#111111', pattern: 'solid' } })), false, 'color chosen');
   const checked = bleachers({ colorCheck: { releaseGroupId: 'rg-bl', at: at(2), looks: [] } });

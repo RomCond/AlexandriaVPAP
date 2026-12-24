@@ -27,10 +27,15 @@
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
-  // What the page shows of a record. Notes, when it was added and its own id stay out.
+  // What the page shows of a record. Notes, when it was added and its own id stay out. So does a cover
+  // you added yourself, with the color read from it: at up to 40,000 characters each, a few dozen
+  // would fill the document. Of your own pressing details, only the color or edition is shown.
   const SHARED_FIELDS = ['artist', 'title', 'year', 'format', 'releaseGroupId', 'releaseId', 'coverColor', 'vinyl', 'pressing', 'albumCover'];
   function sharedItem(record) {
-    return Object.fromEntries(SHARED_FIELDS.filter((field) => record[field]).map((field) => [field, record[field]]));
+    const item = Object.fromEntries(SHARED_FIELDS.filter((field) => record[field]).map((field) => [field, record[field]]));
+    if (record.ownCover) delete item.coverColor;
+    if (record.ownPressing && record.ownPressing.note) item.ownPressing = { note: record.ownPressing.note };
+    return item;
   }
 
   // Records as the text of a shared list, in the order of their ids, so every device writes the same text.
