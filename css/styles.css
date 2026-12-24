@@ -1595,7 +1595,8 @@ button.wished {
   white-space: nowrap;
 }
 
-.big-notes { font-style: italic; }
+/* Slanted letters lean out past the end of their line, so there's room for the last one. */
+.big-notes { padding: 0 0.3em; font-style: italic; }
 
 /* On a very short screen only the title and artist fit. Details has the rest. */
 @container (max-height: 239px) {

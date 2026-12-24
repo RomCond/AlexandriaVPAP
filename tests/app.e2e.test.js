@@ -4447,6 +4447,29 @@ test('going back on Random passes over records that are deleted or that the swit
   }
 });
 
+test('the notes on Random\'s record show whole, with no slanted letter cut off at the end', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const shelf = { records: shelfOf('One').records.map((record) => ({ ...record, notes: 'Half off' })) };
+    const { context, page, errors } = await openRandom(browser, shelf, { ...TOUCH_PHONE, deviceScaleFactor: 3, reducedMotion: 'reduce' });
+    await page.click('#spin-btn');
+    await atRest(page, 1);
+    // The app's font isn't loaded here, so a stand-in that leans as far.
+    await page.addStyleTag({ content: '.big-notes { font-family: "DejaVu Sans", sans-serif; }' });
+    const notes = page.locator(`${WORDS} .big-notes`);
+    assert.equal(await notes.textContent(), 'Half off');
+    const { x, y, width, height } = await notes.boundingBox();
+    const clip = { x: x - 10, y, width: width + 20, height };
+    const before = await page.screenshot({ clip });
+    await notes.evaluate((el) => { el.style.overflow = 'visible'; });
+    assert.ok(before.equals(await page.screenshot({ clip })), 'letting the letters out of their box shows no more of them');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Random keeps its pick through Details, and says why when there is nothing to pick', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
