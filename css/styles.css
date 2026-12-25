@@ -3119,16 +3119,8 @@ button.swatch.auto:hover { background: var(--surface-2); }
 
 /* ---------- What's new ---------- */
 
-.news-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
-}
-
-.news-note p { flex: 1 1 220px; margin: 0; }
-.news-note strong { display: block; }
+.news-dialog { width: min(380px, calc(100% - 32px)); }
+.news-dialog .dialog-actions button { flex: 1; }
 
 .news-link { margin: 16px 0 0; text-align: center; }
 

@@ -75,12 +75,6 @@
         <a href="#collection">Collection <span class="count" id="count-collection">0</span></a>
         <a href="#wishlist">Wishlist <span class="count" id="count-wishlist">0</span></a>
       </nav>
-      <!-- After an update, until it's opened or dismissed. -->
-      <aside class="banner news-note" id="news-note" aria-label="New in Alexandria" hidden>
-        <p><strong>New in Alexandria</strong> <span id="news-note-text"></span></p>
-        <a class="button small" href="#news">See what's new</a>
-        <button type="button" class="link small" id="news-dismiss">Dismiss</button>
-      </aside>
       <div class="browse-tools" id="collection-tools">
         <input type="search" id="filter-text" placeholder="Search records" aria-label="Search your records">
         <div class="view-switch" id="view-switch" role="group" aria-label="Show records as">
@@ -470,6 +464,18 @@
         <button type="button" class="primary" id="shelf-done">Done</button>
       </div>
     </div>
+  </dialog>
+
+  <!-- Asked once when the app opens after an update. -->
+  <dialog id="news-dialog" class="news-dialog" aria-labelledby="news-ask-heading" aria-describedby="news-ask-text">
+    <form method="dialog" class="edit-form">
+      <h2 id="news-ask-heading" tabindex="-1" autofocus>Something new in Alexandria</h2>
+      <p id="news-ask-text"><span id="news-names"></span>. Would you like to look?</p>
+      <div class="dialog-actions">
+        <button value="yes" class="primary">Yes, show me</button>
+        <button value="no">No thanks</button>
+      </div>
+    </form>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

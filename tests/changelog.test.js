@@ -32,7 +32,7 @@ test('versions compare as numbers, so 1.10.0 is newer than 1.9.0', () => {
   assert.deepEqual(since('2.0.0', releases), []);
 });
 
-test("the note names what's new before what got better or was fixed, and counts the rest", () => {
+test("the summary names what's new before what got better or was fixed, and counts the rest", () => {
   const release = (...changes) => ({ changes: changes.map(([kind, name]) => ({ kind, name })) });
   assert.equal(summary([]), '');
   assert.equal(summary([release(['new', 'A'])]), 'A');

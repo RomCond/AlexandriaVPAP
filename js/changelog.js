@@ -22,7 +22,7 @@
       version: '1.9.0',
       date: '2026-12-25',
       changes: [
-        { kind: 'new', name: 'A list of changes', text: 'This page lists what changed in each version. After an update, a note on the Collection page points here. You can always open it from the bottom of that page.' },
+        { kind: 'new', name: 'A list of changes', text: 'This page lists what changed in each version. After an update, the app asks if you want to look. You can always open it from the bottom of the Collection page.' },
       ],
     },
     {

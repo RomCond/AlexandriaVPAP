@@ -73,7 +73,7 @@ The app saves records in the browser's `localStorage`, so each browser and devic
 
 ## Versions and the change log
 
-Each version has a number, like 1.9.0, and a list of what changed in it. People see the list on **What's new**, linked with the version number from the bottom of the Collection page. Its address is `#news`, so you can send someone a link to it when you want to hear what they think. After an update, a note at the top of the Collection page names what's new until they open the list or tap **Dismiss**. Each device remembers the version seen last. Someone new to the app doesn't get the note, and someone who used the app before it kept track gets it from version 1.8.0 on.
+Each version has a number, like 1.9.0, and a list of what changed in it. People see the list on **What's new**, linked with the version number from the bottom of the Collection page. Its address is `#news`, so you can send someone a link to it when you want to hear what they think. The first time the app opens after an update, a small window names what's new and asks if they'd like to look. **Yes, show me** opens the list, and **No thanks** closes the window until the next update. Each device remembers the version seen last. Someone new to the app isn't asked, and someone who used the app before it kept track is asked about version 1.8.0 on.
 
 `js/changelog.js` is the change log. A change people can notice adds to it in the same pull request:
 

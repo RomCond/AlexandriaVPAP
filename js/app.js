@@ -4631,16 +4631,23 @@
   }
   const markNewsSeen = () => store.setPref('seenVersion', news.LATEST);
 
-  function renderNewsNote() {
+  // Asks once, as the app opens after an update. Someone looking at a shared list came for that.
+  function askAboutNews() {
     const unseen = news.since(seenVersion());
-    $('#news-note').hidden = !unseen.length;
-    $('#news-note-text').textContent = news.summary(unseen);
+    if (!unseen.length || currentView() === 'shared') return;
+    $('#news-names').textContent = news.summary(unseen);
+    $('#news-dialog').showModal();
+  }
+
+  // Closing it any other way than Yes, like with Escape, is a no.
+  function onNewsAnswer() {
+    if ($('#news-dialog').returnValue === 'yes') location.hash = 'news';
+    else markNewsSeen();
   }
 
   function openNews() {
     const unseen = news.since(seenVersion());
     markNewsSeen();
-    renderNewsNote();
     $('#news-list').replaceChildren(...news.RELEASES.map((release) => h('article', { class: 'card news-release' },
       h('header', {},
         h('h2', {}, `Version ${release.version}`),
@@ -4873,11 +4880,7 @@
   sync.onChange(renderSync);
 
   $('#news-version').textContent = `Version ${news.LATEST}`;
-  $('#news-dismiss').addEventListener('click', () => {
-    markNewsSeen();
-    renderNewsNote();
-  });
-  renderNewsNote();
+  $('#news-dialog').addEventListener('close', onNewsAnswer);
 
   $('#share-btn').addEventListener('click', openShare);
   $('#share-send').addEventListener('click', sendShareLink);
@@ -4904,6 +4907,7 @@
   scheduleGenres(GENRES_START_MS);
   scheduleColorCheck(COLORS_START_MS);
   returnToSpot();
+  askAboutNews();
   // Without storage or a session to remember in, a reload could lose records or repeat, so the page stays as it is.
   if (store.persistent && session(() => true)) {
     updater.start();
