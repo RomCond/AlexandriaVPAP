@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, serverTimestamp, Timestamp, writeBatch, runTransaction, onSnapshot, setLogLevel } = require('firebase/firestore');
+const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, serverTimestamp, Timestamp, query, where, writeBatch, runTransaction, onSnapshot, setLogLevel } = require('firebase/firestore');
 
 setLogLevel('silent');
 
@@ -341,6 +341,74 @@ test('the pause setting holds only its own fields, of the right kinds', async ()
   await assertSucceeds(setDoc(settings(db), { paused: true, pausedAt: serverTimestamp(), message: 'x'.repeat(280) }));
   await assertFails(updateDoc(settings(db), { paused: false }), 'an update sets pausedAt again');
   await assertFails(setDoc(doc(db, 'settings', 'other'), { paused: true, pausedAt: serverTimestamp() }), 'no other settings document');
+});
+
+const LINK = 'AbCdEfGhIjKlMnOpQrSt_-';
+const OTHER_LINK = 'B'.repeat(22);
+const share = (db, id = LINK) => doc(db, 'shares', id);
+const shareOf = (uid, extra = {}) => ({ owner: uid, name: 'Ana', bySiteOwner: uid === OWNER, wishlist: '[]', updatedAt: serverTimestamp(), ...extra });
+const accessOf = (who, status) => ({ [`access/${people[who].uid}`]: { status, ...people[who].token, requestedAt: Timestamp.now() } });
+
+test('whoever has a link can read its share, and nothing else', async () => {
+  await given({ ...accessOf('ana', 'approved'), 'users/ana-uid/sync/0': { state: 'x', version: 1 } });
+  await assertSucceeds(setDoc(share(as('ana')), shareOf('ana-uid')));
+  await assertSucceeds(setDoc(share(as('owner'), OTHER_LINK), shareOf(OWNER)));
+  await assertSucceeds(getDoc(share(stranger())));
+  await assertSucceeds(getDoc(share(stranger(), OTHER_LINK)));
+  await assertSucceeds(getDoc(share(as('ben'))), 'signed in with no access');
+  assert.equal((await assertSucceeds(getDoc(share(stranger(), 'C'.repeat(22))))).exists(), false, 'a wrong link finds nothing');
+  await assertFails(getDoc(bucket(stranger(), 'ana-uid')), 'the synced collection stays private');
+  await assertFails(getDoc(bucket(as('owner'), 'ana-uid')));
+  await assertFails(updateDoc(share(stranger()), { name: 'x', updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(share(stranger())));
+  await assertFails(deleteDoc(share(as('ben'))));
+});
+
+test('nobody can list shares but their own', async () => {
+  await given(accessOf('ana', 'approved'));
+  await assertSucceeds(setDoc(share(as('ana')), shareOf('ana-uid')));
+  const of = (db, uid) => getDocs(query(collection(db, 'shares'), where('owner', '==', uid)));
+  assert.equal((await assertSucceeds(of(as('ana'), 'ana-uid'))).size, 1);
+  assert.equal((await assertSucceeds(of(as('ben'), 'ben-uid'))).size, 0);
+  await assertFails(of(as('ben'), 'ana-uid'));
+  await assertFails(of(as('owner'), 'ana-uid'), 'not the site owner either');
+  await assertFails(of(stranger(), 'ana-uid'));
+  await assertFails(getDocs(collection(as('ana'), 'shares')));
+  await assertFails(getDocs(collection(stranger(), 'shares')));
+});
+
+test('only someone who syncs can share, under their own name in the rules', async () => {
+  await assertFails(setDoc(share(as('ana')), shareOf('ana-uid')), 'never asked');
+  await given({ ...accessOf('ana', 'pending'), ...accessOf('ben', 'approved') });
+  await assertFails(setDoc(share(as('ana')), shareOf('ana-uid')), 'pending');
+  await assertFails(setDoc(share(as('ana')), shareOf('ana-uid', { bySiteOwner: true })), 'claiming to be the site owner');
+  await assertFails(setDoc(share(as('ben')), shareOf('ben-uid', { bySiteOwner: true })), 'also when approved');
+  await assertFails(setDoc(share(as('ben')), shareOf('ana-uid')), 'for someone else');
+  await assertFails(setDoc(share(stranger()), shareOf('ana-uid')));
+  await assertSucceeds(setDoc(share(as('ben')), shareOf('ben-uid')));
+  await assertFails(setDoc(share(as('owner')), shareOf(OWNER)), "taking over someone else's link");
+});
+
+test('a share holds only its own fields, of the right kinds, under a long id', async () => {
+  const db = as('owner');
+  await assertFails(setDoc(share(db, 'short'), shareOf(OWNER)));
+  await assertFails(setDoc(share(db), shareOf(OWNER, { email: 'owner@example.com' })), 'no other fields');
+  await assertFails(setDoc(share(db), shareOf(OWNER, { name: 'x'.repeat(61) })));
+  await assertFails(setDoc(share(db), shareOf(OWNER, { wishlist: ['a'] })), 'a list is text');
+  await assertFails(setDoc(share(db), shareOf(OWNER, { collection: 'x'.repeat(900001) })));
+  await assertFails(setDoc(share(db), shareOf(OWNER, { updatedAt: Timestamp.fromDate(new Date('2020-01-01')) })));
+  await assertSucceeds(setDoc(share(db), shareOf(OWNER, { name: '', collection: '[]' })));
+  const { wishlist, ...without } = shareOf(OWNER, { collection: '[]' });
+  await assertSucceeds(setDoc(share(db), without), 'turning one list off');
+});
+
+test('removing someone closes their link, and they can still delete it', async () => {
+  await given(accessOf('ana', 'approved'));
+  await assertSucceeds(setDoc(share(as('ana')), shareOf('ana-uid')));
+  await given(accessOf('ana', 'denied'));
+  await assertFails(getDoc(share(stranger())));
+  await assertFails(setDoc(share(as('ana')), shareOf('ana-uid')));
+  await assertSucceeds(deleteDoc(share(as('ana'))));
 });
 
 test('everything else is denied', async () => {

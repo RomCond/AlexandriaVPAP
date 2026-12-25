@@ -1135,6 +1135,26 @@ button.wished {
   .sync-switch input, .sync-switch input::after { transition: none; }
 }
 .sync-account { margin-top: 16px; }
+
+/* The Share window */
+#share-text { margin: 12px 0 0; }
+#share-connect { margin-top: 12px; }
+#share-controls { display: grid; gap: 14px; margin-top: 14px; }
+#share-controls[hidden] { display: none; }
+#share-privacy, #share-problem { margin: 0; }
+#share-problem { margin-top: 12px; }
+
+.share-link { display: flex; gap: 8px; }
+.share-link[hidden] { display: none; }
+.share-link input { flex: 1; min-width: 0; color: var(--muted); }
+.share-link button { flex: none; }
+.share-lists { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.share-actions[hidden] { display: none; }
+
+/* A shared list's rows don't open anything, so they're plain text beside the cover. */
+#shared-list .cover-sm { width: 56px; }
+#shared-list .record { grid-template-columns: 56px 1fr; }
 .sync-account summary { color: var(--muted); cursor: pointer; }
 .sync-account code { overflow-wrap: anywhere; }
 

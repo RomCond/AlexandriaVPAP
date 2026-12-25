@@ -461,13 +461,15 @@ async function openApp(browser, { setup, ...options } = {}) {
  * it with the serial number of the last one it got. The answer waits until there is a newer one, so
  * each write reaches every listening device of that account at once. Every signed-in device listens
  * to fake.settings, the owner's switch in settings/sync, the same way, and only fake.owner can write it.
+ * fake.shares holds the share links by id, each with its owner. Anyone can read one, signed in or not.
+ * Set `oldRules` to refuse sharing, as rules from before it do.
  */
 const OWNER = { id: 'test-account-id', name: 'Site Owner', email: 'owner@example.com' };
 const ANA = { id: 'ana-account-id', name: 'Ana Lima', email: 'ana@example.com' };
 const BEN = { id: 'ben-account-id', name: 'Ben Ortiz', email: 'ben@example.com' };
 
 function fakeSyncService() {
-  const fake = { owner: OWNER, buckets: new Map(), versions: new Map(), access: new Map(), fail: null, calls: [], settings: null };
+  const fake = { owner: OWNER, buckets: new Map(), versions: new Map(), access: new Map(), fail: null, calls: [], settings: null, shares: new Map() };
   const serials = new Map();
   const waiting = [];
   let settingsSerial = 0;
@@ -523,6 +525,18 @@ function fakeSyncService() {
     if (action === 'writeSettings') {
       if (!isOwner || typeof arg.paused !== 'boolean') return denied;
       fake.setSettings({ paused: arg.paused, pausedAt: new Date().toISOString(), message: '' });
+      return {};
+    }
+    if (action === 'readShared') return fake.oldRules ? denied : { share: fake.shares.get(arg) || null };
+    if (action === 'readShares') return fake.oldRules ? denied : { shares: [...fake.shares.values()].filter((share) => share.owner === account.id) };
+    if (action === 'writeShare') {
+      if (!syncs || fake.oldRules) return denied;
+      if (arg.fresh) for (const [id, share] of [...fake.shares]) if (share.owner === account.id) fake.shares.delete(id);
+      fake.shares.set(arg.id, { ...arg.share, id: arg.id, owner: account.id, updatedAt: new Date().toISOString() });
+      return {};
+    }
+    if (action === 'deleteShares') {
+      for (const [id, share] of [...fake.shares]) if (share.owner === account.id) fake.shares.delete(id);
       return {};
     }
     if (action === 'list') return isOwner ? { people: [...fake.access.values()] } : denied;
@@ -629,6 +643,16 @@ function fakeSyncService() {
           requestAccess: () => call('request'),
           withdrawAccess: () => call('withdraw'),
           decideAccess: (id, status) => call('decide', { id, status }),
+          readShared: async (id) => (await call('readShared', id)).share,
+          readShares: async () => (await call('readShares')).shares,
+          makeShare: (id, share) => call('writeShare', { id, share, fresh: true }),
+          async changeShare(id, change) {
+            const { share } = await call('readShared', id);
+            const next = share && change(share);
+            if (next) await call('writeShare', { id, share: next });
+            return next ? { ...next, id } : share;
+          },
+          deleteShares: () => call('deleteShares'),
         },
       };
     }, signedIn ? account : null);
@@ -2005,6 +2029,164 @@ test('the app keeps syncing when the rules refuse to read the pause setting', { 
     assert.equal(await page.locator('#sync-problem').count(), 0);
     assert.deepEqual(errors, []);
     await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+const wantedVinyl = { color: '#1d4ed8', pattern: 'marbled' };
+
+test('a private link shows a wishlist to someone with no account, follows changes, and stops', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const fake = fakeSyncService();
+    const setup = async (context) => {
+      await fake.install(OWNER, { signedIn: true })(context);
+      await withCollection({
+        records: [{ id: 'r1', artist: 'Radiohead', title: 'Kid A', year: 2000, format: 'LP', releaseGroupId: 'rg-kida', notes: 'Found in Austin', addedAt: '2026-01-01T00:00:00.000Z' }],
+        wishlist: [
+          { id: 'w1', artist: 'Radiohead', title: 'OK Computer', year: 1997, format: 'LP', releaseGroupId: 'rg-okc', vinyl: wantedVinyl, notes: 'Only if cheap', addedAt: '2026-01-02T00:00:00.000Z' },
+          { id: 'w2', artist: 'Portishead', title: 'Dummy', year: 1994, format: 'CD', releaseGroupId: 'rg-dummy', ownPressing: { note: 'Gold disc' }, addedAt: '2026-01-03T00:00:00.000Z' },
+        ],
+      })(context);
+    };
+    const mine = await openApp(browser, { setup, viewport: { width: 390, height: 844 } });
+    const { page } = mine;
+    await page.locator('#sync-button[data-tone="ok"]').waitFor();
+    await page.click('#share-btn');
+    await page.locator('#share-make').waitFor();
+    assert.equal(await page.locator('#share-wishlist').isChecked(), true);
+    assert.equal(await page.locator('#share-collection').isChecked(), false);
+    await page.fill('#share-name', 'R');
+    await shot(page, 'share-start-390');
+    await page.press('#share-name', 'Enter');
+    await page.locator('#share-link-row').waitFor();
+    assert.equal(await page.locator('#share-dialog').isVisible(), true, 'Enter in the name box keeps the window open');
+    const link = await page.inputValue('#share-link');
+    assert.match(link, /#shared\/[\w-]{22}$/);
+    assert.equal(await page.locator('#share-wishlist').isDisabled(), true, 'the last list on goes off with Stop sharing');
+    assert.match(await text(page, '#share-text'), /Your link is on/);
+    await shot(page, 'share-on-390');
+
+    const guest = await openApp(browser, { setup: fake.install(BEN), viewport: { width: 390, height: 844 } });
+    const visit = async (url) => {
+      await guest.page.goto('about:blank');
+      await guest.page.goto(url);
+    };
+    await visit(link);
+    await guest.page.locator('#shared-list li').first().waitFor();
+    assert.equal(await text(guest.page, '#shared-heading'), "R's wishlist");
+    assert.deepEqual(await guest.page.locator('#shared-list .record-title').allInnerTexts(), ['Dummy', 'OK Computer']);
+    assert.match(await text(guest.page, '#shared-list li:nth-child(2) .record-meta'), /^Radiohead · 1997 · LP · colored vinyl$/);
+    assert.equal(await text(guest.page, '#shared-list li:nth-child(1) .record-meta'), 'Portishead · 1994 · CD · Gold disc', 'what you typed about the edition shows');
+    assert.equal(await guest.page.locator('#shared-switch').isVisible(), false, 'one list needs no switch');
+    assert.match(await text(guest.page, '#shared-summary'), /^2 albums · updated just now$/);
+    assert.doesNotMatch(await text(guest.page, 'main'), /Only if cheap|Austin|example\.com/);
+    assert.doesNotMatch(JSON.stringify([...fake.shares.values()]), /Only if cheap|Austin|example\.com/);
+    const find = guest.page.getByRole('link', { name: 'Find OK Computer on Discogs' });
+    assert.equal(await find.getAttribute('href'), 'https://www.discogs.com/search/?type=all&q=Radiohead%20OK%20Computer');
+    await assertNoJunkText(guest.page, 'the shared page');
+    assert.equal(await guest.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+    await shot(guest.page, 'shared-wishlist-390');
+
+    // Turning the collection on adds it to the same link.
+    await page.click('#share-dialog label:has(#share-collection)');
+    await page.waitForFunction(() => !document.querySelector('#share-wishlist').disabled);
+    await visit(link);
+    await guest.page.click('#shared-switch [data-list="collection"]');
+    assert.deepEqual(await guest.page.locator('#shared-list .record-title').allInnerTexts(), ['Kid A']);
+    assert.equal(await text(guest.page, '#shared-heading'), "R's records");
+    assert.equal(await guest.page.locator('#shared-list a').count(), 0, 'nothing to buy in the collection');
+    await guest.page.fill('#shared-filter', 'zzz');
+    assert.match(await text(guest.page, '#shared-summary'), /^Showing 0 of 1 record/);
+    await shot(guest.page, 'shared-both-390');
+
+    // Got it takes the wish off the shared list with the next sync.
+    await page.click('#share-close');
+    await openTab(page, 'wishlist');
+    await page.locator('.wish', { hasText: 'OK Computer' }).getByRole('button', { name: 'Got it' }).click();
+    await page.click('#sync-button');
+    await page.click('#sync-now');
+    await page.waitForFunction(() => !document.querySelector('#sync-now').disabled);
+    await page.click('#sync-close');
+    await visit(link);
+    await guest.page.locator('#shared-list li').first().waitFor();
+    assert.deepEqual(await guest.page.locator('#shared-list .record-title').allInnerTexts(), ['Dummy']);
+
+    // A new link ends the old one, and stopping ends them all. Both ask first.
+    await page.click('#share-btn');
+    await page.click('#share-renew');
+    await page.click('#share-confirm');
+    await page.waitForFunction((old) => document.querySelector('#share-link').value !== old, link);
+    const second = await page.inputValue('#share-link');
+    await visit(link);
+    await guest.page.locator('#shared-status', { hasText: "This link doesn't work" }).waitFor();
+    await shot(guest.page, 'shared-gone-390');
+    await page.click('#share-stop');
+    await page.click('#share-cancel');
+    assert.equal(fake.shares.size, 1);
+    await page.click('#share-stop');
+    await shot(page, 'share-confirm-390');
+    await page.click('#share-confirm');
+    await page.locator('#share-make').waitFor();
+    assert.equal(fake.shares.size, 0);
+    await visit(second);
+    await guest.page.locator('#shared-status', { hasText: "This link doesn't work" }).waitFor();
+
+    assert.deepEqual([...mine.errors, ...guest.errors], []);
+    await mine.context.close();
+    await guest.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Share says what is missing: signing in, access, the new rules, or a connection', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const fake = fakeSyncService();
+    fake.oldRules = true;
+    const { context, page, errors } = await openApp(browser, { setup: fake.install(), viewport: { width: 1100, height: 900 }, colorScheme: 'dark' });
+    await page.click('#share-btn');
+    assert.match(await text(page, '#share-text'), /Sign in to make a private link/);
+    await page.click('#share-connect');
+    await page.locator('#share-text', { hasText: 'Sharing needs new access rules' }).waitFor();
+    assert.equal(await page.locator('#sync-button').getAttribute('data-tone'), 'ok', 'sync works as before');
+    fake.oldRules = false;
+    await page.click('#share-connect');
+    await page.locator('#share-make').waitFor();
+    fake.fail = 'unavailable';
+    await page.click('#share-make');
+    await page.locator('#share-problem', { hasText: "Couldn't reach the sync service" }).waitFor();
+    fake.fail = null;
+    await page.click('#share-make');
+    await page.locator('#share-link-row').waitFor();
+    assert.equal(await page.locator('#share-problem').isVisible(), false);
+    await shot(page, 'share-on-1100-dark');
+    fake.fail = 'unavailable';
+    await page.click('#share-open');
+    await page.locator('#shared-retry').waitFor();
+    assert.match(await text(page, '#shared-status'), /Couldn't load this list/);
+    fake.fail = null;
+    await page.click('#shared-retry');
+    await page.locator('#shared-lists').waitFor();
+    assert.equal(await text(page, '#shared-heading'), 'Shared wishlist');
+    assert.match(await text(page, '#shared-summary'), /^Nothing here yet/);
+    await shot(page, 'shared-empty-1100-dark');
+    assert.deepEqual(errors, []);
+    await context.close();
+
+    const guest = await openApp(browser, { setup: fake.install(ANA, { signedIn: true }) });
+    await guest.page.click('#share-btn');
+    await guest.page.locator('#share-text', { hasText: "this site's owner" }).waitFor();
+    await guest.page.click('#share-connect');
+    await guest.page.locator('#sync-request').waitFor();
+    assert.equal(await guest.page.locator('#share-dialog').isVisible(), false);
+    await guest.context.close();
+
+    const off = await openApp(browser);
+    if (!syncConfigFilledIn) assert.equal(await off.page.locator('#share-btn').isVisible(), false, 'no Share until sync is set up');
+    await off.context.close();
   } finally {
     await browser.close();
   }

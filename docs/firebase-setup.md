@@ -2,7 +2,7 @@
 
 Sync keeps the same collection on your phone and your computer. Each person signs in with Google, and the app keeps a copy of their collection in your Firebase project.
 
-You own the site, so you decide who can sync. Anyone who opens the site can sign in and tap **Request access**. You see each request in the app and approve or deny it. Each approved person syncs their own collection, kept apart from yours. Nobody can read anyone else's collection, and that includes you reading theirs. You can remove someone's access later.
+You own the site, so you decide who can sync. Anyone who opens the site can sign in and tap **Request access**. You see each request in the app and approve or deny it. Each approved person syncs their own collection, kept apart from yours. Nobody can read anyone else's collection, and that includes you reading theirs, unless they send a link with [sharing](#turn-on-sharing). You can remove someone's access later.
 
 Only the access rules in your Firebase console know which account is yours. The repository is public, so your account id never goes in it.
 
@@ -162,6 +162,22 @@ The switch needs the rules from this version of `firestore.rules`. Until you pub
 
 Keep the filled-in rules in the console only. Don't commit them.
 
+## Turn on sharing
+
+[Sharing](../README.md#sharing) lets someone send a private link to their wishlist or collection. It needs the rules from this version of `firestore.rules`, which add one section, `shares`, and leave the rest as it was. Sync works the same before and after. Until you publish them, **Share** says that sharing needs new access rules.
+
+1. Wait until the updated app is live on your site. GitHub Pages takes a few minutes after the merge.
+2. Open `firestore.rules` in this repository and copy all of it.
+3. In the Firebase console, open **Firestore Database**, then the **Rules** tab.
+4. Replace everything in the editor with what you copied.
+5. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, and keep the quotes around it. The rules you are replacing have it in the same place, so copy it from there first.
+6. Click **Publish**.
+7. In the app, open **Share** and tap **Try again**, or reload the page.
+
+Keep the filled-in rules in the console only. Don't commit them.
+
+A link opens a separate copy, so nobody gets to read a synced collection. The person with the link can read that one copy and change nothing. Nobody can list the links there are, and that includes you in the app. You can see the copies in the Firebase console, as you can the synced collections.
+
 ## Remove someone's access
 
 Tap the cloud button. Under **People who sync**, tap **Remove access** next to the person, then **Remove access** again to confirm. Their next sync stops, and the records on their devices stay there. Their copy in Firebase stays too, and only the Firebase console can delete it, under `users/<their account id>/`.
@@ -207,6 +223,8 @@ A friend's sync costs more because the rules look up the friend's access documen
 
 As a rough guide, a person who opens or switches back to the app 20 times a day and makes 30 changes uses about 180 reads a day, or about 300 for a friend. Each change another device makes while the app is open adds about 3 reads for you, or about 9 for a friend. The free reads cover about 150 people at that pace. If they run out, the app says so and stops syncing on its own, and sync works again the next day. The Firebase console shows the day's reads under **Firestore Database**, on the **Usage** tab.
 
+Sharing adds a little. For each person who syncs, the app looks for their link once when the page opens, which costs one read. After a sync that changed something the link shows, it reads the shared copy and writes it again. Opening a link costs one read for yours, and two for a friend's, since the rules check that the friend still has access. These follow from what the app and the rules ask for, and weren't measured in the emulator.
+
 `docs/investigations/sync-reads/measure.js` measures these numbers in the emulator, for this version and the one before it, and the listener's in this version.
 
 ## Update the rules after an app update
@@ -245,10 +263,11 @@ To run the app only on each device, with nothing loaded from Firebase, open `js/
 | `access/<account id>` | One document per person who asked: `status` (pending, approved or denied), their `name` and `email` from Google, `requestedAt`, and `decidedAt` once you decide. You have none, since the rules name you. |
 | `users/<account id>/sync/0` to `f` | That person's collection, wishlist, vinyl and CD confirmations and deletions, in 16 documents. Each has `state`, a text of up to 400,000 characters, and `version`, how many times it has been written. |
 | `settings/sync` | The pause switch: `paused`, true or false, `pausedAt`, when you last turned it, and an optional `message` of up to 280 characters. The app doesn't write a message, but shows one you add in the console while sync is paused. |
+| `shares/<link id>` | What one share link shows: `owner`, the account id it belongs to, the `name` the person typed, `bySiteOwner`, true for yours, `updatedAt`, and the `wishlist` and `collection` as texts, for the lists that are turned on. It exists only while the link is on. |
 | `users/<account id>/sync/versions` | One count for each of the 16 documents, under fields `0` to `f`. A sync reads this first and reads only the documents whose count changed. The counts never go down. |
 
 Deleting someone's sync documents in the console doesn't delete anything from their devices. Their next sync writes them again, if they still have access. If you delete only `versions`, the next sync reads all 16 documents and writes `versions` again.
 
 ## Check the rules on your computer
 
-`npm run test:rules` runs the rules in Firebase's emulator, on your computer, against cases such as a stranger reading someone else's collection, a guest approving themselves, a pending guest syncing, a count going down, a write from the old app, and anyone but you writing the pause switch. It also runs the app's own Firebase calls through a request, an approval, a removal, and pausing and resuming sync. It needs Java and `npm install`, and the first run downloads the emulator. It never touches your Firebase project.
+`npm run test:rules` runs the rules in Firebase's emulator, on your computer, against cases such as a stranger reading someone else's collection, a guest approving themselves, a pending guest syncing, a count going down, a write from the old app, anyone but you writing the pause switch, and someone reading, listing or changing a share they shouldn't. It also runs the app's own Firebase calls through a request, an approval, a removal, a share link, and pausing and resuming sync. It needs Java and `npm install`, and the first run downloads the emulator. It never touches your Firebase project.

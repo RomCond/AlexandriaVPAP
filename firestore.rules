@@ -114,5 +114,41 @@ service cloud.firestore {
       allow create: if id == 'versions' && counters(request.resource.data) && maySync();
       allow update: if id == 'versions' && counters(request.resource.data) && noneGoDown(resource.data, request.resource.data) && maySync();
     }
+
+    // A share link's copy of a wishlist, a collection or both, under the link's id. Whoever has the link
+    // can read it, signed in or not. The id is 22 random characters and nobody can list anyone else's
+    // shares, so the link is the only way to one. The synced collection above stays private.
+    //
+    // Only someone who syncs can share, and their links stop working when the owner removes them. The
+    // owner has no access document, so the owner's shares say `bySiteOwner`, which nobody else can write.
+    match /shares/{id} {
+      function approved(uid) {
+        return get(/databases/$(database)/documents/access/$(uid)).data.status == 'approved';
+      }
+
+      function shareText(data, list) {
+        return !(list in data) || (data[list] is string && data[list].size() <= 900000);
+      }
+
+      function goodShare(data) {
+        return data.keys().hasAll(['owner', 'name', 'bySiteOwner', 'updatedAt'])
+          && data.keys().hasOnly(['owner', 'name', 'bySiteOwner', 'updatedAt', 'wishlist', 'collection'])
+          && data.owner == request.auth.uid
+          && data.name is string && data.name.size() <= 60
+          && data.updatedAt == request.time
+          && shareText(data, 'wishlist') && shareText(data, 'collection')
+          && data.bySiteOwner == isOwner()
+          && (isOwner() || approved(request.auth.uid));
+      }
+
+      // Asking for a link that isn't there finds nothing, rather than being refused.
+      allow get: if resource == null || resource.data.bySiteOwner || approved(resource.data.owner);
+      allow list: if signedInAs(resource.data.owner);
+      allow create: if id.matches('[A-Za-z0-9_-]{22}') && request.auth != null && goodShare(request.resource.data);
+      allow update: if signedInAs(resource.data.owner) && goodShare(request.resource.data);
+
+      // Turning a link off always works, also for someone who no longer syncs.
+      allow delete: if signedInAs(resource.data.owner);
+    }
   }
 }

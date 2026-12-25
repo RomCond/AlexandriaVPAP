@@ -175,6 +175,7 @@
    *   users/{account id}/sync/versions   every bucket's counter, under the bucket's id
    *   access/{account id}                an access record: status, name, email, requestedAt, decidedAt
    *   settings/sync                      the owner's switch: paused, pausedAt, and an optional message
+   *   shares/{link id}                   what a share link shows (js/share.js)
    *
    * Only the owner can list access/, so listAccess failing with permission-denied means "not the owner".
    *
@@ -187,6 +188,13 @@
    * message }, or null when there is no such document, and `onError` once if Firebase ends the
    * listener, such as when rules from before the setting refuse the read. writeSettings is for the
    * owner, and the rules refuse it from anyone else.
+   *
+   * A share is { id, name, bySiteOwner, updatedAt } with the texts of the lists it shows, as `wishlist`
+   * and `collection`. readShared is for the person with the link, who needs no account, and gives null
+   * when there is no such share. The others work on the signed-in account's own shares. makeShare
+   * replaces every share the account has, so the old link stops working in the same write. changeShare
+   * gives `change` the share as it is now and writes what it returns, if anything. It never makes a
+   * share, so a device that hasn't heard sharing stopped can't start it again, and gives null then.
    */
   async function firebaseService(config, load = (name) => import(`${FIREBASE_URL}/firebase-${name}.js`)) {
     const [app, auth, firestore] = await Promise.all(['app', 'auth', 'firestore'].map(load));
@@ -206,6 +214,21 @@
     const accessDoc = (id) => firestore.doc(db, 'access', id);
     const settingsDoc = () => firestore.doc(db, 'settings', 'sync');
     const me = () => session.currentUser;
+    const shareDoc = (id) => firestore.doc(db, 'shares', id);
+    const sharesOf = (uid) => firestore.getDocs(firestore.query(firestore.collection(db, 'shares'), firestore.where('owner', '==', uid)));
+    const asShare = (snapshot) => {
+      const share = { id: snapshot.id, name: snapshot.get('name'), bySiteOwner: snapshot.get('bySiteOwner') === true, updatedAt: time(snapshot.get('updatedAt')) };
+      for (const list of ['wishlist', 'collection']) if (typeof snapshot.get(list) === 'string') share[list] = snapshot.get(list);
+      return share;
+    };
+    const shareData = (uid, { name, bySiteOwner, wishlist, collection }) => ({
+      owner: uid,
+      name,
+      bySiteOwner,
+      updatedAt: firestore.serverTimestamp(),
+      ...(typeof wishlist === 'string' ? { wishlist } : {}),
+      ...(typeof collection === 'string' ? { collection } : {}),
+    });
     return {
       watchUser: (callback) => auth.onAuthStateChanged(session, (user) => callback(asUser(user))),
       signIn: async () => asUser((await auth.signInWithPopup(session, new auth.GoogleAuthProvider())).user),
@@ -245,6 +268,36 @@
         message: typeof snapshot.get('message') === 'string' ? snapshot.get('message') : '',
       } : null), onError),
       writeSettings: ({ paused }) => firestore.setDoc(settingsDoc(), { paused, pausedAt: firestore.serverTimestamp() }),
+      readShared: async (id) => {
+        const snapshot = await firestore.getDoc(shareDoc(id));
+        return snapshot.exists() ? asShare(snapshot) : null;
+      },
+      readShares: async () => (await sharesOf(me().uid)).docs.map(asShare),
+      makeShare: async (id, share) => {
+        const { uid } = me();
+        const old = await sharesOf(uid);
+        const batch = firestore.writeBatch(db);
+        old.docs.forEach((snapshot) => batch.delete(snapshot.ref));
+        batch.set(shareDoc(id), shareData(uid, share));
+        await batch.commit();
+      },
+      changeShare: (id, change) => {
+        const { uid } = me();
+        return firestore.runTransaction(db, async (transaction) => {
+          const snapshot = await transaction.get(shareDoc(id));
+          if (!snapshot.exists()) return null;
+          const share = asShare(snapshot);
+          const next = change(share);
+          if (!next) return share;
+          transaction.set(shareDoc(id), shareData(uid, next));
+          return { ...next, id };
+        });
+      },
+      deleteShares: async () => {
+        const batch = firestore.writeBatch(db);
+        (await sharesOf(me().uid)).docs.forEach((snapshot) => batch.delete(snapshot.ref));
+        await batch.commit();
+      },
     };
   }
 
@@ -253,6 +306,7 @@
     'permission-denied': 'notAllowed',
     'resource-exhausted': 'quotaReached',
     'alexandria/too-big': 'tooBig',
+    'alexandria/share-too-big': 'shareTooBig',
     unavailable: 'offline',
     'auth/network-request-failed': 'offline',
     'auth/unauthorized-domain': 'domainNotAuthorized',
@@ -739,12 +793,16 @@
       });
     }
 
+    // The service once it has loaded, for sharing. Null when sync isn't set up or is turned off.
+    let ready = Promise.resolve(null);
     const turnedOn = !(config && config.enabled === false);
     if (turnedOn && service) {
       use(service);
+      ready = Promise.resolve(service);
     } else if (turnedOn && isConfigured(config)) {
       state = { ...state, phase: 'starting' };
-      loadService(config).then(use, (error) => set({ phase: 'unavailable', problem: problemOf(error) }));
+      ready = loadService(config);
+      ready.then(use, (error) => set({ phase: 'unavailable', problem: problemOf(error) }));
     }
 
     // Signing in syncs right away when the account may, so a device's first sign-in brings the collection over.
@@ -839,6 +897,7 @@
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
+      ready,
       signIn,
       signOut,
       syncNow,
@@ -864,6 +923,7 @@
     AUTO,
     browserEnvironment,
     isConfigured,
+    problemOf,
     firebaseService,
     startSync,
   };

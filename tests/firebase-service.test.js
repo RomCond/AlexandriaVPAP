@@ -10,6 +10,7 @@ const path = require('path');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
 const S = require('../js/store.js');
 const Sync = require('../js/sync.js');
+const Share = require('../js/share.js');
 
 const PROJECT = 'demo-alexandria';
 const RULES = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8');
@@ -120,6 +121,28 @@ test('the owner approves and removes a guest, through the app\'s own Firebase ca
     assert.ok((await bucketsOf(anaId)) > 0, 'an approved guest stores a collection');
     assert.ok((await firstVersions()).versions, 'an approved guest listens');
 
+    // Ana shares a wishlist. The link opens signed out, follows the next sync, and a new link ends it.
+    const sharing = Share.startSharing(store, sync);
+    await sharing.check();
+    assert.deepEqual(sharing.state, { status: 'ready', share: null, busy: false, problem: null });
+    store.addToWishlist({ artist: 'Harmonia', title: 'Deluxe', notes: 'secret' });
+    await sharing.start({ name: 'Ana', wishlist: true, collection: false });
+    assert.equal(sharing.state.problem, null);
+    const first = sharing.state.share.id;
+    store.addToWishlist({ artist: 'La Düsseldorf', title: 'Viva' });
+    await sync.syncNow();
+    await sharing.check();
+    await sync.signOut();
+    const seenByAll = await service.readShared(first);
+    assert.deepEqual([seenByAll.name, Share.readList(seenByAll.wishlist).map((r) => r.title).sort(), Share.readList(seenByAll.collection)], ['Ana', ['Deluxe', 'Viva'], null]);
+    assert.doesNotMatch(JSON.stringify(seenByAll), /secret|ana@example/);
+    assert.ok(Date.parse(seenByAll.updatedAt) > Date.now() - 60000);
+    await as('ana');
+    await sharing.check();
+    await sharing.renew();
+    const second = sharing.state.share.id;
+    assert.deepEqual([await service.readShared(first), (await service.readShared(second)).name], [null, 'Ana']);
+
     await as('owner');
     await sync.decide(anaId, 'denied');
     assert.deepEqual([sync.state.people[0].status, sync.state.problem], ['denied', null]);
@@ -130,6 +153,7 @@ test('the owner approves and removes a guest, through the app\'s own Firebase ca
     assert.deepEqual([sync.state.access, sync.state.problem], ['denied', null]);
     await assert.rejects(service.exchange(nothing), { code: 'permission-denied' });
     await assert.rejects(firstVersions(), { code: 'permission-denied' }, 'a removed guest cannot listen');
+    await assert.rejects(service.readShared(second), { code: 'permission-denied' }, "a removed guest's link stops working");
 
     // Live updates through Firebase's own listener: a device with automatic syncing takes in what
     // another device writes, with no tap, and its own writes coming back sync nothing.
