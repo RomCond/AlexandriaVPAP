@@ -5229,3 +5229,60 @@ test('a CD shows a photo of its disc, from your edition or one like it, and plai
     await browser.close();
   }
 });
+
+test("after an update a note names what's new until it's read or dismissed, and someone new doesn't get it", { skip: !chromium && 'playwright is not installed' }, async () => {
+  const { LATEST, RELEASES, BEFORE_NEWS } = require('../js/changelog.js');
+  const browser = await chromium.launch();
+  try {
+    // Someone new sees no note, also once they have records. The list is still a tap away.
+    const fresh = await openApp(browser);
+    assert.equal(await fresh.page.isVisible('#news-note'), false);
+    await seedShelf(fresh.page, [{ id: 'r1', artist: 'Radiohead', title: 'Kid A' }]);
+    assert.equal(await fresh.page.isVisible('#news-note'), false);
+    assert.equal(await text(fresh.page, '.news-link'), `Version ${LATEST} · What's new`);
+    await fresh.page.click('.news-link a');
+    await fresh.page.locator('#view-news').waitFor();
+    assert.equal(await fresh.page.locator('.news-release').count(), RELEASES.length);
+    assert.equal(await fresh.page.locator('.news-unseen').count(), 0);
+    assert.deepEqual(fresh.errors, []);
+    await fresh.context.close();
+
+    // Someone who used the app before it kept track gets the latest changes
+    for (const colorScheme of ['light', 'dark']) {
+      const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, colorScheme, setup: withCollection(bothMedia) });
+      await page.locator('#news-note').waitFor();
+      assert.match(await text(page, '#news-note-text'), /Share your lists/);
+      await shot(page, `news-01-note-${colorScheme}`);
+      await page.click('#news-note a');
+      await page.locator('#view-news').waitFor();
+      const unseen = RELEASES.findIndex((release) => release.version === BEFORE_NEWS);
+      assert.equal(await page.locator('.news-unseen').count(), unseen);
+      assert.equal(await page.locator('.tabs [aria-current=page]').getAttribute('href'), '#collection');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await shot(page, `news-02-list-${colorScheme}`);
+
+      // Read once, the note stays away
+      await page.goBack();
+      await page.locator('#collection-list .tile').first().waitFor();
+      assert.equal(await page.isVisible('#news-note'), false);
+      await page.reload();
+      assert.equal(await page.isVisible('#news-note'), false);
+
+      // A later update brings it back, until it's dismissed
+      await page.evaluate((version) => {
+        const prefs = JSON.parse(localStorage.getItem('alexandria.prefs.v1'));
+        localStorage.setItem('alexandria.prefs.v1', JSON.stringify({ ...prefs, seenVersion: version }));
+      }, RELEASES[1].version);
+      await page.reload();
+      await page.locator('#news-note').waitFor();
+      await page.click('#news-dismiss');
+      assert.equal(await page.isVisible('#news-note'), false);
+      await page.reload();
+      assert.equal(await page.isVisible('#news-note'), false);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});

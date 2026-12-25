@@ -11,6 +11,7 @@
   const R = Alexandria.random;
   const mb = Alexandria.mb;
   const U = Alexandria.update;
+  const news = Alexandria.changelog;
   const scanner = Alexandria.scanner;
   const store = S.createStore(browserStorage());
 
@@ -401,7 +402,7 @@
 
   // ---------- Navigation ----------
 
-  const VIEWS = ['collection', 'add', 'random', 'discography', 'stats', 'record', 'colors', 'shared'];
+  const VIEWS = ['collection', 'add', 'random', 'discography', 'stats', 'record', 'colors', 'news', 'shared'];
 
   // #wishlist is the Collection tab showing the wishlist instead of your records. #record/<id> is a
   // record's own page, and #shared/<id> is a share link.
@@ -449,7 +450,7 @@
   function showView() {
     markEntry();
     const view = currentView();
-    const tab = view === 'record' ? recordTab() : view === 'colors' ? 'collection' : view;
+    const tab = view === 'record' ? recordTab() : ['colors', 'news'].includes(view) ? 'collection' : view;
     for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
     for (const link of document.querySelectorAll('.tabs a')) {
       if (link.getAttribute('href') === `#${tab}`) link.setAttribute('aria-current', 'page');
@@ -464,6 +465,7 @@
     if (view === 'stats') renderStats();
     if (view === 'record') renderRecordPage(true);
     if (view === 'colors') openColorFinder();
+    if (view === 'news') openNews();
     if (view === 'shared') openShared();
     window.scrollTo(0, scrollSpots.get(currentEntry) || 0);
   }
@@ -479,8 +481,8 @@
     }
   }
 
-  // One record's page and the colored pressing finder aren't lists the switch can change, so from them
-  // it goes to the list behind.
+  // One record's page, the colored pressing finder and What's new aren't lists the switch can change, so
+  // from them it goes to the list behind.
   function choose(next) {
     if ((history.state || {}).medium) history.replaceState({ ...history.state, medium: null }, '');
     chosen = next;
@@ -490,7 +492,7 @@
       store.setPref('lastMedium', next);
     }
     if (currentView() === 'record') location.hash = recordFrom();
-    else if (currentView() === 'colors') location.hash = 'collection';
+    else if (['colors', 'news'].includes(currentView())) location.hash = 'collection';
     renderSwitch();
     drawOneMedium();
     renderAll();
@@ -4617,6 +4619,40 @@
       }, action.label))) : '')));
   }
 
+  // ---------- What's new ----------
+
+  // The version whose changes were seen last on this device. Someone new to the app has nothing to catch up on.
+  function seenVersion() {
+    const seen = store.getPref('seenVersion', null);
+    if (seen) return seen;
+    if (store.all().length || store.wishlist().length) return news.BEFORE_NEWS;
+    markNewsSeen();
+    return news.LATEST;
+  }
+  const markNewsSeen = () => store.setPref('seenVersion', news.LATEST);
+
+  function renderNewsNote() {
+    const unseen = news.since(seenVersion());
+    $('#news-note').hidden = !unseen.length;
+    $('#news-note-text').textContent = news.summary(unseen);
+  }
+
+  function openNews() {
+    const unseen = news.since(seenVersion());
+    markNewsSeen();
+    renderNewsNote();
+    $('#news-list').replaceChildren(...news.RELEASES.map((release) => h('article', { class: 'card news-release' },
+      h('header', {},
+        h('h2', {}, `Version ${release.version}`),
+        unseen.includes(release) ? h('span', { class: 'news-unseen' }, 'New to you') : null,
+        h('time', { class: 'muted small', datetime: release.date }, newsDate(release.date))),
+      h('ul', {}, ...release.changes.map((change) => h('li', {},
+        h('span', { class: `news-kind ${change.kind}` }, news.KINDS[change.kind]),
+        h('div', {}, h('h3', {}, change.name), h('p', {}, change.text))))))));
+  }
+
+  const newsDate = (date) => new Date(date).toLocaleDateString(undefined, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
+
   // ---------- New versions ----------
 
   const QUIET_MS = 10000; // no reload this soon after a tap, a key or a scroll
@@ -4835,6 +4871,13 @@
 
   $('#sync-button').addEventListener('click', openSync);
   sync.onChange(renderSync);
+
+  $('#news-version').textContent = `Version ${news.LATEST}`;
+  $('#news-dismiss').addEventListener('click', () => {
+    markNewsSeen();
+    renderNewsNote();
+  });
+  renderNewsNote();
 
   $('#share-btn').addEventListener('click', openShare);
   $('#share-send').addEventListener('click', sendShareLink);

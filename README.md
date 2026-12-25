@@ -71,9 +71,21 @@ The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffi
 
 The app saves records in the browser's `localStorage`, so each browser and device has its own copy. **Export backup** at the bottom of the Collection page saves a JSON file of everything in your collection and wishlist, vinyl and CDs, whatever the switch shows. To load it somewhere else, tap **Import** and choose the file. Importing a backup merges it with what's there and skips albums you already have.
 
+## Versions and the change log
+
+Each version has a number, like 1.9.0, and a list of what changed in it. People see the list on **What's new**, linked with the version number from the bottom of the Collection page. Its address is `#news`, so you can send someone a link to it when you want to hear what they think. After an update, a note at the top of the Collection page names what's new until they open the list or tap **Dismiss**. Each device remembers the version seen last. Someone new to the app doesn't get the note, and someone who used the app before it kept track gets it from version 1.8.0 on.
+
+`js/changelog.js` is the change log. A change people can notice adds to it in the same pull request:
+
+1. Put a new release first in `RELEASES`, with the day it goes live. Raise the middle number when something is new (1.9.0 to 1.10.0), and the last one when things only got better or were fixed (1.9.0 to 1.9.1).
+2. Say what changed in plain words, and where to find it.
+3. Set the same version in `package.json`. `npm test` checks that they match.
+
+A change nobody would notice, like a tidied file or a new test, needs no version.
+
 ## New versions
 
-An open page moves to a new version of the app by itself. It looks for one a few seconds after it opens, when you come back to it, when it comes back online, every half hour, and when another device syncs something it doesn't know. To look, it asks for its own files again and compares them with the ones it runs, so there is no version number to change.
+An open page moves to a new version of the app by itself. It looks for one a few seconds after it opens, when you come back to it, when it comes back online, every half hour, and when another device syncs something it doesn't know. To look, it asks for its own files again and compares them with the ones it runs, so it doesn't depend on the version number.
 
 It reloads only when nothing would be lost: no window is open, nothing is half typed, no **Undo** is showing, sync isn't running, and you haven't touched the page for 10 seconds. A pick on Random, an open discography and **Find colored pressings** count as something to lose too. Then it shows "A new version is ready" with **Reload** and waits until you're done. It comes back to the same screen and the same spot on it. Without storage, a reload would lose your records, so the page never reloads itself.
 
@@ -301,6 +313,7 @@ js/scanner.js         camera barcode reading, with a fallback reader from jsDeli
 js/sync.js            sync between devices through Firebase
 js/share.js           share links to your wishlist and collection
 js/sync-config.js     your Firebase project's web config
+js/changelog.js       the versions of the app and what changed in each, for What's new
 js/update.js          reloads an open page when a new version is live
 js/app.js             the UI
 firestore.rules       the access rules to publish in the Firebase console

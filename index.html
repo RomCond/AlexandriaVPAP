@@ -75,6 +75,12 @@
         <a href="#collection">Collection <span class="count" id="count-collection">0</span></a>
         <a href="#wishlist">Wishlist <span class="count" id="count-wishlist">0</span></a>
       </nav>
+      <!-- After an update, until it's opened or dismissed. -->
+      <aside class="banner news-note" id="news-note" aria-label="New in Alexandria" hidden>
+        <p><strong>New in Alexandria</strong> <span id="news-note-text"></span></p>
+        <a class="button small" href="#news">See what's new</a>
+        <button type="button" class="link small" id="news-dismiss">Dismiss</button>
+      </aside>
       <div class="browse-tools" id="collection-tools">
         <input type="search" id="filter-text" placeholder="Search records" aria-label="Search your records">
         <div class="view-switch" id="view-switch" role="group" aria-label="Show records as">
@@ -126,6 +132,7 @@
         <!-- Hidden until sync is set up, since sharing runs on the same Firebase project. -->
         <button type="button" id="share-btn" aria-haspopup="dialog" aria-controls="share-dialog" hidden>Share</button>
       </div>
+      <p class="news-link muted small"><span id="news-version"></span> · <a href="#news">What's new</a></p>
     </section>
 
     <!-- Add -->
@@ -271,6 +278,12 @@
     <!-- The colored pressing finder: #colors, from Find colored pressings on the Collection page -->
     <section id="view-colors" class="view" aria-labelledby="colors-heading" hidden>
       <div id="colors-page"></div>
+    </section>
+
+    <!-- The change log: #news, from js/changelog.js -->
+    <section id="view-news" class="view" aria-labelledby="news-heading" hidden>
+      <h1 id="news-heading" class="view-title">What's new</h1>
+      <div id="news-list"></div>
     </section>
 
     <!-- One record: #record/<id>, opened with a Details button -->
@@ -472,6 +485,7 @@
   <script src="js/share.js"></script>
   <script src="js/musicbrainz.js"></script>
   <script src="js/scanner.js"></script>
+  <script src="js/changelog.js"></script>
   <script src="js/update.js"></script>
   <script src="js/app.js"></script>
 </body>
