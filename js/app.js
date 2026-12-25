@@ -10,6 +10,7 @@
   const CD = Alexandria.cd;
   const R = Alexandria.random;
   const mb = Alexandria.mb;
+  const U = Alexandria.update;
   const scanner = Alexandria.scanner;
   const store = S.createStore(browserStorage());
 
@@ -4616,6 +4617,72 @@
       }, action.label))) : '')));
   }
 
+  // ---------- New versions ----------
+
+  const QUIET_MS = 10000; // no reload this soon after a tap, a key or a scroll
+  let touchedAt = 0;
+  for (const event of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) {
+    window.addEventListener(event, () => { touchedAt = Date.now(); }, { capture: true, passive: true });
+  }
+
+  // Text typed on the screen that's showing, or in a record half filled in by hand on Add.
+  function typing() {
+    const typed = (field) => !['checkbox', 'radio', 'file'].includes(field.type) && field.value !== field.defaultValue;
+    const manual = [...$('#manual-form').elements].filter((field) => field.name !== 'artist' && field.matches('input'));
+    const fields = [...document.querySelectorAll('.view:not([hidden]) :is(input, textarea)'), ...manual];
+    return Boolean(manualOwnCover) || fields.some(typed);
+  }
+
+  // Whether what's on screen would be gone after a reload: a pick, a discography, skipped colors.
+  function showsUnsaved() {
+    const view = currentView() === 'record' ? recordFrom() : currentView();
+    return (view === 'random' && Boolean(pickId)) || (view === 'discography' && Boolean(disco)) || currentView() === 'colors';
+  }
+
+  const canReload = () => Date.now() - touchedAt > QUIET_MS
+    && !document.querySelector('dialog[open]')
+    && !$('#toast').classList.contains('show') // its Undo would go
+    && ['off', 'unavailable', 'signedOut', 'idle'].includes(sync.state.phase)
+    && !typing() && !showsUnsaved();
+
+  // The reload comes back to the same spot on the page, and remembers which version it was for.
+  const SPOT = 'alexandria.reload.spot';
+  const RELOADED_FOR = 'alexandria.reload.version';
+  const session = (use) => {
+    try {
+      return use(window.sessionStorage);
+    } catch (e) {
+      return null;
+    }
+  };
+  function reloadApp() {
+    session((kept) => kept.setItem(SPOT, String(window.scrollY)));
+    location.reload();
+  }
+  function returnToSpot() {
+    const spot = session((kept) => kept.getItem(SPOT));
+    session((kept) => kept.removeItem(SPOT));
+    if (spot) window.scrollTo(0, Number(spot));
+  }
+
+  const appFiles = U.appFiles(document, location);
+  const updater = U.createUpdater({
+    read: (cache) => U.readFiles(appFiles, cache),
+    ready: canReload,
+    reload: reloadApp,
+    // Says so once, when there's something on screen to finish first.
+    onWait() {
+      if (document.querySelector('dialog[open]') || $('#toast').classList.contains('show') || !(typing() || showsUnsaved())) return false;
+      toast('A new version is ready', { label: 'Reload', run: reloadApp });
+      return true;
+    },
+    memory: {
+      get: () => session((kept) => kept.getItem(RELOADED_FOR)),
+      set: (version) => session((kept) => kept.setItem(RELOADED_FOR, version)),
+    },
+    timers: { now: () => Date.now(), setTimeout: (fn, ms) => window.setTimeout(fn, ms) },
+  });
+
   // ---------- Wire up ----------
 
   $('#media-switch').append(...CHOICES.map((name) => h('button', {
@@ -4759,6 +4826,7 @@
     scheduleGenres(GENRES_AFTER_CHANGE_MS);
     renderColorFinder();
     scheduleColorCheck(COLORS_AFTER_CHANGE_MS);
+    if (store.hasNewer()) updater.check(); // another device runs a newer version already
   });
 
   for (const button of document.querySelectorAll('#stats-switch button')) {
@@ -4792,4 +4860,11 @@
   if (store.all().some((record) => record.pendingLookup)) runLookups();
   scheduleGenres(GENRES_START_MS);
   scheduleColorCheck(COLORS_START_MS);
+  returnToSpot();
+  // Without storage or a session to remember in, a reload could lose records or repeat, so the page stays as it is.
+  if (store.persistent && session(() => true)) {
+    updater.start();
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && updater.check());
+    window.addEventListener('online', () => updater.check());
+  }
 })();

@@ -2743,6 +2743,96 @@ test('the edit screen swaps an album\'s cover for your own and back, and takes p
   }
 });
 
+// Serves the project as GitHub Pages does, with files the browser may keep for ten minutes, until
+// publish() puts a new version live, whose js/app.js marks the page.
+async function liveSite() {
+  let version = 1;
+  const site = http.createServer((req, res) => {
+    const name = new URL(req.url, 'http://localhost').pathname;
+    fs.readFile(path.join(ROOT, name), (err, body) => {
+      if (err) return res.writeHead(404).end();
+      const etag = `"${name === '/js/app.js' ? version : 1}"`;
+      const headers = { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'cache-control': 'max-age=600', etag };
+      if (req.headers['if-none-match'] === etag) return res.writeHead(304, headers).end();
+      res.writeHead(200, headers);
+      return res.end(name === '/js/app.js' ? `document.documentElement.dataset.version = ${version};\n${body}` : body);
+    });
+  });
+  await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
+  return { url: `http://127.0.0.1:${site.address().port}/index.html`, publish: () => ++version, close: () => site.close() };
+}
+
+test('an open page moves to a new version by itself, and waits for an edit to be finished', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  const site = await liveSite();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 500 } });
+    await page.clock.install();
+    await page.goto(site.url);
+    await seedShelf(page, Array.from({ length: 30 }, (_, i) => ({ id: `r${i}`, artist: `Artist ${i}`, title: `Album ${i}` })));
+    const version = () => page.evaluate(() => Number(document.documentElement.dataset.version));
+    const runs = (n) => page.waitForFunction((v) => Number(document.documentElement.dataset.version) === v, n);
+    const quiet = async () => {
+      // In steps, so the files a check asks for arrive in between.
+      for (let i = 0; i < 8; i++) {
+        await page.clock.runFor(2500);
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+    };
+    const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await version(), 1);
+    await page.waitForLoadState('networkidle');
+
+    // Nothing in progress: it reloads, back at the same spot. The old files were still in the browser's cache.
+    await page.evaluate(() => window.scrollTo(0, 300));
+    site.publish();
+    await quiet();
+    await runs(2);
+    await page.waitForFunction(() => window.scrollY === 300);
+    await page.waitForLoadState('networkidle');
+    await quiet();
+    assert.equal(await version(), 2);
+
+    // An edit in progress waits, and is still there to save
+    await page.locator('#collection-list .tile').first().click();
+    await page.click('#record-edit');
+    await page.fill('#edit-form [name=notes]', 'First press');
+    site.publish();
+    await page.clock.runFor(61000);
+    await comeBack();
+    await quiet();
+    assert.equal(await version(), 2);
+    assert.equal(await page.inputValue('#edit-form [name=notes]'), 'First press');
+    await page.click('#edit-dialog button[value=save]');
+    await quiet();
+    await runs(3);
+    assert.ok((await savedList(page, 'records')).some((record) => record.notes === 'First press'));
+    assert.match(page.url(), /#record\//, 'on the same screen');
+    await page.waitForLoadState('networkidle');
+
+    // A record half typed on Add waits too
+    await openTab(page, 'add');
+    await page.click('#manual-add > summary');
+    await page.fill('#manual-form [name=title]', 'Half ty');
+    site.publish();
+    await page.clock.runFor(61000);
+    await comeBack();
+    await page.locator('#toast.show', { hasText: 'A new version is ready' }).getByRole('button', { name: 'Reload' }).waitFor();
+    await quiet();
+    assert.equal(await version(), 3);
+    assert.equal(await page.inputValue('#manual-form [name=title]'), 'Half ty');
+    site.publish();
+    await page.fill('#manual-form [name=title]', '');
+    await quiet();
+    await runs(5);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    site.close();
+    await browser.close();
+  }
+});
+
 test('search results with two buttons keep their titles readable on narrow phones', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {

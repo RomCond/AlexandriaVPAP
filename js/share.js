@@ -61,7 +61,7 @@
     return (Array.isArray(items) ? items : []).flatMap((item, i) => {
       if (!item || typeof item !== 'object') return [];
       try {
-        return [S.cleanRecord({ ...item, id: `shared-${i}`, notes: '', releaseGroupId: mbId(item.releaseGroupId), releaseId: mbId(item.releaseId) })];
+        return [S.cleanRecord({ ...item, id: `shared-${i}`, notes: '', newer: null, releaseGroupId: mbId(item.releaseGroupId), releaseId: mbId(item.releaseId) })];
       } catch (e) {
         return [];
       }
