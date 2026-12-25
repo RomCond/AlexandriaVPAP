@@ -191,6 +191,8 @@
       addedAt: input.addedAt || now(),
       // When this copy last changed, so two devices can tell which copy of a record is newer.
       updatedAt: now(),
+      // A field added to records from here on goes at the end, right above `newer`. See FIELDS.
+      ...(input.newer && Object.keys(input.newer).length ? { newer: input.newer } : {}),
     };
   }
 
@@ -360,6 +362,23 @@
   }
 
   /*
+   * A page can keep running an older version of the app than the one that saved a record. Whatever a
+   * saved record holds that this version doesn't know is kept as is under `newer`, through edits and
+   * merges too, and goes back to the end of the record when it's saved, synced or backed up. New fields
+   * sit at the end as well, so an older and a newer version write a record as the same text, and don't
+   * sync it back and forth. This works for whole fields only: a new value inside a field that exists,
+   * like another vinyl pattern, is still cleaned away by an older version.
+   */
+  const FIELDS = new Set([...Object.keys(cleanRecord({ artist: '-', title: '-' })), 'ownCover', 'ownPressing', 'newer']);
+  function gatherNewer(saved) {
+    const unknown = Object.entries(saved).filter(([field]) => !FIELDS.has(field));
+    if (!unknown.length) return saved;
+    const known = Object.fromEntries(Object.entries(saved).filter(([field]) => FIELDS.has(field)));
+    return { ...known, newer: { ...known.newer, ...Object.fromEntries(unknown) } };
+  }
+  const spreadNewer = ({ newer, ...record }) => (newer ? { ...record, ...newer } : record);
+
+  /*
    * Versions from before CDs keep one copy per album whatever its format. A tab still running one, in
    * this browser or on another device, would drop the CD of an album you also have on vinyl, or the
    * other way round, and take it out of storage and Firebase. So a CD is saved and synced with a mark
@@ -369,11 +388,12 @@
    */
   const CD_TITLE = '\u00a0(CD)';
   const CD_GROUP = 'cd:';
-  const packRecord = (record) => (mediumOf(record) === 'cd'
+  const packRecord = (record) => spreadNewer(mediumOf(record) === 'cd'
     ? { ...record, title: record.title + CD_TITLE, releaseGroupId: record.releaseGroupId && CD_GROUP + record.releaseGroupId }
     : record);
 
-  function unpackRecord(saved) {
+  function unpackRecord(input) {
+    const saved = gatherNewer(input);
     const { title, releaseGroupId } = saved;
     const marked = typeof title === 'string' && title.endsWith(CD_TITLE);
     const linked = typeof releaseGroupId === 'string' && releaseGroupId.startsWith(CD_GROUP);
@@ -1389,6 +1409,9 @@
         return next;
       },
 
+      // Whether a newer version of the app saved something here that this one doesn't know.
+      hasNewer: () => [...records, ...wishes].some((record) => record.newer),
+
       // Whether a cover of your own still fits beside the others, not counting the one it replaces on record `id`.
       hasRoomForCover(ownCover, id = null) {
         const others = [...records, ...wishes].filter((record) => record.id !== id);
@@ -1518,7 +1541,7 @@
 
       exportJSON() {
         return JSON.stringify({
-          app: 'alexandria', version: 3, exportedAt: now(), records, wishlist: wishes, vinylConfirmed: [...confirmed.keys()],
+          app: 'alexandria', version: 3, exportedAt: now(), records: records.map(spreadNewer), wishlist: wishes.map(spreadNewer), vinylConfirmed: [...confirmed.keys()],
         }, null, 2);
       },
 

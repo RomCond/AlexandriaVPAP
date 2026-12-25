@@ -71,6 +71,14 @@ The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffi
 
 The app saves records in the browser's `localStorage`, so each browser and device has its own copy. **Export backup** at the bottom of the Collection page saves a JSON file of everything in your collection and wishlist, vinyl and CDs, whatever the switch shows. To load it somewhere else, tap **Import** and choose the file. Importing a backup merges it with what's there and skips albums you already have.
 
+## New versions
+
+An open page moves to a new version of the app by itself. It looks for one a few seconds after it opens, when you come back to it, when it comes back online, every half hour, and when another device syncs something it doesn't know. To look, it asks for its own files again and compares them with the ones it runs, so there is no version number to change.
+
+It reloads only when nothing would be lost: no window is open, nothing is half typed, no **Undo** is showing, sync isn't running, and you haven't touched the page for 10 seconds. A pick on Random, an open discography and **Find colored pressings** count as something to lose too. Then it shows "A new version is ready" with **Reload** and waits until you're done. It comes back to the same screen and the same spot on it. Without storage, a reload would lose your records, so the page never reloads itself.
+
+Until a page has reloaded, it keeps whatever a newer version saved with a record that it doesn't know, also when you edit the record there. That covers new fields, not new values inside a field that exists. So when you add something to records, give it a field of its own at the end of `cleanRecord` in `js/store.js`, and add it to `FIELDS` when it's left out while empty.
+
 ## Sync between devices
 
 To keep the same collection on your phone and your computer, set up a Firebase project. [Set up sync with Firebase](docs/firebase-setup.md) walks through it in about 20 minutes. Then tap the cloud button at the top right and sign in with Google.
@@ -216,7 +224,7 @@ The app saves the picture with the record as a JPEG of up to 600px and about 30 
 
 **Pressing details**, or **Edition details** for a CD, has boxes for the vinyl color, year, country, label, catalog number and barcode. All are optional. The record is drawn in the color you type, like "Blue marbled", unless you pick one from the swatches. When you also chose a pressing from MusicBrainz, what you typed shows in place of what it says. A record with details of its own is left out of **Find colored pressings**.
 
-Reload the app on your other devices after the update that brought these. A page left open from before it drops your cover and details from a record you edit there.
+A page left open from before these existed drops them from a record you edit there, so reload it once. Later versions reload themselves. See [New versions](#new-versions).
 
 ## Finding colored pressings
 
@@ -293,6 +301,7 @@ js/scanner.js         camera barcode reading, with a fallback reader from jsDeli
 js/sync.js            sync between devices through Firebase
 js/share.js           share links to your wishlist and collection
 js/sync-config.js     your Firebase project's web config
+js/update.js          reloads an open page when a new version is live
 js/app.js             the UI
 firestore.rules       the access rules to publish in the Firebase console
 apple-touch-icon.png  the icon for a phone's home screen

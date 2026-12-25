@@ -1386,6 +1386,34 @@ test('a copy from a version of the app without your own cover and details does n
   }
 });
 
+test('what a newer version of the app saved with a record is kept through edits, saves, backups and moves', () => {
+  const saved = { ...S.packRecord({ ...S.cleanRecord({ ...kindOfBlue, format: 'CD' }), updatedAt: at(1) }), sleeve: { grade: 'VG+' }, playedAt: [at(1)] };
+  const storage = S.memoryStorage();
+  storage.setItem(S.KEYS.records, JSON.stringify([saved]));
+  const store = S.createStore(storage);
+  const kept = () => {
+    const [record] = JSON.parse(storage.getItem(S.KEYS.records));
+    return [record.sleeve, record.playedAt, Object.keys(record).slice(-2), 'newer' in record];
+  };
+  const expected = [{ grade: 'VG+' }, [at(1)], ['sleeve', 'playedAt'], false];
+  assert.equal(store.hasNewer(), true);
+  store.update('kob', { notes: 'Mint' });
+  assert.deepEqual(kept(), expected);
+
+  const copy = S.createStore(S.memoryStorage());
+  restore(copy, store.exportJSON());
+  assert.deepEqual(S.packRecord(copy.get('kob')).sleeve, { grade: 'VG+' });
+
+  // To the wishlist and back, as the record page does it
+  const wish = store.addToWishlist(store.remove('kob'));
+  store.add({ ...wish, addedAt: null });
+  assert.deepEqual(kept(), expected);
+
+  const plain = S.createStore(S.memoryStorage());
+  assert.ok(!('newer' in plain.add({ ...kindOfBlue, row: 7 })), 'only from saved records, not from anything passed in');
+  assert.equal(plain.hasNewer(), false);
+});
+
 test('a cover that does not fit on the device leaves everything as it was', () => {
   const storage = S.memoryStorage();
   let full = false;
