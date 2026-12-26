@@ -126,6 +126,7 @@
         <!-- Hidden until sync is set up, since sharing runs on the same Firebase project. -->
         <button type="button" id="share-btn" aria-haspopup="dialog" aria-controls="share-dialog" hidden>Share</button>
       </div>
+      <p class="news-link muted small"><span id="news-version"></span> · <a href="#news">What's new</a></p>
     </section>
 
     <!-- Add -->
@@ -271,6 +272,12 @@
     <!-- The colored pressing finder: #colors, from Find colored pressings on the Collection page -->
     <section id="view-colors" class="view" aria-labelledby="colors-heading" hidden>
       <div id="colors-page"></div>
+    </section>
+
+    <!-- The change log: #news, from js/changelog.js -->
+    <section id="view-news" class="view" aria-labelledby="news-heading" hidden>
+      <h1 id="news-heading" class="view-title">What's new</h1>
+      <div id="news-list"></div>
     </section>
 
     <!-- One record: #record/<id>, opened with a Details button -->
@@ -459,6 +466,18 @@
     </div>
   </dialog>
 
+  <!-- Asked once when the app opens after an update. -->
+  <dialog id="news-dialog" class="news-dialog" aria-labelledby="news-ask-heading" aria-describedby="news-ask-text">
+    <form method="dialog" class="edit-form">
+      <h2 id="news-ask-heading" tabindex="-1" autofocus>Something new in Alexandria</h2>
+      <p id="news-ask-text"><span id="news-names"></span>. Would you like to look?</p>
+      <div class="dialog-actions">
+        <button value="yes" class="primary">Yes, show me</button>
+        <button value="no">No thanks</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/xlsx.js"></script>
@@ -472,6 +491,7 @@
   <script src="js/share.js"></script>
   <script src="js/musicbrainz.js"></script>
   <script src="js/scanner.js"></script>
+  <script src="js/changelog.js"></script>
   <script src="js/update.js"></script>
   <script src="js/app.js"></script>
 </body>
