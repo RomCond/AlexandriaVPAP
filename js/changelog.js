@@ -3,10 +3,12 @@
  * What's new (#news). It is the only copy. Loaded as a plain script in the browser
  * (window.Alexandria.changelog), and with require() in Node tests.
  *
- * To add a version, put it first in RELEASES and set the same version in package.json. A release with
- * something new raises the middle number, and one that only makes things better or fixes them raises
- * the last. `date` is the day it goes live. Each change has a kind from KINDS, a short name, and a
- * sentence or two on what it does and where to find it, for someone who has never seen the code.
+ * To add a version, put it first in RELEASES and set the same version in package.json. `date` is the
+ * day it goes live. Each change has a kind from KINDS and a short name.
+ * - A feature or a big change raises the middle number, 1.9.0 to 1.10.0. Its `text` says in a sentence or
+ *   two what it does and where to find it, for someone who has never seen the code.
+ * - A small fix or touch-up raises the last number, 1.10.0 to 1.10.1. A short name is enough, with no
+ *   `text`: { kind: 'fixed', name: 'Small bug fix' }. The app doesn't ask people to look at these.
  */
 (function (root, factory) {
   const api = factory();
@@ -118,6 +120,9 @@
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
   }
 
+  // Whether a release has a feature or a big change, and not only small fixes.
+  const isBig = (release) => release.version.endsWith('.0');
+
   // The releases after the one seen last, the latest first.
   const since = (seen, releases = RELEASES) => releases.filter((release) => compareVersions(release.version, seen) > 0);
 
@@ -130,5 +135,5 @@
     return listed.length > 1 ? `${listed.slice(0, -1).join(', ')} and ${listed.at(-1)}` : listed.join('');
   }
 
-  return { KINDS, RELEASES, LATEST: RELEASES[0].version, BEFORE_NEWS, compareVersions, since, summary };
+  return { KINDS, RELEASES, LATEST: RELEASES[0].version, BEFORE_NEWS, compareVersions, isBig, since, summary };
 });

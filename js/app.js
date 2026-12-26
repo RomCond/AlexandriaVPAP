@@ -4631,9 +4631,10 @@
   }
   const markNewsSeen = () => store.setPref('seenVersion', news.LATEST);
 
-  // Asks once, as the app opens after an update. Someone looking at a shared list came for that.
+  // Asks once, as the app opens after an update with more than small fixes. Someone looking at a shared
+  // list came for that.
   function askAboutNews() {
-    const unseen = news.since(seenVersion());
+    const unseen = news.since(seenVersion()).filter(news.isBig);
     if (!unseen.length || currentView() === 'shared') return;
     $('#news-names').textContent = news.summary(unseen);
     $('#news-dialog').showModal();
@@ -4655,7 +4656,7 @@
         h('time', { class: 'muted small', datetime: release.date }, newsDate(release.date))),
       h('ul', {}, ...release.changes.map((change) => h('li', {},
         h('span', { class: `news-kind ${change.kind}` }, news.KINDS[change.kind]),
-        h('div', {}, h('h3', {}, change.name), h('p', {}, change.text))))))));
+        h('div', {}, h('h3', {}, change.name), change.text ? h('p', {}, change.text) : null)))))));
   }
 
   const newsDate = (date) => new Date(date).toLocaleDateString(undefined, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });

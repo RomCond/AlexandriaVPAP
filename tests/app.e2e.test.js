@@ -2844,6 +2844,36 @@ test('an open page moves to a new version by itself, and waits for an edit to be
   }
 });
 
+test("a version with only small fixes is in the list, but the app doesn't ask about it", { skip: !chromium && 'playwright is not installed' }, async () => {
+  const { LATEST } = require('../js/changelog.js');
+  const small = LATEST.replace(/\d+$/, (last) => Number(last) + 1);
+  const browser = await chromium.launch();
+  try {
+    const setup = async (context) => {
+      await withCollection(bothMedia)(context);
+      const file = fs.readFileSync(path.join(ROOT, 'js/changelog.js'), 'utf8');
+      const release = { version: small, date: '2027-01-01', changes: [{ kind: 'fixed', name: 'Small bug fix' }] };
+      await context.route('**/js/changelog.js', (route) => route.fulfill({
+        contentType: 'text/javascript', body: file.replace('const RELEASES = [', (start) => `${start}${JSON.stringify(release)},`),
+      }));
+    };
+    // The page has seen LATEST, so only the small one is unseen
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup });
+    await page.locator('#collection-list .tile').first().waitFor();
+    assert.equal(await page.isVisible('#news-dialog'), false);
+    await page.click('.news-link a');
+    const first = page.locator('.news-release').first();
+    await first.waitFor();
+    assert.match(await first.innerText(), new RegExp(`Version ${small}\\s+New to you\\s+Jan 1, 2027\\s+Fixed\\s+Small bug fix$`));
+    assert.equal(await page.locator('.news-unseen').count(), 1);
+    await shot(page, 'news-03-small');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('search results with two buttons keep their titles readable on narrow phones', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {

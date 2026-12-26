@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { KINDS, RELEASES, LATEST, BEFORE_NEWS, compareVersions, since, summary } = require('../js/changelog.js');
+const { KINDS, RELEASES, LATEST, BEFORE_NEWS, compareVersions, isBig, since, summary } = require('../js/changelog.js');
 
 test('the change log starts with the version in package.json', () => {
   assert.equal(LATEST, require('../package.json').version);
@@ -19,7 +19,8 @@ test('every release is newer than the one below it, and every change says what i
     assert.ok(release.changes.length, `${release.version} lists no changes`);
     for (const change of release.changes) {
       assert.ok(Object.hasOwn(KINDS, change.kind), `${change.name} has kind ${change.kind}`);
-      assert.ok(change.name && change.text);
+      assert.ok(change.name);
+      assert.ok(change.text || !isBig(release), `${change.name} doesn't say what it does`);
     }
   });
   assert.ok(RELEASES.some((release) => release.version === BEFORE_NEWS));
@@ -38,4 +39,8 @@ test("the summary names what's new before what got better or was fixed, and coun
   assert.equal(summary([release(['new', 'A'])]), 'A');
   assert.equal(summary([release(['fixed', 'A'], ['new', 'B'])]), 'B and A');
   assert.equal(summary([release(['better', 'A']), release(['new', 'B'], ['new', 'C'], ['new', 'D'])]), 'B, C, D and 1 more');
+});
+
+test('a release with the last number raised is a small one', () => {
+  assert.deepEqual(['1.10.0', '1.10.1', '1.9.10', '2.0.0'].map((version) => isBig({ version })), [true, false, false, true]);
 });

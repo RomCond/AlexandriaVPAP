@@ -73,13 +73,14 @@ The app saves records in the browser's `localStorage`, so each browser and devic
 
 ## Versions and the change log
 
-Each version has a number, like 1.9.0, and a list of what changed in it. People see the list on **What's new**, linked with the version number from the bottom of the Collection page. Its address is `#news`, so you can send someone a link to it when you want to hear what they think. The first time the app opens after an update, a small window names what's new and asks if they'd like to look. **Yes, show me** opens the list, and **No thanks** closes the window until the next update. Each device remembers the version seen last. Someone new to the app isn't asked, and someone who used the app before it kept track is asked about version 1.8.0 on.
+Each version has a number, like 1.9.0, and a list of what changed in it. People see the list on **What's new**, linked with the version number from the bottom of the Collection page. Its address is `#news`, so you can send someone a link to it when you want to hear what they think. The first time the app opens after an update with a feature or a big change, a small window names what's new and asks if they'd like to look. **Yes, show me** opens the list, and **No thanks** closes the window until the next one. Small fixes are only in the list. Each device remembers the version seen last. Someone new to the app isn't asked, and someone who used the app before it kept track is asked about version 1.8.0 on.
 
 `js/changelog.js` is the change log. A change people can notice adds to it in the same pull request:
 
-1. Put a new release first in `RELEASES`, with the day it goes live. Raise the middle number when something is new (1.9.0 to 1.10.0), and the last one when things only got better or were fixed (1.9.0 to 1.9.1).
-2. Say what changed in plain words, and where to find it.
-3. Set the same version in `package.json`. `npm test` checks that they match.
+1. Put a new release first in `RELEASES`, with the day it goes live.
+   - **A feature or a big change** raises the middle number, like 1.9.0 to 1.10.0. Say in plain words what it does and where to find it.
+   - **A small fix or touch-up** raises the last number, like 1.10.0 to 1.10.1. A few words are enough, like "Small bug fix".
+2. Set the same version in `package.json`. `npm test` checks that they match.
 
 A change nobody would notice, like a tidied file or a new test, needs no version.
 
