@@ -1869,6 +1869,8 @@
         removeSheet(old);
       }
       showSheet(sheet);
+    } else {
+      placeNeedle(mediumOfSheet(sheet)); // the page may be another width
     }
     getSidesReady();
   }
@@ -1948,7 +1950,7 @@
     const roll = h('div', { class: 'big-roll' }, canvas);
     const patch = h('div', { class: 'big-patch' });
     const disc = h('div', { class: 'big-disc', 'aria-hidden': 'true', 'data-medium': medium }, roll, h('div', { class: 'big-light' }), patch);
-    const words = h('div', { class: 'big-words', 'aria-hidden': 'true' }, ...pickWords(record));
+    const words = h('div', { class: 'big-words', 'data-medium': medium, 'aria-hidden': 'true' }, ...pickWords(record));
     const box = h('div', { class: 'pick-art', 'aria-hidden': 'true', 'data-medium': medium });
     const isTape = medium === 'cassette';
     const made = { key: sheetKey(record), record, disc, roll, patch, words, cover: box, tape: null, pictures: null, lid: null, inside: null, gone: false, spin: null };
@@ -2116,9 +2118,46 @@
     ], timing), ...parts];
   }
 
+  /*
+   * The needle beside a record. Its arm turns on a base at the top right, just off the record, or at the
+   * screen's edge on a phone. .playing on the area lays it on the record and without that it's off to the
+   * side, and it's only there for vinyl (see .needle in css/styles.css).
+   */
+  let needle = null;
+
+  function placeNeedle(medium) {
+    const { clientWidth: width, clientHeight: radius } = area();
+    area().dataset.medium = medium;
+    if (!needle) {
+      needle = h('div', { class: 'needle', 'aria-hidden': 'true' },
+        h('div', { class: 'needle-base' }),
+        h('div', { class: 'needle-arm' }, h('div', { class: 'needle-weight' }), h('div', { class: 'needle-tube' }), h('div', { class: 'needle-head' })));
+      area().append(needle);
+    }
+    // From the record's middle: where the base is, and where the needle comes down.
+    const base = [Math.min(radius * 0.82, width / 2 - 34), radius - Math.max(28, radius * 0.09)];
+    const across = Math.min(radius * 0.66, width / 2 - 48);
+    const down = [across, Math.max(radius * 0.3, Math.sqrt((radius * 0.62) ** 2 - across ** 2) || 0)];
+    const size = Math.max(0.6, Math.min(1.25, radius / 380));
+    const [dx, dy] = [base[0] - down[0], base[1] - down[1]];
+    needle.style.left = `${width / 2 + base[0]}px`;
+    needle.style.top = `${radius - base[1]}px`;
+    needle.style.setProperty('--arm', `${Math.hypot(dx, dy)}px`);
+    const angle = (Math.atan2(dx, dy) * 180) / Math.PI;
+    needle.style.setProperty('--angle', `${angle}deg`);
+    // Off the record where there's room beside it. On a phone that would be off the screen.
+    needle.style.setProperty('--rest', `${width / 2 > radius * 1.1 ? -18 : angle - 16}deg`);
+    needle.style.setProperty('--size', size);
+    // How wide the words on a record can be and stay clear of it.
+    area().style.setProperty('--clear', `${2 * (across - 14 * size)}px`);
+  }
+
+  const mediumOfSheet = (made) => made.disc.dataset.medium;
+
   function showSheet(made) {
     showPlayer(made);
-    area().classList.toggle('playing', Boolean(made.tape && made.record));
+    placeNeedle(mediumOfSheet(made));
+    area().classList.toggle('playing', Boolean(made.record));
     if (made.tape) made.tape.style.transform = '';
     made.disc.classList.remove('waiting');
     for (const part of [made.disc, made.cover, made.words]) part.dataset.pick = 'now';
@@ -2253,6 +2292,7 @@
     const run = (part, frames) => rolling.push(part.animate(frames, { duration: ms, fill: 'both' }));
     const stays = playerStays(old, next);
     showPlayer(old, next);
+    area().classList.remove('playing');
     for (const [made, side] of [[old, 'old'], [next, 'next']]) {
       if (!made) continue;
       const poses = steps.map((step) => poseOf(made, side, step, stays));

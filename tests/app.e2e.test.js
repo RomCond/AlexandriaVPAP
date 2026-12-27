@@ -5279,6 +5279,46 @@ test('on Random a cassette drops into the player, which stays put from one casse
   }
 });
 
+test('on Random a needle comes down on a record, clear of its words, and there is none for a CD or a cassette', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const shelf = shelfOf('A Rather Long Title That Goes On and On for Lines', 'CD Two', 'Tape');
+    shelf.records[2].format = 'Cassette';
+    const [title] = shelf.records.map((record) => record.title);
+    const { context, page, errors } = await openRandom(browser, shelf, { ...TOUCH_PHONE, viewport: { width: 390, height: 844 } });
+    const needle = () => page.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const [head, area] = [box('.needle-head'), box('#pick-area')];
+      const [x, y] = [head.left + head.width / 2 - area.left - area.width / 2, area.bottom - head.bottom];
+      return { seen: getComputedStyle(document.querySelector('.needle')).opacity === '1', from: Math.hypot(x, y) / area.height, left: head.left, right: head.right, screen: area.right };
+    });
+    const settled = () => page.waitForFunction(() => !document.querySelector('.needle').getAnimations({ subtree: true }).length);
+    for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(250);
+      await pickUntil(page, title);
+      await atRest(page);
+      await settled();
+      const down = await needle();
+      assert.ok(down.seen && down.from > 0.35 && down.from < 0.95 && down.right < down.screen, `${width}px: ${JSON.stringify(down)}`);
+      const words = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.big-words[data-pick="now"] p')].map((p) => p.getBoundingClientRect().right)));
+      assert.ok(words <= down.left, `${width}px: the words end at ${words}, the needle is at ${down.left}`);
+      if (width === 390) await shot(page, 'needle-01');
+      // It's lifted aside while another comes in
+      await page.click('#spin-btn');
+      assert.equal(await page.evaluate(() => document.querySelector('#pick-area').classList.contains('playing')), false);
+      await atRest(page);
+      await settled();
+      assert.notEqual(await picked(page), title);
+      assert.equal((await needle()).seen, false, 'none for a CD or a cassette');
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Random keeps its pick through Details, and says why when there is nothing to pick', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {

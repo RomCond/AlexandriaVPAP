@@ -214,6 +214,8 @@ The panel above the collection lists the records the app couldn't match. They ha
 
 The chips choose the format. The box under them has the artist filter, the pick's cover, **Pick another** and **Details**. Under it, the top half of a big record fills the rest of the screen and turns once every 10 seconds, with the title, artist, year and format on it. The record has its pressing's vinyl color, or the one you chose, and its label shows the album's cover. A CD is a big silver disc, with a photo of the real one when there is one, and a cassette is a tape in a player, with turning reels. Before the first pick the record is plain and still.
 
+A record has a needle beside it. Its arm comes down on the record once it has landed, lifts off to the side while you swipe or pick another, and goes away for a CD or a cassette.
+
 There are three ways to pick another:
 
 - Tap **Pick another**. The old record rolls off to the left, and the new one rolls in from the right.
@@ -226,7 +228,7 @@ To go back to the record before, swipe right or press the right arrow key. You c
 
 The app chooses the next record ahead of time and loads its cover, its pressing's colors and a CD's photo, so it's there when you swipe. It chooses again if you change the artist or the format, or edit or delete that record, and a record you never saw doesn't count among the last five picks. When only one record matches, it moves a little and rolls back.
 
-If your device is set to reduce motion, nothing turns or rolls, and one pick fades into the next.
+If your device is set to reduce motion, nothing turns or rolls, the needle is just there, and one pick fades into the next.
 
 ## Record pages
 

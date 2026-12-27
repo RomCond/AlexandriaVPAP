@@ -29,6 +29,7 @@
         { kind: 'better', name: 'One menu for the extras', text: "Sync, Share my lists, Import, Export backup, Find colored pressings, Scan my shelf and What's new are now in one menu. Tap the three dots at the top of any page." },
         { kind: 'better', name: 'Sorting in one place', text: 'The button beside the search box sorts your collection. After See all, it also switches between covers and a list. To find one format, like 45 or box set, type its name in the search box.' },
         { kind: 'better', name: 'Choose a format where you need it', text: 'The switch at the top is gone. The wishlist, Add, Random, Discography and Stats have buttons for vinyl, CDs and cassettes at the top of the page.' },
+        { kind: 'better', name: 'More to watch on Random', text: "A needle comes down on the record the app picks, and a CD takes its time coming out of its case." },
       ],
     },
     {

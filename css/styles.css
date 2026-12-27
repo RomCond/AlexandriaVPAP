@@ -3242,6 +3242,68 @@ button.swatch.auto:hover { background: var(--surface-2); }
   will-change: transform;
 }
 
+/* The needle beside a record on Random. js/app.js puts it in its place, with the arm's length and the
+   angle it plays at. Off the record it's turned to the side, and for a CD or a cassette it's gone. */
+.needle {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transition: transform 0.45s ease-in-out, opacity 0.3s;
+}
+
+.pick-area:not([data-medium="vinyl"]) .needle { opacity: 0; transform: translateX(120px); }
+.needle > div, .needle-arm > div { position: absolute; }
+.big-words[data-medium="vinyl"] { padding: 0; }
+.big-words[data-medium="vinyl"] p { max-width: min(560px, var(--clear)); }
+
+.needle-base {
+  inset: calc(-25px * var(--size));
+  border-radius: 50%;
+  background: radial-gradient(circle, #59627a 0 22%, #e9edf4 23% 40%, #aab3c5 42% 66%, #d9dee8 68% 92%, #8d97ab 94%);
+  box-shadow: 0 3px 10px rgb(8 11 24 / 0.45);
+}
+
+.needle-arm {
+  width: 0;
+  height: 0;
+  filter: drop-shadow(5px 5px 4px rgb(8 11 24 / 0.45));
+  transform: rotate(var(--rest));
+  transition: transform 0.35s ease-in-out;
+}
+
+.playing .needle-arm { transform: rotate(var(--angle)); transition-duration: 0.9s; }
+
+.needle-tube {
+  top: 0;
+  left: calc(-3.5px * var(--size));
+  width: calc(7px * var(--size));
+  height: var(--arm);
+  border-radius: 4px;
+  background: linear-gradient(90deg, #8d97ab, #fff 40%, #dfe4ed 60%, #7c869a);
+}
+
+.needle-weight {
+  bottom: calc(6px * var(--size));
+  left: calc(-9px * var(--size));
+  width: calc(18px * var(--size));
+  height: calc(24px * var(--size));
+  border-radius: 4px;
+  background: linear-gradient(90deg, #2a3040, #6d778c 40%, #1a1e29);
+}
+
+/* The needle itself is at the end of the arm, so its holder ends there. */
+.needle-head {
+  top: calc(var(--arm) - 34px * var(--size));
+  left: calc(-9px * var(--size));
+  width: calc(18px * var(--size));
+  height: calc(36px * var(--size));
+  border-radius: 4px 4px 7px 7px;
+  background: linear-gradient(#0000 78%, var(--accent) 78%), linear-gradient(90deg, #1a1e29, #4a5368 45%, #12151f);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+}
+
 /* A format's icon in a line of text. */
 .format-icon svg {
   width: 15px;
