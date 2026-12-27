@@ -1272,7 +1272,7 @@
     const items = ((pressingLoad && pressingLoad.items) || [])
       .map((item) => ({ item, facts: pressingFacts(item, draftMedium()) }))
       .filter(({ item, facts }) => {
-        const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note}`);
+        const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note} ${item.disambiguation}`);
         return words.every((word) => text.includes(word));
       })
       .sort((a, b) => pressingOrder(a.item, b.item));
@@ -1283,16 +1283,16 @@
   function pressingRow(item, facts) {
     const chosen = item.id === vinylDraft.releaseId;
     const photo = h('div', { class: 'pressing-photo', 'aria-hidden': 'true' });
-    const note = facts.note
-      ? h('p', { class: 'pressing-note' }, ...(facts.colors.length ? [swatchDot(facts.colors)] : []), facts.note)
-      : null;
+    const { vinyl, note } = V.pressingText(item, facts.note);
+    const dot = facts.colors.length ? [swatchDot(facts.colors)] : [];
     const row = h('li', { class: `pressing-row${chosen ? ' chosen' : ''}` },
       item.front ? frontThumb(item.id) : null,
       photo,
       h('div', { class: 'pressing-text' },
         h('p', { class: 'pressing-when' }, meta(item.date || 'No date', item.country)),
         h('p', { class: 'muted small' }, meta(item.labels, item.media)),
-        note),
+        vinyl ? h('p', { class: 'pressing-note' }, ...dot, vinyl) : null,
+        note ? h('p', { class: 'pressing-note' }, ...(vinyl ? [] : dot), note) : null),
       h('button', { type: 'button', class: chosen ? 'small primary' : 'small', 'aria-pressed': String(chosen), onclick: () => choosePressing(item) }, chosen ? 'Yours' : 'This one'));
     if (item.extraArt) {
       photo.dataset.release = item.id;
@@ -4237,14 +4237,13 @@
   // ---------- Colored pressing finder ----------
 
   /*
-   * Most records are black, so the finder looks for the few that might not be. In the background, one
-   * album at a time, it reads the vinyl pressings of each record you haven't given a pressing or a
-   * color, and keeps the colored looks it found on the record (store.setColorCheck), so no album is
-   * read twice. It starts the first time #colors opens, then carries on whenever the app is open: after
-   * other MusicBrainz requests, and not while the device is offline. #colors lists the albums that
-   * have colored pressings, each with a choice per look.
+   * Most records are black, so the finder looks for the few that might not be. One album at a time, it
+   * reads the vinyl pressings of each record you haven't given a pressing or a color, and keeps the
+   * colored looks it found on the record (store.setColorCheck), so no album is read twice. It runs only
+   * while #colors is open: after other MusicBrainz requests, and not while the device is offline.
+   * Leaving stops it after the request it's on, and coming back picks up where it left off. #colors
+   * lists the albums that have colored pressings, each with a choice per look.
    */
-  const COLORS_START_MS = 3000;
   const COLORS_AFTER_CHANGE_MS = 2000;
   const COLORS_RETRY_MS = 5 * 60 * 1000;
   const colorFinder = { running: false, timer: null, error: null, offline: false };
@@ -4252,12 +4251,12 @@
   const colorDone = new Map();
   // Records skipped until the app opens again.
   const colorSkipped = new Set();
-  const finderOn = () => store.getPref('colorFinder', false);
+  const finderOpen = () => currentView() === 'colors';
   const isOffline = () => navigator.onLine === false;
   const backOnline = () => new Promise((resolve) => window.addEventListener('online', resolve, { once: true }));
 
   function scheduleColorCheck(delay) {
-    if (!finderOn() || colorFinder.running || colorFinder.timer || !store.all().some(S.needsColorCheck)) return;
+    if (!finderOpen() || colorFinder.running || colorFinder.timer || !store.all().some(S.needsColorCheck)) return;
     colorFinder.timer = setTimeout(() => {
       colorFinder.timer = null;
       checkColors();
@@ -4265,7 +4264,7 @@
   }
 
   async function checkColors() {
-    if (colorFinder.running) return;
+    if (colorFinder.running || !finderOpen()) return;
     clearTimeout(colorFinder.timer);
     colorFinder.timer = null;
     colorFinder.running = true;
@@ -4274,7 +4273,7 @@
     let retry = 0;
     try {
       let next;
-      while ((next = store.all().find(S.needsColorCheck))) {
+      while (finderOpen() && (next = store.all().find(S.needsColorCheck))) {
         if (isOffline()) {
           colorFinder.offline = true;
           renderColorFinder();
@@ -4284,12 +4283,15 @@
         }
         while (mb.busy() || lookup.running) await pause(1000);
         const record = store.get(next.id);
-        if (!record || !S.needsColorCheck(record)) continue;
+        if (!finderOpen() || !record || !S.needsColorCheck(record)) continue;
         let pressings;
         try {
-          pressings = await mb.getPressings(record.releaseGroupId);
+          // An album with more than one page of releases stops between pages, and is read again later.
+          pressings = await mb.getPressings(record.releaseGroupId, (found, { loaded, total }) => {
+            if (loaded < total && !finderOpen()) throw new Error('The finder was closed.');
+          });
         } catch (e) {
-          if (isOffline()) continue;
+          if (isOffline() || !finderOpen()) continue;
           // An album merged away or deleted on MusicBrainz has no pressings to check.
           if (e.status !== 404) throw e;
           pressings = [];
@@ -4309,9 +4311,8 @@
 
   function openColorFinder() {
     colorDone.clear();
-    store.setPref('colorFinder', true);
     renderColorFinder();
-    if (!colorFinder.error) checkColors();
+    checkColors();
   }
 
   // A release's country as a short code, like "US". Europe and worldwide releases have no single one.
@@ -4402,12 +4403,12 @@
     }
     const note = colorFinder.offline
       ? 'Paused while offline. It carries on when the connection is back.'
-      : 'About a second per album. It keeps going while the app is open, so you can leave this page.';
+      : 'About a second per album, while this page is open. If you leave, it picks up where it left off when you come back.';
     return [h('p', { class: 'lookup-head' }, `Checked ${checked} of ${total}`), progress, h('p', { class: 'muted small' }, note)];
   }
 
   function renderColorFinder() {
-    if (currentView() !== 'colors') return;
+    if (!finderOpen()) return;
     const records = store.all();
     const waiting = records.filter(S.needsColorCheck).length;
     const checked = records.filter((record) => record.colorCheck && !S.needsColorCheck(record)).length;
@@ -4906,7 +4907,6 @@
   showView();
   if (store.all().some((record) => record.pendingLookup)) runLookups();
   scheduleGenres(GENRES_START_MS);
-  scheduleColorCheck(COLORS_START_MS);
   returnToSpot();
   askAboutNews();
   // Without storage or a session to remember in, a reload could lose records or repeat, so the page stays as it is.

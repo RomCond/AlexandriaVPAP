@@ -705,8 +705,10 @@ test('a collection synced before counters existed is read in full, and its versi
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-04-01T00:00:00Z') });
   const { server, pc, phone } = twoDevices();
   const old = S.createStore(S.memoryStorage());
-  old.add({ artist: 'Steely Dan', title: 'Aja' });
-  old.add({ artist: 'Can', title: 'Tago Mago' });
+  // Fixed ids, in order: a sync writes a bucket again when its records aren't in the merge's order, and
+  // two random ids that share a bucket can come in either order.
+  old.add({ id: 'aja', artist: 'Steely Dan', title: 'Aja' });
+  old.add({ id: 'tago-mago', artist: 'Can', title: 'Tago Mago' });
   for (const [id, state] of Sync.splitState(old.syncState())) if (state !== Sync.splitState(S.readSyncState({})).get(id)) server.bucketsOf(OWNER.id).set(id, { state });
   assert.equal(server.versionsOf(OWNER.id), null);
 

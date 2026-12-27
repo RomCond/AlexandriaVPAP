@@ -1,6 +1,6 @@
 {
   "name": "alexandria",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "private": true,
   "description": "Keep track of the records and CDs you own, pick one at random, and see what's missing from an artist's discography.",
   "scripts": {

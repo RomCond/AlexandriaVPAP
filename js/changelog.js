@@ -21,6 +21,13 @@
 
   const RELEASES = [
     {
+      version: '1.9.1',
+      date: '2026-12-26',
+      changes: [
+        { kind: 'fixed', name: 'Small fixes and touch-ups' },
+      ],
+    },
+    {
       version: '1.9.0',
       date: '2026-12-25',
       changes: [
