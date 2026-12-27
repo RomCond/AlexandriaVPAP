@@ -11,6 +11,7 @@
   const R = Alexandria.random;
   const mb = Alexandria.mb;
   const U = Alexandria.update;
+  const news = Alexandria.changelog;
   const scanner = Alexandria.scanner;
   const store = S.createStore(browserStorage());
 
@@ -401,7 +402,7 @@
 
   // ---------- Navigation ----------
 
-  const VIEWS = ['collection', 'add', 'random', 'discography', 'stats', 'record', 'colors', 'shared'];
+  const VIEWS = ['collection', 'add', 'random', 'discography', 'stats', 'record', 'colors', 'news', 'shared'];
 
   // #wishlist is the Collection tab showing the wishlist instead of your records. #record/<id> is a
   // record's own page, and #shared/<id> is a share link.
@@ -449,7 +450,7 @@
   function showView() {
     markEntry();
     const view = currentView();
-    const tab = view === 'record' ? recordTab() : view === 'colors' ? 'collection' : view;
+    const tab = view === 'record' ? recordTab() : ['colors', 'news'].includes(view) ? 'collection' : view;
     for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
     for (const link of document.querySelectorAll('.tabs a')) {
       if (link.getAttribute('href') === `#${tab}`) link.setAttribute('aria-current', 'page');
@@ -464,6 +465,7 @@
     if (view === 'stats') renderStats();
     if (view === 'record') renderRecordPage(true);
     if (view === 'colors') openColorFinder();
+    if (view === 'news') openNews();
     if (view === 'shared') openShared();
     window.scrollTo(0, scrollSpots.get(currentEntry) || 0);
   }
@@ -479,8 +481,8 @@
     }
   }
 
-  // One record's page and the colored pressing finder aren't lists the switch can change, so from them
-  // it goes to the list behind.
+  // One record's page, the colored pressing finder and What's new aren't lists the switch can change, so
+  // from them it goes to the list behind.
   function choose(next) {
     if ((history.state || {}).medium) history.replaceState({ ...history.state, medium: null }, '');
     chosen = next;
@@ -490,7 +492,7 @@
       store.setPref('lastMedium', next);
     }
     if (currentView() === 'record') location.hash = recordFrom();
-    else if (currentView() === 'colors') location.hash = 'collection';
+    else if (['colors', 'news'].includes(currentView())) location.hash = 'collection';
     renderSwitch();
     drawOneMedium();
     renderAll();
@@ -1270,7 +1272,7 @@
     const items = ((pressingLoad && pressingLoad.items) || [])
       .map((item) => ({ item, facts: pressingFacts(item, draftMedium()) }))
       .filter(({ item, facts }) => {
-        const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note}`);
+        const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note} ${item.disambiguation}`);
         return words.every((word) => text.includes(word));
       })
       .sort((a, b) => pressingOrder(a.item, b.item));
@@ -1281,16 +1283,16 @@
   function pressingRow(item, facts) {
     const chosen = item.id === vinylDraft.releaseId;
     const photo = h('div', { class: 'pressing-photo', 'aria-hidden': 'true' });
-    const note = facts.note
-      ? h('p', { class: 'pressing-note' }, ...(facts.colors.length ? [swatchDot(facts.colors)] : []), facts.note)
-      : null;
+    const { vinyl, note } = V.pressingText(item, facts.note);
+    const dot = facts.colors.length ? [swatchDot(facts.colors)] : [];
     const row = h('li', { class: `pressing-row${chosen ? ' chosen' : ''}` },
       item.front ? frontThumb(item.id) : null,
       photo,
       h('div', { class: 'pressing-text' },
         h('p', { class: 'pressing-when' }, meta(item.date || 'No date', item.country)),
         h('p', { class: 'muted small' }, meta(item.labels, item.media)),
-        note),
+        vinyl ? h('p', { class: 'pressing-note' }, ...dot, vinyl) : null,
+        note ? h('p', { class: 'pressing-note' }, ...(vinyl ? [] : dot), note) : null),
       h('button', { type: 'button', class: chosen ? 'small primary' : 'small', 'aria-pressed': String(chosen), onclick: () => choosePressing(item) }, chosen ? 'Yours' : 'This one'));
     if (item.extraArt) {
       photo.dataset.release = item.id;
@@ -4235,14 +4237,13 @@
   // ---------- Colored pressing finder ----------
 
   /*
-   * Most records are black, so the finder looks for the few that might not be. In the background, one
-   * album at a time, it reads the vinyl pressings of each record you haven't given a pressing or a
-   * color, and keeps the colored looks it found on the record (store.setColorCheck), so no album is
-   * read twice. It starts the first time #colors opens, then carries on whenever the app is open: after
-   * other MusicBrainz requests, and not while the device is offline. #colors lists the albums that
-   * have colored pressings, each with a choice per look.
+   * Most records are black, so the finder looks for the few that might not be. One album at a time, it
+   * reads the vinyl pressings of each record you haven't given a pressing or a color, and keeps the
+   * colored looks it found on the record (store.setColorCheck), so no album is read twice. It runs only
+   * while #colors is open: after other MusicBrainz requests, and not while the device is offline.
+   * Leaving stops it after the request it's on, and coming back picks up where it left off. #colors
+   * lists the albums that have colored pressings, each with a choice per look.
    */
-  const COLORS_START_MS = 3000;
   const COLORS_AFTER_CHANGE_MS = 2000;
   const COLORS_RETRY_MS = 5 * 60 * 1000;
   const colorFinder = { running: false, timer: null, error: null, offline: false };
@@ -4250,12 +4251,12 @@
   const colorDone = new Map();
   // Records skipped until the app opens again.
   const colorSkipped = new Set();
-  const finderOn = () => store.getPref('colorFinder', false);
+  const finderOpen = () => currentView() === 'colors';
   const isOffline = () => navigator.onLine === false;
   const backOnline = () => new Promise((resolve) => window.addEventListener('online', resolve, { once: true }));
 
   function scheduleColorCheck(delay) {
-    if (!finderOn() || colorFinder.running || colorFinder.timer || !store.all().some(S.needsColorCheck)) return;
+    if (!finderOpen() || colorFinder.running || colorFinder.timer || !store.all().some(S.needsColorCheck)) return;
     colorFinder.timer = setTimeout(() => {
       colorFinder.timer = null;
       checkColors();
@@ -4263,7 +4264,7 @@
   }
 
   async function checkColors() {
-    if (colorFinder.running) return;
+    if (colorFinder.running || !finderOpen()) return;
     clearTimeout(colorFinder.timer);
     colorFinder.timer = null;
     colorFinder.running = true;
@@ -4272,7 +4273,7 @@
     let retry = 0;
     try {
       let next;
-      while ((next = store.all().find(S.needsColorCheck))) {
+      while (finderOpen() && (next = store.all().find(S.needsColorCheck))) {
         if (isOffline()) {
           colorFinder.offline = true;
           renderColorFinder();
@@ -4282,12 +4283,15 @@
         }
         while (mb.busy() || lookup.running) await pause(1000);
         const record = store.get(next.id);
-        if (!record || !S.needsColorCheck(record)) continue;
+        if (!finderOpen() || !record || !S.needsColorCheck(record)) continue;
         let pressings;
         try {
-          pressings = await mb.getPressings(record.releaseGroupId);
+          // An album with more than one page of releases stops between pages, and is read again later.
+          pressings = await mb.getPressings(record.releaseGroupId, (found, { loaded, total }) => {
+            if (loaded < total && !finderOpen()) throw new Error('The finder was closed.');
+          });
         } catch (e) {
-          if (isOffline()) continue;
+          if (isOffline() || !finderOpen()) continue;
           // An album merged away or deleted on MusicBrainz has no pressings to check.
           if (e.status !== 404) throw e;
           pressings = [];
@@ -4307,9 +4311,8 @@
 
   function openColorFinder() {
     colorDone.clear();
-    store.setPref('colorFinder', true);
     renderColorFinder();
-    if (!colorFinder.error) checkColors();
+    checkColors();
   }
 
   // A release's country as a short code, like "US". Europe and worldwide releases have no single one.
@@ -4400,12 +4403,12 @@
     }
     const note = colorFinder.offline
       ? 'Paused while offline. It carries on when the connection is back.'
-      : 'About a second per album. It keeps going while the app is open, so you can leave this page.';
+      : 'About a second per album, while this page is open. If you leave, it picks up where it left off when you come back.';
     return [h('p', { class: 'lookup-head' }, `Checked ${checked} of ${total}`), progress, h('p', { class: 'muted small' }, note)];
   }
 
   function renderColorFinder() {
-    if (currentView() !== 'colors') return;
+    if (!finderOpen()) return;
     const records = store.all();
     const waiting = records.filter(S.needsColorCheck).length;
     const checked = records.filter((record) => record.colorCheck && !S.needsColorCheck(record)).length;
@@ -4616,6 +4619,48 @@
         },
       }, action.label))) : '')));
   }
+
+  // ---------- What's new ----------
+
+  // The version whose changes were seen last on this device. Someone new to the app has nothing to catch up on.
+  function seenVersion() {
+    const seen = store.getPref('seenVersion', null);
+    if (seen) return seen;
+    if (store.all().length || store.wishlist().length) return news.BEFORE_NEWS;
+    markNewsSeen();
+    return news.LATEST;
+  }
+  const markNewsSeen = () => store.setPref('seenVersion', news.LATEST);
+
+  // Asks once, as the app opens after an update with more than small fixes. Someone looking at a shared
+  // list came for that.
+  function askAboutNews() {
+    const unseen = news.since(seenVersion()).filter(news.isBig);
+    if (!unseen.length || currentView() === 'shared') return;
+    $('#news-names').textContent = news.summary(unseen);
+    $('#news-dialog').showModal();
+  }
+
+  // Closing it any other way than Yes, like with Escape, is a no.
+  function onNewsAnswer() {
+    if ($('#news-dialog').returnValue === 'yes') location.hash = 'news';
+    else markNewsSeen();
+  }
+
+  function openNews() {
+    const unseen = news.since(seenVersion());
+    markNewsSeen();
+    $('#news-list').replaceChildren(...news.RELEASES.map((release) => h('article', { class: 'card news-release' },
+      h('header', {},
+        h('h2', {}, `Version ${release.version}`),
+        unseen.includes(release) ? h('span', { class: 'news-unseen' }, 'New to you') : null,
+        h('time', { class: 'muted small', datetime: release.date }, newsDate(release.date))),
+      h('ul', {}, ...release.changes.map((change) => h('li', {},
+        h('span', { class: `news-kind ${change.kind}` }, news.KINDS[change.kind]),
+        h('div', {}, h('h3', {}, change.name), change.text ? h('p', {}, change.text) : null)))))));
+  }
+
+  const newsDate = (date) => new Date(date).toLocaleDateString(undefined, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
 
   // ---------- New versions ----------
 
@@ -4836,6 +4881,9 @@
   $('#sync-button').addEventListener('click', openSync);
   sync.onChange(renderSync);
 
+  $('#news-version').textContent = `Version ${news.LATEST}`;
+  $('#news-dialog').addEventListener('close', onNewsAnswer);
+
   $('#share-btn').addEventListener('click', openShare);
   $('#share-send').addEventListener('click', sendShareLink);
   $('#share-form').addEventListener('submit', onShareSubmit);
@@ -4859,8 +4907,8 @@
   showView();
   if (store.all().some((record) => record.pendingLookup)) runLookups();
   scheduleGenres(GENRES_START_MS);
-  scheduleColorCheck(COLORS_START_MS);
   returnToSpot();
+  askAboutNews();
   // Without storage or a session to remember in, a reload could lose records or repeat, so the page stays as it is.
   if (store.persistent && session(() => true)) {
     updater.start();

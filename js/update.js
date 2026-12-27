@@ -15,7 +15,7 @@
   const TIMES = { FIRST_CHECK: 5000, EVERY: 30 * 60000, GAP: 60000, RETRY: 2000 };
 
   /*
-   * There is no version number to keep up to date: the app's version is the text of its own files. At
+   * This doesn't use the version number in js/changelog.js: a version here is the text of the app's own files. At
    * the start the page reads them from the browser's cache, which still holds what it just ran. A
    * check asks the server for them again, where an unchanged file costs a few bytes, and compares.
    * The check also leaves the new files in the cache, so the reload can't pick up an old one.

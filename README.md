@@ -73,9 +73,22 @@ The Excel files in `tests/fixtures` come from xlsxwriter, openpyxl and LibreOffi
 
 The app saves records in the browser's `localStorage`, so each browser and device has its own copy. **Export backup** at the bottom of the Collection page saves a JSON file of everything in your collection and wishlist, vinyl and CDs, whatever the switch shows. To load it somewhere else, tap **Import** and choose the file. Importing a backup merges it with what's there and skips albums you already have.
 
+## Versions and the change log
+
+Each version has a number, like 1.9.0, and a list of what changed in it. People see the list on **What's new**, linked with the version number from the bottom of the Collection page. Its address is `#news`, so you can send someone a link to it when you want to hear what they think. The first time the app opens after an update with a feature or a big change, a small window names what's new and asks if they'd like to look. **Yes, show me** opens the list, and **No thanks** closes the window until the next one. Small fixes are only in the list. Each device remembers the version seen last. Someone new to the app isn't asked, and someone who used the app before it kept track is asked about version 1.8.0 on.
+
+`js/changelog.js` is the change log. A change people can notice adds to it in the same pull request:
+
+1. Put a new release first in `RELEASES`, with the day it goes live.
+   - **A feature or a big change** raises the middle number, like 1.9.0 to 1.10.0. Say in plain words what it does and where to find it.
+   - **A small fix or touch-up** raises the last number, like 1.10.0 to 1.10.1. A few words are enough, like "Small bug fix".
+2. Set the same version in `package.json`. `npm test` checks that they match.
+
+A change nobody would notice, like a tidied file or a new test, needs no version.
+
 ## New versions
 
-An open page moves to a new version of the app by itself. It looks for one a few seconds after it opens, when you come back to it, when it comes back online, every half hour, and when another device syncs something it doesn't know. To look, it asks for its own files again and compares them with the ones it runs, so there is no version number to change.
+An open page moves to a new version of the app by itself. It looks for one a few seconds after it opens, when you come back to it, when it comes back online, every half hour, and when another device syncs something it doesn't know. To look, it asks for its own files again and compares them with the ones it runs, so it doesn't depend on the version number.
 
 It reloads only when nothing would be lost: no window is open, nothing is half typed, no **Undo** is showing, sync isn't running, and you haven't touched the page for 10 seconds. A pick on Random, an open discography and **Find colored pressings** count as something to lose too. Then it shows "A new version is ready" with **Reload** and waits until you're done. It comes back to the same screen and the same spot on it. Without storage, a reload would lose your records, so the page never reloads itself.
 
@@ -206,7 +219,7 @@ A record's page asks MusicBrainz for one release lookup, plus one browse of the 
 
 ## Vinyl colors and pressings
 
-The record on the Random page is drawn in its vinyl's color, and so is the one on a record's page, with its center label. In a record's edit screen, **Which pressing do I have?** lists the album's vinyl pressings from MusicBrainz with their date, country, label and catalog number, the color MusicBrainz notes for each, like "Blue marbled", and a photo of the disc where the Cover Art Archive has one. Photos load only as you scroll to them, and the list takes a filter. Picking your pressing colors the vinyl from that note and shows the pressing's own label: the photo cropped to the label where the app can find it in the photo, or else the label's color read from it. A record added by barcode already names its pressing, so the app looks up its colors after adding it. You can also pick the color yourself: black, a row of common colors or any other, as solid, splatter, marbled or clear. Your choice always wins over the pressing's, and **Auto** goes back to the pressing. Without a pressing or a color of your own, the vinyl is black and the label takes the cover's main color. MusicBrainz notes the color for about a third of vinyl pressings from 2010 on, and almost never before 2000, when nearly all records were black.
+The record on the Random page is drawn in its vinyl's color, and so is the one on a record's page, with its center label. In a record's edit screen, **Which pressing do I have?** lists the album's vinyl pressings from MusicBrainz with their date, country, label and catalog number, the color MusicBrainz notes for each, like "Blue marbled", anything else its note says, like "Dirty Hit alternative cover" or "mono", and a photo of the disc where the Cover Art Archive has one. Photos load only as you scroll to them, and the list takes a filter, which looks in those notes too. Picking your pressing colors the vinyl from that note and shows the pressing's own label: the photo cropped to the label where the app can find it in the photo, or else the label's color read from it. A record added by barcode already names its pressing, so the app looks up its colors after adding it. You can also pick the color yourself: black, a row of common colors or any other, as solid, splatter, marbled or clear. Your choice always wins over the pressing's, and **Auto** goes back to the pressing. Without a pressing or a color of your own, the vinyl is black and the label takes the cover's main color. In dark mode, black vinyl beside a dark cover has a faint light edge, so its outline shows. MusicBrainz notes the color for about a third of vinyl pressings from 2010 on, and almost never before 2000, when nearly all records were black.
 
 The app looks up a pressing's colors and label once, keeps them with the record, and syncs them. A lookup doesn't count as a change you made, so a color you picked on another device always wins.
 
@@ -230,7 +243,7 @@ A page left open from before these existed drops them from a record you edit the
 
 ## Finding colored pressings
 
-Most records are black, so after an import the job is finding the few that aren't. **Find colored pressings**, at the bottom of the Collection page, checks the vinyl pressings MusicBrainz lists for each album you haven't given a pressing or a color, and reads the color noted for each one. It shows "Checked 120 of 340" as it goes, at about a second per album, after any search or lookup you start. Once started, it keeps going whenever the app is open, so you can leave the page and come back. It waits while the device is offline. Each album is checked once: the app keeps what it found with the record and syncs it, and like a genre lookup it doesn't count as a change you made, so a choice made on another device wins.
+Most records are black, so after an import the job is finding the few that aren't. **Find colored pressings**, at the bottom of the Collection page, checks the vinyl pressings MusicBrainz lists for each album you haven't given a pressing or a color, and reads the color noted for each one. It shows "Checked 120 of 340" as it goes, at about a second per album, after any search or lookup you start. It checks only while the page is open. If you leave, it stops, and picks up where it left off when you come back. It waits while the device is offline. Each album is checked once: the app keeps what it found with the record and syncs it, and like a genre lookup it doesn't count as a change you made, so a choice made on another device wins.
 
 The page lists only the albums with at least one pressing in color, the latest checked first. Each one has a choice for each look among its pressings, like "Red · 2024 US" or "Clear · 2023", and **Black**. A color sets your pressing to one of the album's pressings in that color, preferring one with photos of the disc, so the record shows that color and its pressing's label. **Black** saves black as your own color, so the album isn't asked about again. **Mine's different** opens the pressing picker for that record, and **Skip** hides it until the app opens again. Each choice has **Undo**. Albums whose pressings are all black, or have no color noted, don't show at all.
 
@@ -303,6 +316,7 @@ js/scanner.js         camera barcode reading, with a fallback reader from jsDeli
 js/sync.js            sync between devices through Firebase
 js/share.js           share links to your wishlist and collection
 js/sync-config.js     your Firebase project's web config
+js/changelog.js       the versions of the app and what changed in each, for What's new
 js/update.js          reloads an open page when a new version is live
 js/app.js             the UI
 firestore.rules       the access rules to publish in the Firebase console

@@ -349,7 +349,8 @@ function fakeCover(id) {
 }
 
 // `setup` runs on the browser context before the page opens, as fakeSyncService's install does.
-async function openApp(browser, { setup, ...options } = {}) {
+// The page has seen the latest version, so it doesn't ask about what's new, unless `asksNews` is set.
+async function openApp(browser, { setup, asksNews = false, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1100, height: 900 }, ...options });
   // Nothing here reaches Firebase. A request to it is recorded and stopped.
   const firebaseCalls = [];
@@ -435,6 +436,16 @@ async function openApp(browser, { setup, ...options } = {}) {
   // Fonts come from Google Fonts in real use; an empty stylesheet keeps the test offline.
   await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (setup) await setup(context);
+  if (!asksNews) {
+    await context.addInitScript((seenVersion) => {
+      try {
+        const prefs = JSON.parse(localStorage.getItem('alexandria.prefs.v1') || '{}');
+        localStorage.setItem('alexandria.prefs.v1', JSON.stringify({ seenVersion, ...prefs }));
+      } catch (e) {
+        // a frame with no storage of its own
+      }
+    }, require('../js/changelog.js').LATEST);
+  }
   const cdnCalls = [];
   await context.route(/^https:\/\/(cdn|fastly)\.jsdelivr\.net\//, (route) => {
     cdnCalls.push(route.request().url());
@@ -2833,6 +2844,36 @@ test('an open page moves to a new version by itself, and waits for an edit to be
   }
 });
 
+test("a version with only small fixes is in the list, but the app doesn't ask about it", { skip: !chromium && 'playwright is not installed' }, async () => {
+  const { LATEST } = require('../js/changelog.js');
+  const small = LATEST.replace(/\d+$/, (last) => Number(last) + 1);
+  const browser = await chromium.launch();
+  try {
+    const setup = async (context) => {
+      await withCollection(bothMedia)(context);
+      const file = fs.readFileSync(path.join(ROOT, 'js/changelog.js'), 'utf8');
+      const release = { version: small, date: '2027-01-01', changes: [{ kind: 'fixed', name: 'Small bug fix' }] };
+      await context.route('**/js/changelog.js', (route) => route.fulfill({
+        contentType: 'text/javascript', body: file.replace('const RELEASES = [', (start) => `${start}${JSON.stringify(release)},`),
+      }));
+    };
+    // The page has seen LATEST, so only the small one is unseen
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup });
+    await page.locator('#collection-list .tile').first().waitFor();
+    assert.equal(await page.isVisible('#news-dialog'), false);
+    await page.click('.news-link a');
+    const first = page.locator('.news-release').first();
+    await first.waitFor();
+    assert.match(await first.innerText(), new RegExp(`Version ${small}\\s+New to you\\s+Jan 1, 2027\\s+Fixed\\s+Small bug fix$`));
+    assert.equal(await page.locator('.news-unseen').count(), 1);
+    await shot(page, 'news-03-small');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('search results with two buttons keep their titles readable on narrow phones', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
@@ -3640,6 +3681,47 @@ test('the colored pressing finder lists only albums with colored pressings, and 
   }
 });
 
+test('the colored pressing finder checks albums only while its page is open', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls } = await openApp(browser);
+    await seedShelf(page, ['rg-okc', 'rg-dummy', 'rg-bleachers'].map((releaseGroupId, i) => ({ id: `r${i}`, artist: `Artist ${i}`, title: `Album ${i}`, releaseGroupId })));
+    const browses = () => mbCalls.map((url) => url.searchParams.get('release-group')).filter(Boolean);
+    // Holds the first check's answer until the page has been left.
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    const isCheck = (url) => url.hostname === 'musicbrainz.org' && url.searchParams.has('release-group');
+    const asked = page.waitForRequest((request) => isCheck(new URL(request.url())));
+    await page.route(isCheck, async (route) => {
+      await held;
+      await route.fallback();
+    });
+
+    await page.click('#colors-btn');
+    await asked;
+    await openTab(page, 'collection');
+    answer();
+    const checked = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((record) => record.colorCheck).length);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).some((record) => record.colorCheck));
+    await page.waitForTimeout(3500);
+    assert.equal(browses().length, 1, 'leaving stops it after the request it was on');
+    assert.equal(await checked(), 1, 'and that answer is kept');
+
+    // Opening the app again doesn't start it either
+    await page.reload();
+    await page.waitForTimeout(4500);
+    assert.equal(browses().length, 1);
+
+    await page.click('#colors-btn');
+    await page.locator('#colors-progress', { hasText: 'Checked all 3 albums.' }).waitFor();
+    assert.deepEqual(browses().sort(), ['rg-bleachers', 'rg-dummy', 'rg-okc'], 'coming back checks the rest, and nothing twice');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('a pressing with its own front cover shows it everywhere, and Use the album cover switches back', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
@@ -3675,6 +3757,13 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
     await alt.scrollIntoViewIfNeeded();
     await alt.locator('.pressing-front img.shown[src$="/release/rel-bl-alt/front-250"]').waitFor();
     await page.locator('.pressing-row', { hasText: 'DH01' }).locator('.pressing-front img').waitFor({ state: 'detached' });
+
+    // Each row shows MusicBrainz's note once, and the filter finds its words
+    assert.deepEqual(await page.locator('.pressing-row').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll('.pressing-note')].map((note) => note.textContent))),
+      [[], ['Red'], ['shop exclusive red vinyl'], ['Dirty Hit alternative cover']]);
+    await page.fill('#pressing-filter', 'alternative');
+    assert.equal(await page.locator('.pressing-row').count(), 1);
+    await page.fill('#pressing-filter', '');
 
     // Choosing it shows its cover in the dialog, then everywhere once saved
     await alt.getByRole('button', { name: 'This one' }).click();
@@ -5225,6 +5314,82 @@ test('a CD shows a photo of its disc, from your edition or one like it, and plai
     assert.doesNotMatch(await page.evaluate(() => localStorage.getItem('alexandria.records.v1')), /80[12]/);
     assert.deepEqual(errors, []);
     await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test("after an update the app asks once if you'd like to see what's new, and someone new isn't asked", { skip: !chromium && 'playwright is not installed' }, async () => {
+  const { LATEST, RELEASES, BEFORE_NEWS, isBig } = require('../js/changelog.js');
+  // The app doesn't ask about small fixes, so "before the update" is the version below the last big one.
+  const beforeBig = RELEASES[RELEASES.findIndex(isBig) + 1].version;
+  const browser = await chromium.launch();
+  try {
+    const asked = (page) => page.isVisible('#news-dialog');
+
+    // Someone new isn't asked, also once they have records. The list is still a tap away.
+    const fresh = await openApp(browser, { asksNews: true });
+    assert.equal(await asked(fresh.page), false);
+    await seedShelf(fresh.page, [{ id: 'r1', artist: 'Radiohead', title: 'Kid A' }]);
+    assert.equal(await asked(fresh.page), false);
+    assert.equal(await text(fresh.page, '.news-link'), `Version ${LATEST} · What's new`);
+    await fresh.page.click('.news-link a');
+    await fresh.page.locator('#view-news').waitFor();
+    assert.equal(await fresh.page.locator('.news-release').count(), RELEASES.length);
+    assert.equal(await fresh.page.locator('.news-unseen').count(), 0);
+    assert.deepEqual(fresh.errors, []);
+    await fresh.context.close();
+
+    // Someone who used the app before it kept track is asked about the latest changes
+    for (const colorScheme of ['light', 'dark']) {
+      const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, colorScheme, asksNews: true, setup: withCollection(bothMedia) });
+      await page.locator('#news-dialog').waitFor();
+      assert.match(await text(page, '#news-ask-text'), /Share your lists.* Would you like to look\?$/);
+      await shot(page, `news-01-ask-${colorScheme}`);
+      await page.getByRole('button', { name: 'Yes, show me' }).click();
+      await page.locator('#view-news').waitFor();
+      assert.equal(await asked(page), false);
+      const unseen = RELEASES.findIndex((release) => release.version === BEFORE_NEWS);
+      assert.equal(await page.locator('.news-unseen').count(), unseen);
+      assert.equal(await page.locator('.tabs [aria-current=page]').getAttribute('href'), '#collection');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await shot(page, `news-02-list-${colorScheme}`);
+
+      // Once answered, it doesn't ask again
+      await page.goBack();
+      await page.locator('#collection-list .tile').first().waitFor();
+      await page.reload();
+      assert.equal(await asked(page), false);
+
+      // A later update asks again, and No thanks or Escape is enough to stop it
+      const update = async () => {
+        await page.evaluate((version) => {
+          const prefs = JSON.parse(localStorage.getItem('alexandria.prefs.v1'));
+          localStorage.setItem('alexandria.prefs.v1', JSON.stringify({ ...prefs, seenVersion: version }));
+        }, beforeBig);
+        await page.reload();
+      };
+      for (const no of [() => page.getByRole('button', { name: 'No thanks' }).click(), () => page.keyboard.press('Escape')]) {
+        await update();
+        await page.locator('#news-dialog').waitFor();
+        await no();
+        await page.waitForFunction((version) => JSON.parse(localStorage.getItem('alexandria.prefs.v1')).seenVersion === version, LATEST);
+        assert.match(page.url(), /index\.html(#collection)?$/);
+        await page.reload();
+        assert.equal(await asked(page), false);
+      }
+
+      // Not over a shared list, which is what they came for, but the next time they open the app
+      await page.goto(`${PAGE_URL}#shared/${'a'.repeat(22)}`);
+      await update();
+      await page.locator('#view-shared').waitFor();
+      assert.equal(await asked(page), false);
+      await page.goto(`${PAGE_URL}#collection`);
+      await page.reload();
+      await page.locator('#news-dialog').waitFor();
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
   } finally {
     await browser.close();
   }
