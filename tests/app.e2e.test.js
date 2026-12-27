@@ -3681,6 +3681,47 @@ test('the colored pressing finder lists only albums with colored pressings, and 
   }
 });
 
+test('the colored pressing finder checks albums only while its page is open', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls } = await openApp(browser);
+    await seedShelf(page, ['rg-okc', 'rg-dummy', 'rg-bleachers'].map((releaseGroupId, i) => ({ id: `r${i}`, artist: `Artist ${i}`, title: `Album ${i}`, releaseGroupId })));
+    const browses = () => mbCalls.map((url) => url.searchParams.get('release-group')).filter(Boolean);
+    // Holds the first check's answer until the page has been left.
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    const isCheck = (url) => url.hostname === 'musicbrainz.org' && url.searchParams.has('release-group');
+    const asked = page.waitForRequest((request) => isCheck(new URL(request.url())));
+    await page.route(isCheck, async (route) => {
+      await held;
+      await route.fallback();
+    });
+
+    await page.click('#colors-btn');
+    await asked;
+    await openTab(page, 'collection');
+    answer();
+    const checked = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((record) => record.colorCheck).length);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).some((record) => record.colorCheck));
+    await page.waitForTimeout(3500);
+    assert.equal(browses().length, 1, 'leaving stops it after the request it was on');
+    assert.equal(await checked(), 1, 'and that answer is kept');
+
+    // Opening the app again doesn't start it either
+    await page.reload();
+    await page.waitForTimeout(4500);
+    assert.equal(browses().length, 1);
+
+    await page.click('#colors-btn');
+    await page.locator('#colors-progress', { hasText: 'Checked all 3 albums.' }).waitFor();
+    assert.deepEqual(browses().sort(), ['rg-bleachers', 'rg-dummy', 'rg-okc'], 'coming back checks the rest, and nothing twice');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('a pressing with its own front cover shows it everywhere, and Use the album cover switches back', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
@@ -3716,6 +3757,13 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
     await alt.scrollIntoViewIfNeeded();
     await alt.locator('.pressing-front img.shown[src$="/release/rel-bl-alt/front-250"]').waitFor();
     await page.locator('.pressing-row', { hasText: 'DH01' }).locator('.pressing-front img').waitFor({ state: 'detached' });
+
+    // Each row shows MusicBrainz's note once, and the filter finds its words
+    assert.deepEqual(await page.locator('.pressing-row').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll('.pressing-note')].map((note) => note.textContent))),
+      [[], ['Red'], ['shop exclusive red vinyl'], ['Dirty Hit alternative cover']]);
+    await page.fill('#pressing-filter', 'alternative');
+    assert.equal(await page.locator('.pressing-row').count(), 1);
+    await page.fill('#pressing-filter', '');
 
     // Choosing it shows its cover in the dialog, then everywhere once saved
     await alt.getByRole('button', { name: 'This one' }).click();
@@ -5272,7 +5320,9 @@ test('a CD shows a photo of its disc, from your edition or one like it, and plai
 });
 
 test("after an update the app asks once if you'd like to see what's new, and someone new isn't asked", { skip: !chromium && 'playwright is not installed' }, async () => {
-  const { LATEST, RELEASES, BEFORE_NEWS } = require('../js/changelog.js');
+  const { LATEST, RELEASES, BEFORE_NEWS, isBig } = require('../js/changelog.js');
+  // The app doesn't ask about small fixes, so "before the update" is the version below the last big one.
+  const beforeBig = RELEASES[RELEASES.findIndex(isBig) + 1].version;
   const browser = await chromium.launch();
   try {
     const asked = (page) => page.isVisible('#news-dialog');
@@ -5316,7 +5366,7 @@ test("after an update the app asks once if you'd like to see what's new, and som
         await page.evaluate((version) => {
           const prefs = JSON.parse(localStorage.getItem('alexandria.prefs.v1'));
           localStorage.setItem('alexandria.prefs.v1', JSON.stringify({ ...prefs, seenVersion: version }));
-        }, RELEASES[1].version);
+        }, beforeBig);
         await page.reload();
       };
       for (const no of [() => page.getByRole('button', { name: 'No thanks' }).click(), () => page.keyboard.press('Escape')]) {
