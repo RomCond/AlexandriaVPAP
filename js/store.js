@@ -118,11 +118,35 @@
 
   // A cover's main color, as the app reads it: "rgb(12 34 56)".
   const COVER_COLOR = /^rgb\(\d{1,3} \d{1,3} \d{1,3}\)$/;
-  // Which cover a record shows, so its saved color can be dropped when that changes: its pressing's
-  // front image id, or '' for the album's cover.
-  const shownCover = (record) => vinyl.shownFront(record) || '';
+  // Which cover a record shows, so its saved color can be dropped when that changes: your own image,
+  // its pressing's front image id, or '' for the album's cover.
+  const shownCover = (record) => record.ownCover || vinyl.shownFront(record) || '';
   // A record whose shown cover changed from before's no longer has the right color saved.
   const recolored = (record, before) => (shownCover(record) === shownCover(before) ? record : { ...record, coverColor: null });
+
+  /*
+   * A cover you added yourself is a small JPEG kept in the record as a data: address, so it syncs and
+   * goes into backups with it. The limits keep room for the records: browsers save about 5 MB for a
+   * site, and a synced bucket holds up to 400,000 characters (js/sync.js).
+   */
+  const OWN_COVER_LENGTH = 40000;
+  const OWN_COVERS_TOTAL = 1200000;
+  const OWN_COVER = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+  const cleanOwnCover = (value) => (typeof value === 'string' && value.length <= OWN_COVER_LENGTH && OWN_COVER.test(value) ? value : null);
+
+  // What you typed about your pressing or edition. `note` is the vinyl's color, or what sets a CD's
+  // edition apart. Null when nothing is filled in.
+  const OWN_PRESSING = ['year', 'country', 'label', 'catalog', 'barcode', 'note'];
+  const OWN_PRESSING_LENGTH = 80;
+  function cleanOwnPressing(input) {
+    if (!input || typeof input !== 'object') return null;
+    const clean = {};
+    for (const field of OWN_PRESSING) {
+      const text = ['string', 'number'].includes(typeof input[field]) ? String(input[field]).replace(/\s+/g, ' ').trim().slice(0, OWN_PRESSING_LENGTH) : '';
+      if (text) clean[field] = text;
+    }
+    return Object.keys(clean).length ? clean : null;
+  }
 
   function newId() {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -135,6 +159,8 @@
     if (!artist || !title) throw new Error('Artist and title are both required.');
     const format = currentFormat(String(input.format || '').trim()) || 'LP';
     const isVinyl = mediumOf({ format }) === 'vinyl';
+    const ownCover = cleanOwnCover(input.ownCover);
+    const ownPressing = cleanOwnPressing(input.ownPressing);
     return {
       id: input.id ? String(input.id) : newId(),
       artist,
@@ -145,6 +171,11 @@
       artistId: input.artistId || null,
       releaseGroupId: input.releaseGroupId || null,
       releaseId: input.releaseId || null,
+      // Left out when empty, so other records are saved as before. They come right before coverColor
+      // because a version of the app that doesn't know them drops them, and with the same change time
+      // mergeEntries then keeps the copy that has them.
+      ...(ownCover ? { ownCover } : {}),
+      ...(ownPressing ? { ownPressing } : {}),
       coverColor: COVER_COLOR.test(input.coverColor) ? input.coverColor : null,
       // The vinyl color you chose for your copy, { color, pattern }, or null to go by the pressing. A CD has none.
       vinyl: isVinyl ? vinyl.cleanVinyl(input.vinyl) : null,
@@ -160,6 +191,8 @@
       addedAt: input.addedAt || now(),
       // When this copy last changed, so two devices can tell which copy of a record is newer.
       updatedAt: now(),
+      // A field added to records from here on goes at the end, right above `newer`. See FIELDS.
+      ...(input.newer && Object.keys(input.newer).length ? { newer: input.newer } : {}),
     };
   }
 
@@ -286,7 +319,7 @@
   const checkedFor = (record) => Boolean(record.colorCheck && record.colorCheck.releaseGroupId === record.releaseGroupId);
 
   // Albums the finder can say something about: vinyl linked to MusicBrainz, with no pressing or color of your own.
-  const colorUnknown = (record) => Boolean(mediumOf(record) === 'vinyl' && record.releaseGroupId && !record.releaseId && !record.vinyl);
+  const colorUnknown = (record) => Boolean(mediumOf(record) === 'vinyl' && record.releaseGroupId && !record.releaseId && !record.vinyl && !record.ownPressing);
 
   // Whether the finder should check a record's album, which it does once.
   const needsColorCheck = (record) => colorUnknown(record) && !checkedFor(record);
@@ -329,6 +362,23 @@
   }
 
   /*
+   * A page can keep running an older version of the app than the one that saved a record. Whatever a
+   * saved record holds that this version doesn't know is kept as is under `newer`, through edits and
+   * merges too, and goes back to the end of the record when it's saved, synced or backed up. New fields
+   * sit at the end as well, so an older and a newer version write a record as the same text, and don't
+   * sync it back and forth. This works for whole fields only: a new value inside a field that exists,
+   * like another vinyl pattern, is still cleaned away by an older version.
+   */
+  const FIELDS = new Set([...Object.keys(cleanRecord({ artist: '-', title: '-' })), 'ownCover', 'ownPressing', 'newer']);
+  function gatherNewer(saved) {
+    const unknown = Object.entries(saved).filter(([field]) => !FIELDS.has(field));
+    if (!unknown.length) return saved;
+    const known = Object.fromEntries(Object.entries(saved).filter(([field]) => FIELDS.has(field)));
+    return { ...known, newer: { ...known.newer, ...Object.fromEntries(unknown) } };
+  }
+  const spreadNewer = ({ newer, ...record }) => (newer ? { ...record, ...newer } : record);
+
+  /*
    * Versions from before CDs keep one copy per album whatever its format. A tab still running one, in
    * this browser or on another device, would drop the CD of an album you also have on vinyl, or the
    * other way round, and take it out of storage and Firebase. So a CD is saved and synced with a mark
@@ -338,11 +388,12 @@
    */
   const CD_TITLE = '\u00a0(CD)';
   const CD_GROUP = 'cd:';
-  const packRecord = (record) => (mediumOf(record) === 'cd'
+  const packRecord = (record) => spreadNewer(mediumOf(record) === 'cd'
     ? { ...record, title: record.title + CD_TITLE, releaseGroupId: record.releaseGroupId && CD_GROUP + record.releaseGroupId }
     : record);
 
-  function unpackRecord(saved) {
+  function unpackRecord(input) {
+    const saved = gatherNewer(input);
     const { title, releaseGroupId } = saved;
     const marked = typeof title === 'string' && title.endsWith(CD_TITLE);
     const linked = typeof releaseGroupId === 'string' && releaseGroupId.startsWith(CD_GROUP);
@@ -1204,13 +1255,30 @@
     const notify = () => listeners.forEach((listener) => listener());
     const saveRecords = () => write(KEYS.records, records.map(packRecord));
 
-    function commit() {
+    function save() {
       const state = syncState();
       saveRecords();
       write(KEYS.wishlist, wishes.map(packRecord));
       write(KEYS.confirmed, state.confirmed);
       write(KEYS.deleted, state.deleted);
+    }
+
+    function commit() {
+      save();
       notify();
+    }
+
+    // Saves a record that may bring a cover of its own, the one thing big enough to fill the storage.
+    // When it doesn't fit, everything goes back to what was saved before.
+    function commitCover(ownCover) {
+      if (!ownCover) return commit();
+      try {
+        save();
+      } catch (e) {
+        load();
+        throw new Error("This device has no room left for that cover, so it wasn't saved.");
+      }
+      return notify();
     }
 
     // Getting a record ticks it off the wishlist.
@@ -1254,7 +1322,7 @@
         records.push(record);
         deleted.records.delete(record.id);
         dropWishesYouOwn();
-        commit();
+        commitCover(record.ownCover);
         return record;
       },
 
@@ -1275,7 +1343,7 @@
         if (wishes.some((w) => w.id === wish.id)) wish.id = newId();
         wishes.push(wish);
         deleted.wishlist.delete(wish.id);
-        commit();
+        commitCover(wish.ownCover);
         return wish;
       },
 
@@ -1337,12 +1405,21 @@
         // Looked-up genres belong to the album or artist they were looked up for.
         if (!('genres' in patch) && genreBasis(next) !== genreBasis(before)) Object.assign(next, { genres: [], genresCheckedAt: null });
         records[index] = next;
-        commit();
+        commitCover(next.ownCover !== before.ownCover && next.ownCover);
         return next;
       },
 
-      // Keeps the main color read from a record's cover, so it isn't read again. front is the pressing's
-      // front image the color was read from, or null for the album's cover; a color read from a cover
+      // Whether a newer version of the app saved something here that this one doesn't know.
+      hasNewer: () => [...records, ...wishes].some((record) => record.newer),
+
+      // Whether a cover of your own still fits beside the others, not counting the one it replaces on record `id`.
+      hasRoomForCover(ownCover, id = null) {
+        const others = [...records, ...wishes].filter((record) => record.id !== id);
+        return others.reduce((sum, record) => sum + (record.ownCover || '').length, ownCover.length) <= OWN_COVERS_TOTAL;
+      },
+
+      // Keeps the main color read from a record's cover, so it isn't read again. front is the cover the
+      // color was read from, as shownCover gives it, or null for the album's; a color read from a cover
       // the record no longer shows is ignored. Nothing on screen depends on it, so this saves without
       // telling listeners, and a full storage is ignored.
       setCoverColor(id, color, front = null) {
@@ -1464,7 +1541,7 @@
 
       exportJSON() {
         return JSON.stringify({
-          app: 'alexandria', version: 3, exportedAt: now(), records, wishlist: wishes, vinylConfirmed: [...confirmed.keys()],
+          app: 'alexandria', version: 3, exportedAt: now(), records: records.map(spreadNewer), wishlist: wishes.map(spreadNewer), vinylConfirmed: [...confirmed.keys()],
         }, null, 2);
       },
 
@@ -1628,6 +1705,10 @@
     normTitle,
     normArtist,
     parseYear,
+    OWN_COVER_LENGTH,
+    OWN_COVERS_TOTAL,
+    shownCover,
+    cleanOwnPressing,
     cleanRecord,
     pickGenres,
     albumGenresDecide,

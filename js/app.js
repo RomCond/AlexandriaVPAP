@@ -8,7 +8,10 @@
   const S = Alexandria.store;
   const V = Alexandria.vinyl;
   const CD = Alexandria.cd;
+  const R = Alexandria.random;
   const mb = Alexandria.mb;
+  const U = Alexandria.update;
+  const news = Alexandria.changelog;
   const scanner = Alexandria.scanner;
   const store = S.createStore(browserStorage());
 
@@ -130,7 +133,7 @@
     if (!albumColors.has(url)) {
       albumColors.set(url, new Promise((resolve) => {
         const img = new Image();
-        img.crossOrigin = 'anonymous';
+        if (!item.ownCover) img.crossOrigin = 'anonymous';
         img.onload = () => {
           try {
             resolve(mainColor(img));
@@ -144,14 +147,16 @@
     }
     // Each record showing this cover keeps its color, as one that switched back to it does.
     return albumColors.get(url).then((color) => {
-      if (color) store.setCoverColor(item.id, color, V.shownFront(item));
+      if (color) store.setCoverColor(item.id, color, S.shownCover(item));
       return color || fallback;
     });
   }
 
-  // The address of the cover a record or search result shows, at px pixels: its pressing's own front
-  // cover (V.shownFront), else its album's, or null when it has neither.
+  // The address of the cover a record or search result shows, at px pixels: the image you added, which
+  // comes in one size, else its pressing's own front cover (V.shownFront), else its album's, or null
+  // when it has none of them.
   function coverUrl(item, px) {
+    if (item.ownCover) return item.ownCover;
     const front = V.shownFront(item);
     if (front) return mb.releaseImageUrl(item.releaseId, front, px);
     return item.releaseGroupId ? mb.coverUrl(item.releaseGroupId, px) : null;
@@ -206,15 +211,16 @@
   }
 
   // Cover Art Archive sizes in pixels, about 3x the size shown so covers stay sharp on phone screens.
-  const COVER_SIZES = { sm: 500, md: 500, grid: 500, lg: 1200 };
+  const COVER_SIZES = { sm: 500, md: 500, grid: 500, lg: 1200, pick: 1200 };
   // Covers that have loaded once show straight away when a list is drawn again, instead of fading in.
   const loadedCovers = new Set();
 
   // Cover art from the Cover Art Archive, over a placeholder for when there is none: a vinyl label
-  // for thumbnails, a plain sleeve with the title for the big random pick and the collection's covers.
-  function cover(item, size) {
+  // for thumbnails, a plain sleeve with the title for the random pick, a record's page and the collection.
+  // onLoad gets each image as it loads. With it, covers load before they're on screen.
+  function cover(item, size, onLoad) {
     const box = h('div', { class: `cover cover-${size}`, 'aria-hidden': 'true' });
-    const placeholder = size === 'lg' || size === 'grid'
+    const placeholder = size !== 'sm' && size !== 'md'
       ? h('div', { class: 'cover-ph' }, h('span', { class: 'sleeve-title' }, item.title), h('span', { class: 'sleeve-artist' }, item.artist))
       : h('div', { class: 'cover-ph' });
     placeholder.style.setProperty('--label', labelColor(item));
@@ -222,7 +228,7 @@
     if (coverUrl(item, 500)) {
       const url = (px) => coverUrl(item, px);
       const add = (px, fallback) => {
-        const img = h('img', { src: url(px), alt: '', loading: 'lazy', decoding: 'async' });
+        const img = h('img', { alt: '', loading: onLoad ? 'eager' : 'lazy', decoding: 'async', src: url(px) });
         const show = () => {
           img.classList.add('shown');
           box.classList.add('loaded');
@@ -231,6 +237,7 @@
         img.addEventListener('load', () => {
           loadedCovers.add(img.src);
           show();
+          if (onLoad) onLoad(img);
         });
         // Without this size, try the fallback, then leave the placeholder showing.
         img.addEventListener('error', () => {
@@ -240,11 +247,13 @@
         box.append(img);
       };
       const px = COVER_SIZES[size];
-      // The big random pick lays its sharp cover over the 500px one, which shows first: at once when
+      // The random pick and a record's page lay the sharp cover over the 500px one, which shows first: at once when
       // the collection has already loaded it, or sooner because it is smaller. While the cover's
       // color is still being read, though, a third download slowed the sharp cover by about half a
       // second on 4G, so then it asks for 1200px alone (docs/investigations/random-cover-speed.md).
-      if (px > 500 && (loadedCovers.has(url(500)) || item.coverColor)) {
+      if (item.ownCover) {
+        add(px);
+      } else if (px > 500 && (loadedCovers.has(url(500)) || item.coverColor)) {
         add(500);
         add(px);
       } else {
@@ -393,13 +402,14 @@
 
   // ---------- Navigation ----------
 
-  const VIEWS = ['collection', 'add', 'random', 'discography', 'stats', 'record', 'colors'];
+  const VIEWS = ['collection', 'add', 'random', 'discography', 'stats', 'record', 'colors', 'news', 'shared'];
 
   // #wishlist is the Collection tab showing the wishlist instead of your records. #record/<id> is a
-  // record's own page.
+  // record's own page, and #shared/<id> is a share link.
   function currentRoute() {
     const route = location.hash.slice(1);
     if (route.startsWith('record/')) return 'record';
+    if (route.startsWith('shared/')) return 'shared';
     return route === 'wishlist' || VIEWS.includes(route) ? route : 'collection';
   }
 
@@ -440,7 +450,7 @@
   function showView() {
     markEntry();
     const view = currentView();
-    const tab = view === 'record' ? recordTab() : view === 'colors' ? 'collection' : view;
+    const tab = view === 'record' ? recordTab() : ['colors', 'news'].includes(view) ? 'collection' : view;
     for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
     for (const link of document.querySelectorAll('.tabs a')) {
       if (link.getAttribute('href') === `#${tab}`) link.setAttribute('aria-current', 'page');
@@ -455,6 +465,8 @@
     if (view === 'stats') renderStats();
     if (view === 'record') renderRecordPage(true);
     if (view === 'colors') openColorFinder();
+    if (view === 'news') openNews();
+    if (view === 'shared') openShared();
     window.scrollTo(0, scrollSpots.get(currentEntry) || 0);
   }
 
@@ -469,8 +481,8 @@
     }
   }
 
-  // One record's page and the colored pressing finder aren't lists the switch can change, so from them
-  // it goes to the list behind.
+  // One record's page, the colored pressing finder and What's new aren't lists the switch can change, so
+  // from them it goes to the list behind.
   function choose(next) {
     if ((history.state || {}).medium) history.replaceState({ ...history.state, medium: null }, '');
     chosen = next;
@@ -480,7 +492,7 @@
       store.setPref('lastMedium', next);
     }
     if (currentView() === 'record') location.hash = recordFrom();
-    else if (currentView() === 'colors') location.hash = 'collection';
+    else if (['colors', 'news'].includes(currentView())) location.hash = 'collection';
     renderSwitch();
     drawOneMedium();
     renderAll();
@@ -534,7 +546,7 @@
   // A CD's cover in a closed case.
   const closedCase = (record) => h('div', { class: 'cd-closed', 'aria-hidden': 'true' }, cover(record, 'grid'));
 
-  // Puts a CD's cover on the case that opens, on Random and its page.
+  // Puts a CD's cover on the case that opens, on its page.
   function paintCase(cd, record) {
     CD.setArt(cd, cover(record, 'lg'));
     cd.dataset.cover = coverUrl(record, 500) || '';
@@ -550,25 +562,35 @@
    */
   const DISC_TRIES = 5;
 
+  const discKey = (record) => (detailsKey(record) ? `disc:${detailsKey(record)}` : null);
+
+  // Which photo to use, { release, image, crop }, or null for none. One that isn't known yet is looked
+  // for after a wait, unless wanted() says no by then.
+  async function discPhoto(record, wanted, wait) {
+    const key = discKey(record);
+    if (!key) return null;
+    let found = store.getDetails(key);
+    if (!found) {
+      await pause(wait);
+      found = wanted() ? await findDiscPhoto(record, wanted) : null;
+      if (found) store.saveDetails(key, found);
+    }
+    return found ? found.photo : null;
+  }
+
   async function showDisc(cd, record) {
-    const key = detailsKey(record) && `disc:${detailsKey(record)}`;
+    const key = discKey(record);
     if (cd.dataset.disc === String(key)) return;
     cd.dataset.disc = key;
     CD.setDisc(cd, null);
     if (!key) return;
     const asked = () => cd.dataset.disc === key;
-    let found = store.getDetails(key);
-    if (!found) {
-      // Reading a photo takes a moment, so it waits for the case to finish opening. A case that has
-      // gone by then, as when picking again and again, asks for nothing.
-      await pause(CD.LENGTH * 1000);
-      const wanted = () => asked() && cd.getClientRects().length > 0;
-      found = wanted() ? await findDiscPhoto(record, wanted) : null;
-      if (found) store.saveDetails(key, found);
-      else if (asked() && !wanted()) delete cd.dataset.disc; // looked for again when the case is back on screen
-    }
-    const { photo } = found || {};
+    // Reading a photo takes a moment, so it waits for the case to finish opening. A case that has gone
+    // by then asks for nothing, and it's looked for again when the case is back on screen.
+    const wanted = () => asked() && cd.getClientRects().length > 0;
+    const photo = await discPhoto(record, wanted, CD.LENGTH * 1000);
     if (photo && asked()) CD.setDisc(cd, { url: mb.releaseImageUrl(photo.release, photo.image, 500), crop: photo.crop });
+    else if (!store.getDetails(key) && asked() && !wanted()) delete cd.dataset.disc;
   }
 
   // { photo: { release, image, crop } }, with photo null when no edition has a photo to use. Null when
@@ -851,14 +873,143 @@
     $('#manual-submit').textContent = `Add ${item}`;
     $('#add-hint').textContent = `Type any part of a name, like "ok comp" or "radiohead kid", or the barcode from the ${cd ? 'case' : 'sleeve'}. Results show up as you type. Only ${item}s are listed, plus ${cd ? 'studio albums, EPs, soundtracks and mixtapes' : 'studio albums'} that aren't confirmed on ${WORDS[oneMedium()].noun} yet.`;
     $('#small-records-field').hidden = cd;
+    namePressingFields('#manual-pressing', oneMedium());
   }
 
   // A search result or discography line for an album you have shows the cover your record shows.
-  const withOwnCover = (item, record) => (record ? { ...item, releaseId: record.releaseId, pressing: record.pressing, albumCover: record.albumCover } : item);
+  const withOwnCover = (item, record) => (record ? { ...item, releaseId: record.releaseId, pressing: record.pressing, albumCover: record.albumCover, ownCover: record.ownCover } : item);
+
+  // ---------- Your own cover and pressing details ----------
+
+  // Sizes and JPEG qualities to try for a cover you add, best first, until one is small enough to keep.
+  const OWN_COVER_TRIES = [[600, 0.8], [600, 0.7], [500, 0.75], [500, 0.65], [500, 0.55], [400, 0.6], [400, 0.45], [300, 0.4]];
+
+  // An image file as a small square JPEG, cut from its middle like every cover is shown.
+  async function readOwnCover(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = () => reject(new Error("This browser can't open that file as a picture. Try a JPEG or PNG."));
+        img.src = url;
+      });
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      for (const [most, quality] of OWN_COVER_TRIES) {
+        const size = Math.min(most, side);
+        canvas.width = size;
+        canvas.height = size;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#fff'; // behind a see-through picture
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        const jpeg = canvas.toDataURL('image/jpeg', quality);
+        if (jpeg.length <= S.OWN_COVER_LENGTH) return jpeg;
+      }
+      throw new Error("That picture couldn't be made small enough to keep. Try another one.");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  /*
+   * The buttons that add, change and remove a cover of your own, in the add form ('manual') and the
+   * edit dialog ('edit'). `change` gets the new image, or null. `forId` gives the record being edited.
+   * Returns { show(ownCover), reset() }; reset drops a picture that is still being read.
+   */
+  function ownCoverButtons(prefix, addLabel, change, forId = () => null) {
+    const [add, remove, input] = ['add', 'remove', 'file'].map((name) => $(`#${prefix}-cover-${name}`));
+    const status = `#${prefix}-cover-status`;
+    let reading = 0;
+    add.addEventListener('click', () => input.click());
+    remove.addEventListener('click', () => {
+      reading++;
+      setStatus(status, '');
+      change(null);
+      add.focus();
+    });
+    input.addEventListener('change', async () => {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      const mine = ++reading;
+      setStatus(status, 'Reading the picture…', 'busy');
+      try {
+        const ownCover = await readOwnCover(file);
+        if (mine !== reading) return;
+        if (!store.hasRoomForCover(ownCover, forId())) throw new Error('Your own covers have used up their space. Remove one from another record to add this one.');
+        setStatus(status, '');
+        change(ownCover);
+      } catch (e) {
+        if (mine === reading) setStatus(status, e.message, 'error');
+      }
+    });
+    return {
+      show(ownCover) {
+        add.textContent = ownCover ? 'Change cover' : addLabel;
+        remove.hidden = !ownCover;
+      },
+      reset() {
+        reading++;
+        setStatus(status, '');
+      },
+    };
+  }
+
+  // The pressing details you can type: the field in record.ownPressing, its name on each medium, and
+  // what the box shows while it's empty.
+  const PRESSING_FIELDS = [
+    ['note', { vinyl: 'Vinyl color', cd: 'Edition' }, { vinyl: 'Blue marbled', cd: '2011 remaster' }],
+    ['year', { vinyl: 'Year pressed', cd: 'Year released' }, { vinyl: '2016', cd: '2011' }],
+    ['country', 'Country', 'US'],
+    ['label', 'Label', 'Columbia'],
+    ['catalog', 'Catalog no.', 'CL 1355'],
+    ['barcode', 'Barcode', ''],
+  ];
+  const onMedium = (words, medium) => (typeof words === 'string' ? words : words[medium]);
+  const pressingField = (box, field) => $(`${box} [data-field="${field}"]`);
+
+  function makePressingFields(box) {
+    $(`${box} .form-grid`).append(...PRESSING_FIELDS.map(([field]) => h('label', { class: 'field' }, h('span', {}),
+      h('input', {
+        'data-field': field, autocomplete: 'off', maxlength: field === 'year' ? 4 : 80, inputmode: ['year', 'barcode'].includes(field) ? 'numeric' : null, pattern: field === 'year' ? '\\d{4}' : null,
+      }))));
+    // A box the browser won't save has to show, so it can say why.
+    $(box).addEventListener('invalid', () => { $(box).open = true; }, true);
+  }
+
+  function namePressingFields(box, medium) {
+    $(`${box} summary`).textContent = medium === 'cd' ? 'Edition details' : 'Pressing details';
+    for (const [field, name, example] of PRESSING_FIELDS) {
+      const input = pressingField(box, field);
+      input.previousElementSibling.textContent = onMedium(name, medium);
+      input.placeholder = onMedium(example, medium);
+    }
+  }
+
+  const readPressingFields = (box) => S.cleanOwnPressing(Object.fromEntries(PRESSING_FIELDS.map(([field]) => [field, pressingField(box, field).value])));
+
+  // Every genre in the collection, plus `more`, as suggestions for a genre box.
+  function suggestGenres(list, more = []) {
+    const known = new Set(more);
+    for (const record of store.all()) {
+      const genre = S.primaryGenre(record);
+      if (genre) known.add(genre);
+    }
+    $(list).replaceChildren(...[...known].sort((a, b) => compare(S.fold(a), S.fold(b))).map((genre) => h('option', { value: genre })));
+  }
 
   // ---------- Edit dialog ----------
 
   let editingId = null;
+  // The cover and pressing details of your own as the dialog shows them, saved with Save.
+  let ownDraft = { ownCover: null, ownPressing: null };
+  const editCover = ownCoverButtons('edit', 'Use my own cover', (ownCover) => {
+    ownDraft.ownCover = ownCover;
+    renderVinylEditor();
+  }, () => editingId);
 
   function openEditor(id) {
     const record = store.get(id);
@@ -874,6 +1025,10 @@
     fillGenreField(record);
     $('#edit-heading').textContent = `Edit ${WORDS[S.mediumOf(record)].item}`;
     delete $('#edit-cover').dataset.cover;
+    ownDraft = { ownCover: record.ownCover || null, ownPressing: record.ownPressing || null };
+    editCover.reset();
+    for (const [field] of PRESSING_FIELDS) pressingField('#edit-own-pressing', field).value = (record.ownPressing || {})[field] || '';
+    $('#edit-own-pressing').open = Boolean(record.ownPressing);
     const dialog = $('#edit-dialog');
     dialog.classList.remove('has-album');
     $('#edit-disc').style.setProperty('--label', labelColor(record));
@@ -885,6 +1040,7 @@
 
   function onEditorClosed() {
     stopPressingLoad();
+    editCover.reset();
     if ($('#edit-dialog').returnValue !== 'save' || !editingId) return;
     const fields = $('#edit-form').elements;
     const before = store.get(editingId);
@@ -897,6 +1053,7 @@
         notes: fields.notes.value,
         genre: fields.genre.value,
         vinyl: vinylDraft.vinyl,
+        ...ownDraft,
       };
       if (before && vinylDraft.releaseId !== before.releaseId) Object.assign(patch, { releaseId: vinylDraft.releaseId, pressing: vinylDraft.pressing });
       if (before && vinylDraft.albumCover !== before.albumCover) patch.albumCover = vinylDraft.albumCover;
@@ -951,14 +1108,15 @@
     openVinylEditor(draftMedium() === S.mediumOf(record) ? record : { ...record, releaseId: null, pressing: null });
   }
 
-  const draftRecord = () => ({ ...store.get(editingId), ...vinylDraft, format: $('#edit-form').elements.format.value });
+  const draftRecord = () => ({ ...store.get(editingId), ...vinylDraft, ...ownDraft, format: $('#edit-form').elements.format.value });
 
   function pressingSummary(record) {
     const { release } = WORDS[S.mediumOf(record)];
     const pressing = V.pressingOf(record);
     if (pressing) return meta(pressing.about || `Your ${release}`, pressing.note);
     if (record.releaseId) return `Your ${release}, from its barcode`;
-    if (!record.releaseGroupId) return `Add this album from search to choose its ${release}.`;
+    if (record.ownPressing) return `Your ${release}, as you described it`;
+    if (!record.releaseGroupId) return `Describe your ${release} under ${release === 'edition' ? 'Edition' : 'Pressing'} details.`;
     return S.mediumOf(record) === 'cd' ? 'Edition not chosen.' : 'Pressing not chosen. The vinyl shows black unless you pick a color.';
   }
 
@@ -971,6 +1129,7 @@
     $('#vinyl-heading').textContent = cd ? 'Edition' : 'Vinyl';
     $('#edit-pressing-btn').textContent = `Which ${WORDS[medium].release} do I have?`;
     $('#pressing-filter').setAttribute('aria-label', `Filter ${WORDS[medium].release}s`);
+    namePressingFields('#edit-own-pressing', medium);
     $('#edit-disc').hidden = cd;
     $('#vinyl-choice').hidden = cd;
     V.renderDisc($('#edit-disc'), look, record.id);
@@ -991,7 +1150,7 @@
   }
 
   // The cover at the top of the dialog follows the draft. When your pressing has its own front cover,
-  // you can show it or the album's cover.
+  // you can show it or the album's cover, unless you added a cover of your own.
   function renderCoverChoice(record) {
     const box = $('#edit-cover');
     const shown = coverUrl(record, 500) || '';
@@ -1001,7 +1160,8 @@
     }
     const pressing = V.pressingOf(record);
     const choice = $('#edit-cover-choice');
-    choice.hidden = !(pressing && pressing.front);
+    choice.hidden = !(pressing && pressing.front) || Boolean(record.ownCover);
+    editCover.show(record.ownCover);
     const option = (albumCover, label) => h('button', {
       type: 'button', class: 'toggle', 'aria-pressed': String(Boolean(record.albumCover) === albumCover), onclick: () => setDraftCover(albumCover),
     }, label);
@@ -1112,7 +1272,7 @@
     const items = ((pressingLoad && pressingLoad.items) || [])
       .map((item) => ({ item, facts: pressingFacts(item, draftMedium()) }))
       .filter(({ item, facts }) => {
-        const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note}`);
+        const text = S.fold(`${item.date} ${item.country} ${item.labels} ${item.media} ${facts.note} ${item.disambiguation}`);
         return words.every((word) => text.includes(word));
       })
       .sort((a, b) => pressingOrder(a.item, b.item));
@@ -1123,16 +1283,16 @@
   function pressingRow(item, facts) {
     const chosen = item.id === vinylDraft.releaseId;
     const photo = h('div', { class: 'pressing-photo', 'aria-hidden': 'true' });
-    const note = facts.note
-      ? h('p', { class: 'pressing-note' }, ...(facts.colors.length ? [swatchDot(facts.colors)] : []), facts.note)
-      : null;
+    const { vinyl, note } = V.pressingText(item, facts.note);
+    const dot = facts.colors.length ? [swatchDot(facts.colors)] : [];
     const row = h('li', { class: `pressing-row${chosen ? ' chosen' : ''}` },
       item.front ? frontThumb(item.id) : null,
       photo,
       h('div', { class: 'pressing-text' },
         h('p', { class: 'pressing-when' }, meta(item.date || 'No date', item.country)),
         h('p', { class: 'muted small' }, meta(item.labels, item.media)),
-        note),
+        vinyl ? h('p', { class: 'pressing-note' }, ...dot, vinyl) : null,
+        note ? h('p', { class: 'pressing-note' }, ...(vinyl ? [] : dot), note) : null),
       h('button', { type: 'button', class: chosen ? 'small primary' : 'small', 'aria-pressed': String(chosen), onclick: () => choosePressing(item) }, chosen ? 'Yours' : 'This one'));
     if (item.extraArt) {
       photo.dataset.release = item.id;
@@ -1232,12 +1392,7 @@
     $('#edit-genre-help').textContent = looked.length
       ? 'Leave it empty to use the top genre on MusicBrainz, or pick another.'
       : record.genresCheckedAt ? 'MusicBrainz has no genres for this record. Type one to sort it by.' : 'Type a genre to sort this record by.';
-    const known = new Set(looked);
-    for (const other of store.all()) {
-      const genre = S.primaryGenre(other);
-      if (genre) known.add(genre);
-    }
-    $('#edit-genre-list').replaceChildren(...[...known].sort((a, b) => compare(S.fold(a), S.fold(b))).map((genre) => h('option', { value: genre })));
+    suggestGenres('#edit-genre-list', looked);
     const picks = looked.map((genre, i) => h('button', {
       type: 'button',
       class: 'small',
@@ -1470,6 +1625,14 @@
     $('#manual-add').open = true;
   }
 
+  let manualOwnCover = null;
+  const manualCover = ownCoverButtons('manual', 'Add a cover', setManualCover);
+  function setManualCover(ownCover) {
+    manualOwnCover = ownCover;
+    $('#manual-cover').replaceChildren(cover({ artist: '', title: '', ownCover }, 'md'));
+    manualCover.show(ownCover);
+  }
+
   // `save` is addWithUndo or wishWithUndo.
   function saveManual(save) {
     const form = $('#manual-form');
@@ -1479,140 +1642,582 @@
       title: fields.title.value,
       year: fields.year.value,
       format: fields.format.value,
+      genre: fields.genre.value,
       notes: fields.notes.value,
+      ownCover: manualOwnCover,
+      ownPressing: readPressingFields('#manual-pressing'),
     });
     if (!added) return;
     // Keep the artist filled in, since people often add several records by one artist.
     const artist = fields.artist.value;
     form.reset();
+    manualCover.reset();
+    setManualCover(null);
+    $('#manual-pressing').open = false;
+    suggestGenres('#manual-genre-list');
     fields.artist.value = artist;
     fields.title.focus();
   }
 
   // ---------- Random ----------
 
-  const recentPicks = [];
+  /*
+   * The big record under the box, whose top half fills the rest of the screen. A pick is drawn as a
+   * `sheet`: its disc and its words on the record area, and its cover in the box. The next record is
+   * chosen ahead of time. It and the one before are drawn and wait out of view, so either can follow a
+   * finger in at once. Going left shows the next one, and going right the one before.
+   * js/random.js has the choosing and the movement. Only transforms and opacity move, and each disc is
+   * one flat picture, so it stays smooth on a phone.
+   */
+  const picker = R.createPicker(S.pickRandom);
+  const trail = R.createTrail(); // kept while the app is open
+  const ROLL_MS = 950;
+  const FADE_MS = 300; // the whole change, with reduced motion
+  const TURN_MS = 10000; // one turn of the record
+  const DISC_PIXELS = 1600; // the most a disc's picture measures, however big and sharp the screen
+  const SCREEN_EDGE = 24; // where Android's own Back swipe starts
+  const SLIDE = 130; // how far a cover moves in the box, a little more than a CD case's width
+  const stillness = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let pickId = null;
+  let sheet = null; // what's showing: the pick, or the blank page before one
+  const beside = { next: null, back: null }; // the sheets that wait: the next record's, and the one before
+  let leaving = null; // the old one, while it rolls away
+  let rolling = []; // the animations under way
+  let drag = null; // { id, startX, startY, x, shown, side, moving, trail }
+  let waiting = null; // the timer that draws the ones beside it
+  let outOfDate = false; // something changed while a record was moving
+
+  const area = () => $('#pick-area');
+  // The width without a scroll bar, for the record, which goes from side to side.
+  const pageWidth = () => document.documentElement.style.setProperty('--page-w', `${document.documentElement.clientWidth}px`);
+  const currentPick = () => (pickId && store.get(pickId)) || null;
+  const filtersNow = () => [chosen, $('#random-format').value, $('#random-artist').value].join('|');
+  const allNow = () => shown(store.all());
+  function poolNow() {
+    const format = $('#random-format').value;
+    const artistKey = $('#random-artist').value;
+    return allNow().filter((r) => (!format || r.format === format) && (!artistKey || S.normArtist(r.artist) === artistKey));
+  }
 
   // The button names what it picks, and a pick the switch now leaves out goes.
   function renderRandom() {
-    const records = shown(store.all());
-    const current = pickId && store.get(pickId);
-    if (current && !shown([current]).length) clearPick();
-    else if (current && Boolean(pickCase) !== (S.mediumOf(current) === 'cd')) showPick(current); // its format changed
-    if (pickCase && currentView() === 'random') showDisc(pickCase, current);
-    if (!pickId && $('#spin-stage').dataset.medium !== emptyMedium()) showBlank();
-    $('#spin-btn').textContent = pickId ? 'Pick another' : `Pick ${wordFor(records) === 'album' ? 'an' : 'a'} ${wordFor(records)}`;
+    const records = allNow();
+    let current = currentPick();
+    if (current && !shown([current]).length) {
+      pickId = null;
+      current = null;
+    }
+    $('#spin-btn').textContent = current ? 'Pick another' : `Pick ${wordFor(records) === 'album' ? 'an' : 'a'} ${wordFor(records)}`;
+    $('#random-details').disabled = !current;
     const select = $('#random-artist');
     const previous = select.value;
     const artists = S.collectionArtists(records);
     select.replaceChildren(h('option', { value: '' }, 'Any artist'), ...artists.map((a) => h('option', { value: a.key }, a.name)));
     select.value = artists.some((a) => a.key === previous) ? previous : '';
-  }
-
-  // The stage holds a sleeve and its record, or a CD's case.
-  function setStage(medium) {
-    const cd = medium === 'cd';
-    $('#spin-stage').dataset.medium = medium;
-    $('#spin-disc').hidden = cd;
-    $('#spin-sleeve').hidden = cd;
-    $('#spin-case').hidden = !cd;
-    if (pickCase) CD.stop(pickCase);
-    pickCase = null;
-    $('#spin-case').replaceChildren();
-  }
-
-  // Before the first pick: a blank sleeve, or a blank case when the switch says CD.
-  function showBlank() {
-    const blank = () => h('span', { class: 'sleeve-empty' }, '?');
-    setStage(emptyMedium());
-    $('#spin-sleeve').replaceChildren(blank());
-    if (emptyMedium() === 'vinyl') return;
-    const cd = CD.draw({});
-    CD.setArt(cd, blank());
-    $('#spin-case').append(cd);
-  }
-
-  function clearPick() {
-    pickId = null;
-    delete $('#spin-sleeve').dataset.cover;
-    V.renderDisc($('#spin-disc'), V.discLook({}), '');
-    $('#view-random .random-card').classList.remove('has-album');
-    $('#spin-stage').style.removeProperty('--label');
-    $('#spin-meta').replaceChildren(h('p', { class: 'muted' }, "Can't decide? Let your shelf choose."));
-    $('#random-details').hidden = true;
-  }
-
-  function spin() {
-    const all = shown(store.all());
-    const format = $('#random-format').value;
-    const artistKey = $('#random-artist').value;
-    const pool = all.filter((r) => (!format || r.format === format) && (!artistKey || S.normArtist(r.artist) === artistKey));
-    if (!pool.length) {
-      setStatus('#random-status', all.length ? `No ${wordFor(all)}s match those filters.` : `Add some ${wordFor(all)}s first, then come back for a pick.`, 'error');
+    sayPick(current);
+    if (currentView() !== 'random') {
+      endMove();
+      clearTimeout(waiting);
       return;
     }
-    setStatus('#random-status', '');
-
-    const pick = S.pickRandom(pool, recentPicks);
-    // Avoid repeating the last few picks, as long as there are other records to choose from.
-    recentPicks.push(pick.id);
-    while (recentPicks.length > Math.min(5, pool.length - 1)) recentPicks.shift();
-    showPick(pick);
+    pageWidth();
+    if (drag || rolling.length) outOfDate = true;
+    else refreshSheets();
   }
 
-  let pickId = null;
-  let pickCase = null; // the case on the stage, when the pick is a CD
+  // Draws the pick again when something about it changed, and gets the ones beside it ready.
+  function refreshSheets() {
+    outOfDate = false;
+    const current = currentPick();
+    if (!sheet || sheet.key !== sheetKey(current)) {
+      const old = sheet;
+      sheet = drawSheet(current, old);
+      if (old) {
+        if (old.record && current && old.record.id === current.id) sheet.spin.currentTime = old.spin.currentTime;
+        removeSheet(old);
+      }
+      showSheet(sheet);
+    }
+    getSidesReady();
+  }
 
-  function showPick(record) {
-    const stage = $('#spin-stage');
-    pickId = record.id;
-    setStage(S.mediumOf(record));
-    if (S.mediumOf(record) === 'cd') {
-      pickCase = CD.draw(record);
-      $('#spin-case').append(pickCase);
+  const sideOf = (way) => (way < 0 ? 'next' : 'back');
+
+  // The record on that side, or null. After going back, the next one is the pick you came from.
+  function recordAt(side) {
+    const id = trail.peek(side === 'next' ? 1 : -1, currentId(), inTrail);
+    if (id) return store.get(id);
+    return side === 'next' ? picker.next(poolNow(), filtersNow()) : null;
+  }
+  const currentId = () => (currentPick() || {}).id;
+  // Deleted records are passed over, and so are the ones the switch leaves out.
+  const inTrail = (id) => Boolean(store.get(id)) && shown([store.get(id)]).length > 0;
+
+  // Drawing a disc takes a moment, so it waits until nothing else is going on, and does one at a time.
+  function getSidesReady() {
+    clearTimeout(waiting);
+    const missing = ['next', 'back'].filter((side) => {
+      const record = recordAt(side);
+      if (stands(side, record)) return false;
+      dropSide(side);
+      return record;
+    });
+    if (!missing.length) return;
+    waiting = setTimeout(() => {
+      if (drag || rolling.length || currentView() !== 'random') return;
+      ensureSide(missing[0]);
+      getSidesReady();
+    }, 150);
+  }
+
+  function dropSide(side) {
+    if (beside[side]) removeSheet(beside[side]);
+    beside[side] = null;
+  }
+
+  // Whether the record drawn on that side is still the one that belongs there, and still looks like that.
+  function stands(side, record = recordAt(side)) {
+    const made = beside[side];
+    return Boolean(made && record && record.id === made.record.id && sheetKey(record) === made.key);
+  }
+
+  // That side's sheet, drawn now if it isn't yet. Null when there's no record to show there.
+  function ensureSide(side) {
+    const record = recordAt(side);
+    if (stands(side, record)) return beside[side];
+    dropSide(side);
+    if (!record) return null;
+    const made = drawSheet(record);
+    putAway(made, side);
+    area().append(made.disc, made.words);
+    $('#pick-cover').append(made.cover);
+    return made;
+  }
+
+  // ---------- Random: drawing a pick ----------
+
+  // Everything that changes how a pick is drawn, so it's drawn again only when it has to be.
+  function sheetKey(record) {
+    const size = area().clientHeight;
+    if (!record) return `${emptyMedium()}|${size}`;
+    return JSON.stringify([record.id, record.title, record.artist, record.year, record.notes, formatText(record), S.mediumOf(record), coverUrl(record, 500), V.discLook(record).vinyl, size]);
+  }
+
+  // `old` is the same pick's sheet from before, whose pictures are kept, so they don't blink.
+  function drawSheet(record, old = null) {
+    const medium = record ? S.mediumOf(record) : emptyMedium();
+    const canvas = h('canvas', { class: 'big-print' });
+    const roll = h('div', { class: 'big-roll' }, canvas);
+    const patch = h('div', { class: 'big-patch' });
+    const disc = h('div', { class: 'big-disc', 'aria-hidden': 'true', 'data-medium': medium }, roll, h('div', { class: 'big-light' }), patch);
+    const words = h('div', { class: 'big-words', 'aria-hidden': 'true' }, ...pickWords(record));
+    const box = h('div', { class: 'pick-art', 'aria-hidden': 'true', 'data-medium': medium });
+    const made = { key: sheetKey(record), record, disc, roll, patch, words, cover: box, pictures: null, lid: null, inside: null, gone: false, spin: null };
+    const width = area().clientHeight * 2; // the disc's, on the page
+    canvas.width = Math.max(1, Math.min(DISC_PIXELS, Math.round(width * (window.devicePixelRatio || 1))));
+    canvas.height = canvas.width;
+    made.spin = canvas.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: TURN_MS, iterations: Infinity });
+    if (!record || stillness.matches) made.spin.cancel();
+
+    // The cover in the box, the sharpest copy of it loaded so far, which the label shows, and a CD's photo.
+    const of = record && [record.id, record.title, medium, coverUrl(record, 500)].join('|');
+    const pictures = old && of && old.pictures.of === of ? old.pictures : { of, art: null, photo: null, paint: null };
+    made.pictures = pictures;
+    pictures.front = pictures.front || (record ? cover(record, 'pick', (img) => {
+      if (pictures.art && pictures.art.naturalWidth >= img.naturalWidth) return;
+      pictures.art = img;
+      if (medium === 'vinyl') pictures.paint();
+    }) : h('span', { class: 'sleeve-empty' }, '?'));
+    const { front } = pictures;
+    if (medium === 'cd') {
+      const parts = CD.draw(record || {});
+      made.lid = parts.querySelector('.cd-lid');
+      CD.setArt(made.lid, front);
+      made.inside = h('canvas', { class: 'pick-inside', width: 240, height: 240 });
+      box.append(parts.querySelector('.cd-tray'), made.inside, made.lid);
+      pictures.paint = () => {
+        CD.paintDisc(canvas, pictures.photo);
+        CD.paintDisc(made.inside, pictures.photo);
+        inkWords(made, averageOf(canvas), true, 10); // silver, a little brighter than its print
+      };
+      if (record && !pictures.photo) {
+        bigDiscPhoto(record, () => !made.gone).then((found) => {
+          if (!found || made.gone) return;
+          pictures.photo = found;
+          pictures.paint();
+        });
+      }
+    } else {
+      box.append(h('div', { class: 'pick-sleeve' }, front));
+      const look = V.discLook(record || {});
+      const { color, pattern } = look.vinyl;
+      const black = color === V.COLORS.black && pattern === 'solid';
+      disc.classList.toggle('black', black);
+      disc.dataset.vinyl = [pattern, color, look.vinyl.color2].filter(Boolean).join(' ');
+      inkWords(made, black ? [20, 23, 31] : [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)), pattern !== 'solid');
+      pictures.paint = () => V.paintDisc(canvas, look, record ? record.id : '', {
+        scale: canvas.width / width,
+        cover: pictures.art,
+        labelColor: disc.style.getPropertyValue('--label') || undefined,
+      });
     }
-    paintPickDisc();
-    fillPressing(record);
-    delete $('#spin-sleeve').dataset.cover;
-    paintPickCover();
-    stage.classList.remove('spinning');
-    void stage.offsetWidth; // restart the animation
-    stage.classList.add('spinning');
-    if (pickCase) {
-      showDisc(pickCase, record);
-      CD.open(pickCase);
+    if (record) {
+      for (const part of [disc, box]) part.style.setProperty('--label', labelColor(record));
+      tintWithAlbum(disc, record, (color) => {
+        for (const part of [disc, box]) part.style.setProperty('--label', color);
+        if (medium === 'vinyl' && !pictures.art && !made.gone) pictures.paint();
+      });
+      fillPressing(record);
     }
-    $('#spin-meta').replaceChildren(
+    pictures.paint();
+    return made;
+  }
+
+  function pickWords(record) {
+    if (!record) return [h('p', { class: 'big-title' }, "Can't decide?"), h('p', { class: 'big-artist' }, 'Let your shelf choose.')];
+    const size = record.title.length > 34 ? ' long' : record.title.length > 14 ? ' medium' : '';
+    return [
+      h('p', { class: 'big-now' }, 'Now playing'),
+      h('p', { class: `big-title${size}` }, record.title),
+      h('p', { class: 'big-artist' }, record.artist),
+      h('p', { class: 'big-meta' }, meta(record.year, formatText(record))),
+      ...(record.notes ? [h('p', { class: 'big-notes' }, record.notes)] : []),
+    ];
+  }
+
+  // The words' color and the patch behind them, for a disc of this color.
+  function inkWords({ words, patch }, color, busy, least) {
+    const { ink, patch: under, cover: opacity } = R.wordColors(color, busy, least);
+    words.style.color = `rgb(${ink.join(' ')})`;
+    patch.style.setProperty('--patch', `rgb(${under.join(' ')} / ${opacity})`);
+  }
+
+  // A CD's main color between its rim and its middle, from a small copy.
+  function averageOf(canvas) {
+    const size = 24;
+    const small = h('canvas', { width: size, height: size });
+    const ctx = small.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(canvas, 0, 0, size, size);
+    const { data } = ctx.getImageData(0, 0, size, size);
+    const sum = [0, 0, 0];
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const from = Math.hypot(((i / 4) % size) - 11.5, Math.floor(i / 4 / size) - 11.5);
+      if (from < 5 || from > 11) continue;
+      count += 1;
+      for (let c = 0; c < 3; c++) sum[c] += data[i + c];
+    }
+    return sum.map((v) => Math.round(v / count));
+  }
+
+  // The photo of the real disc for the big one, { img, crop }, at 1200px or else the 500px one the crop
+  // was read from. Null without one.
+  async function bigDiscPhoto(record, wanted) {
+    const photo = await discPhoto(record, wanted, 400);
+    if (!photo || !wanted()) return null;
+    const load = (px) => loadImage(mb.releaseImageUrl(photo.release, photo.image, px));
+    const img = await load(1200).catch(() => load(500)).catch(() => null);
+    return img && { img, crop: photo.crop };
+  }
+
+  function showSheet(made) {
+    made.disc.classList.remove('waiting');
+    for (const part of [made.disc, made.cover, made.words]) part.dataset.pick = 'now';
+    for (const part of [made.disc, made.roll, made.cover]) part.style.transform = '';
+    for (const part of [made.words, made.patch, made.cover]) part.style.opacity = '';
+    if (!made.disc.isConnected) {
+      area().append(made.disc, made.words);
+      $('#pick-cover').append(made.cover);
+    }
+  }
+
+  function removeSheet(made) {
+    made.gone = true;
+    made.spin.cancel();
+    for (const part of [made.disc, made.words, made.cover]) part.remove();
+  }
+
+  // The pick in words for screen readers, which hear it once when it changes. The ones on the record
+  // are only for the eyes.
+  function sayPick(record) {
+    const said = $('#spin-meta');
+    const lines = record ? [
       h('h2', { class: 'pick-title' }, record.title),
       h('p', { class: 'pick-artist' }, record.artist),
       h('p', { class: 'pick-meta' }, meta(record.year, formatText(record))),
-      ...(record.notes ? [h('p', { class: 'pick-notes' }, record.notes)] : []));
+      ...(record.notes ? [h('p', { class: 'pick-notes' }, record.notes)] : []),
+    ] : [h('p', {}, "Can't decide? Let your shelf choose.")];
+    const text = JSON.stringify(lines.map((line) => line.textContent));
+    if (said.dataset.text === text) return;
+    said.dataset.text = text;
+    said.replaceChildren(...lines);
+  }
+
+  // ---------- Random: picking another ----------
+
+  // The button always picks a new one, also after going back.
+  function pickAnother() {
+    trail.cut();
+    rollTo(-1);
+  }
+
+  // The button and the arrow keys. way is -1 to roll left, to the next record, and 1 to roll right, to the
+  // one before.
+  function rollTo(way) {
+    endMove();
+    if (!ensureSide(sideOf(way))) {
+      if (way < 0) sayNoOther();
+      nudge(way);
+      return;
+    }
+    rollOver(way, { from: 0, ms: ROLL_MS, far: Math.max(area().clientHeight * 2, reach()) + SCREEN_EDGE, ease: R.glide });
+  }
+
+  // Why there's nothing else to pick.
+  function sayNoOther() {
+    const all = allNow();
+    if (!all.length) setStatus('#random-status', `Add some ${wordFor(all)}s first, then come back for a pick.`, 'error');
+    else if (!poolNow().length) setStatus('#random-status', `No ${wordFor(all)}s match those filters.`, 'error');
+    else setStatus('#random-status', `That's the only ${wordFor(poolNow())} ${filtersNow().endsWith('||') ? 'you have' : 'that matches'}.`);
+  }
+
+  // How far a record goes to be out of view, with the next one just coming in at the other side.
+  const reach = () => (area().clientWidth + area().clientHeight * 2) / 2;
+
+  /*
+   * Makes the record on that side the pick, and rolls it in from where the finger left it, or from the side.
+   * `at` gives the place at each share of the time, in pixels, or `ease` the share of the way.
+   */
+  function rollOver(way, { from, ms, far, at, ease }) {
+    const next = beside[sideOf(way)];
+    const { id } = next.record;
+    if (!trail.go(-way, currentId(), inTrail)) trail.add(id);
+    picker.take(id);
+    pickId = id;
+    leaving = { sheet, side: sideOf(-way) };
+    sheet = next;
+    beside[sideOf(way)] = null;
+    dropSide(sideOf(-way)); // the old one goes there
+    setStatus('#random-status', '');
     $('#spin-btn').textContent = 'Pick another';
-    $('#random-details').hidden = false;
+    $('#random-details').disabled = false;
+    sayPick(currentPick());
+    const old = leaving.sheet;
+    for (const part of [old.disc, old.cover, old.words]) part.dataset.pick = 'old';
+    showSheet(next);
+    if (stillness.matches) {
+      const fade = (parts, frames) => parts.map((part) => part.animate(frames, { duration: FADE_MS, fill: 'both' }));
+      rolling = [
+        ...fade([next.disc, next.cover, next.words], [{ opacity: 0 }, { opacity: 1 }]),
+        ...fade([old.cover, old.words], [{ opacity: 1 }, { opacity: 0 }]),
+      ];
+    } else {
+      next.spin.play();
+      const place = at || ((t) => from + (way * far - from) * ease(t));
+      play(old, next, stepsOf(ms, place, way, far), ms);
+      openCase(next, ms);
+    }
+    whenOver(rolling[0]);
   }
 
-  // The disc beside the sleeve, in the pick's vinyl color with its label. With no label photo or
-  // label color, the label takes the cover's color through --label, which showPick sets.
-  function paintPickDisc() {
-    const record = pickId && store.get(pickId);
-    if (record && !pickCase) V.renderDisc($('#spin-disc'), V.discLook(record), record.id);
+  // Rolls back to where it was, from x pixels away.
+  function rollBack(x, speed) {
+    const far = reach();
+    const { ms, at } = R.finish(x, 0, speed);
+    const way = Math.sign(x);
+    if (!ms || stillness.matches) return endMove();
+    play(sheet, beside[sideOf(way)], stepsOf(ms, at, way, far), ms);
+    whenOver(rolling[0]);
   }
 
-  // The pick's sleeve, drawn again when the cover it shows changes, as when its pressing's own front
-  // cover is found. The card behind the record fades from the cover's main color, and the record's
-  // label matches it.
-  function paintPickCover() {
-    const record = pickId && store.get(pickId);
-    if (!record) return;
-    const sleeve = $('#spin-sleeve');
-    const shown = coverUrl(record, 500) || '';
-    if (sleeve.dataset.cover === shown) return;
-    sleeve.dataset.cover = shown;
-    const stage = $('#spin-stage');
-    stage.style.setProperty('--label', labelColor(record));
-    tintWithAlbum($('#view-random .random-card'), record, (color) => stage.style.setProperty('--label', color));
-    if (pickCase) paintCase(pickCase, record);
-    else sleeve.replaceChildren(cover(record, 'lg'));
+  // A little way and back, when there's nothing on that side.
+  function nudge(way) {
+    if (stillness.matches || !sheet) return;
+    const most = way * Math.min(36, area().clientWidth * 0.08);
+    play(sheet, null, stepsOf(420, (t) => most * Math.sin(Math.PI * t), way, reach()), 420);
+    whenOver(rolling[0]);
+  }
+
+  // What a move looks like, about 60 times a second. place(t) is how far along it is, in pixels. At 0 it
+  // still leans the way it's going, which says on which side the next record is.
+  function stepsOf(ms, place, way, far) {
+    const count = Math.max(2, Math.round(ms / 16));
+    return Array.from({ length: count }, (_, i) => R.look(place(i / (count - 1)) || way * 0.01, far, area().clientHeight));
+  }
+
+  // Moves the parts of both sheets through `steps`, which are R.look()s, evenly over ms.
+  function play(old, next, steps, ms) {
+    rolling = [];
+    const run = (part, frames) => rolling.push(part.animate(frames, { duration: ms, fill: 'both' }));
+    for (const [made, side] of [[old, 'old'], [next, 'next']]) {
+      if (!made) continue;
+      run(made.disc, steps.map((step) => ({ transform: shift(step[side].x) })));
+      run(made.roll, steps.map((step) => ({ transform: turned(step[side].turn) })));
+      run(made.cover, steps.map((step) => ({ transform: shift(step[side].cover * SLIDE), opacity: 1 })));
+      run(made.words, steps.map((step) => ({ opacity: step[side].words })));
+      run(made.patch, steps.map((step) => ({ opacity: step[side].patch })));
+    }
+  }
+  const shift = (x) => `translateX(${x.toFixed(2)}px)`;
+  const turned = (deg) => `rotate(${deg.toFixed(3)}deg)`;
+
+  // A CD's small case opens and shuts as it arrives, and its disc is gone from it: it's the big one.
+  // The lid stops short of the box's edge and of the buttons.
+  function openCase({ lid, inside }, ms) {
+    if (!lid) return;
+    const timing = { delay: ms * 0.62, duration: Math.max(360, ms * 0.38), fill: 'both' };
+    const shut = 'perspective(1100px) rotateY(0deg)';
+    const opening = lid.animate([{ transform: shut, easing: 'ease-out' }, { transform: 'perspective(1100px) rotateY(-78deg)', easing: 'ease-in-out' }, { transform: shut }], timing);
+    inside.animate([{ opacity: 1 }, { opacity: 1, offset: 0.42 }, { opacity: 0, offset: 0.58 }, { opacity: 0 }], timing);
+    opening.onfinish = () => opening.cancel();
+  }
+
+  function whenOver(animation) {
+    if (animation) animation.onfinish = () => rolling[0] === animation && endMove();
+  }
+
+  // Puts everything where it ends up, at once when it was still moving.
+  function endMove() {
+    if (rolling.length) {
+      rolling.forEach((animation) => animation.cancel());
+      rolling = [];
+    }
+    if (leaving) {
+      // The old one stays drawn, one swipe away.
+      if (leaving.sheet.record) putAway(leaving.sheet, leaving.side);
+      else removeSheet(leaving.sheet);
+      leaving = null;
+    }
+    if (drag) {
+      drag = null;
+      area().classList.remove('dragging');
+    }
+    if (!sheet) return;
+    showSheet(sheet);
+    for (const side of ['next', 'back']) if (beside[side]) putAway(beside[side], side);
+    if (currentView() !== 'random') return;
+    if (outOfDate) refreshSheets();
+    else getSidesReady();
+  }
+
+  // Out of view on that side, ready to come in.
+  function putAway(made, side) {
+    beside[side] = made;
+    for (const part of [made.disc, made.cover, made.words]) part.dataset.pick = side;
+    made.disc.classList.add('waiting');
+    made.disc.style.transform = made.roll.style.transform = made.cover.style.transform = '';
+    for (const part of [made.words, made.patch, made.cover]) part.style.opacity = 0;
+    made.spin.pause();
+    // A CD goes back in its case.
+    if (made.lid) for (const part of [made.lid, made.inside]) part.getAnimations().forEach((animation) => animation.cancel());
+  }
+
+  // ---------- Random: swiping ----------
+
+  // Shows both records `x` pixels along, under the finger. Past the middle, the other side's comes in.
+  function dragTo(x) {
+    const side = x ? sideOf(x) : drag.side || 'next';
+    if (side !== drag.side) {
+      if (beside[drag.side]) putAway(beside[drag.side], drag.side);
+      drag.side = side;
+      const made = ensureSide(side);
+      if (made) {
+        made.disc.classList.remove('waiting');
+        if (!stillness.matches) made.spin.play();
+      }
+    }
+    const coming = beside[side];
+    drag.shown = coming ? Math.max(-reach(), Math.min(reach(), x)) : R.give(x, area().clientWidth);
+    if (stillness.matches) return;
+    const step = R.look(drag.shown || (side === 'next' ? -0.01 : 0.01), reach(), area().clientHeight);
+    for (const [made, part] of [[sheet, 'old'], [coming, 'next']]) {
+      if (!made) continue;
+      made.disc.style.transform = shift(step[part].x);
+      made.roll.style.transform = turned(step[part].turn);
+      made.cover.style.transform = shift(step[part].cover * SLIDE);
+      made.cover.style.opacity = 1;
+      made.words.style.opacity = step[part].words;
+      made.patch.style.opacity = step[part].patch;
+    }
+  }
+
+  function startDrag(event) {
+    if (drag && event.pointerId !== drag.id) return letGo(false); // a second finger: a pinch, not a swipe
+    if (!event.isPrimary || event.button !== 0) return;
+    const width = document.documentElement.clientWidth;
+    if (event.pointerType !== 'mouse' && (event.clientX < SCREEN_EDGE || event.clientX > width - SCREEN_EDGE)) return;
+    drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: 0, shown: 0, side: null, moving: false, trail: [] };
+  }
+
+  const START = 8; // pixels before it counts as a swipe
+
+  function moveDrag(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    const [dx, dy] = [event.clientX - drag.startX, event.clientY - drag.startY];
+    if (!drag.moving) {
+      if (Math.hypot(dx, dy) < START) return;
+      if (Math.abs(dx) <= Math.abs(dy)) { // up or down is for the page
+        drag = null;
+        return;
+      }
+      const started = drag;
+      endMove(); // a quick second swipe: the last one lands now
+      drag = started;
+      drag.moving = true;
+      drag.startX += Math.sign(dx) * START; // so it doesn't jump as it starts
+      area().setPointerCapture(drag.id);
+      area().classList.add('dragging');
+    }
+    drag.x = event.clientX - drag.startX;
+    drag.trail.push([event.timeStamp, drag.x]);
+    while (drag.trail.length > 2 && event.timeStamp - drag.trail[0][0] > 90) drag.trail.shift();
+    if (!drag.frame) drag.frame = requestAnimationFrame(() => {
+      if (!drag) return;
+      drag.frame = 0;
+      dragTo(drag.x);
+    });
+  }
+
+  // How fast it was going just before it was let go, in pixels a millisecond. None after a pause.
+  function speedOf({ trail }, now) {
+    if (trail.length < 2 || now - trail[trail.length - 1][0] > 70) return 0;
+    const [[from, x0], [to, x1]] = [trail[0], trail[trail.length - 1]];
+    return to > from ? (x1 - x0) / (to - from) : 0;
+  }
+
+  function letGo(finished, now = 0) {
+    if (!drag) return;
+    const done = drag;
+    if (!done.moving) {
+      drag = null;
+      return;
+    }
+    cancelAnimationFrame(done.frame);
+    dragTo(done.x);
+    const x = done.shown;
+    const speed = finished ? speedOf(done, now) : 0;
+    drag = null;
+    area().classList.remove('dragging');
+    const way = finished ? R.swipe(done.x, speed, area().clientWidth) : 0;
+    // The record coming in may have been edited or deleted since the finger went down.
+    if (!way || !stands(done.side)) {
+      if (way < 0 && !beside.next) sayNoOther();
+      rollBack(x, beside[done.side] ? speed : 0);
+      return;
+    }
+    const { ms, at } = R.finish(x, way * reach(), speed);
+    rollOver(way, { from: x, ms: Math.max(ms, 16), far: reach(), at });
+  }
+
+  // Left picks another and right goes back, as swiping does, unless a menu, a field or a window has the keyboard.
+  function onRandomKey(event) {
+    const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!way || currentView() !== 'random' || event.defaultPrevented || event.repeat) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target.closest('select, input, textarea, [contenteditable]') || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    rollTo(way);
   }
 
   // ---------- Record page ----------
@@ -1838,15 +2443,19 @@
     return detail.caseArt;
   }
 
-  // The vinyl as you'd describe it: the pressing's note, like "Blue marbled", or the color you picked.
+  // A vinyl color someone picked, in words, like "Blue marbled".
+  function pickedVinyl({ color, pattern }) {
+    const swatch = SWATCHES.find(([, hex]) => hex === color);
+    return `${swatch ? swatch[0] : color}${pattern === 'solid' ? '' : ` ${(PATTERN_NAMES[pattern] || '').toLowerCase()}`}`;
+  }
+
+  // The vinyl as you'd describe it: your own words for it, else the color you picked, else the
+  // pressing's note, like "Blue marbled".
   function vinylText(record) {
+    if (record.ownPressing && record.ownPressing.note) return record.ownPressing.note;
     const look = V.discLook(record);
     const pressing = V.pressingOf(record);
-    if (look.vinyl.source === 'manual') {
-      const swatch = SWATCHES.find(([, hex]) => hex === look.vinyl.color);
-      const pattern = look.vinyl.pattern === 'solid' ? '' : ` ${(PATTERN_NAMES[look.vinyl.pattern] || '').toLowerCase()}`;
-      return `${swatch ? swatch[0] : look.vinyl.color}${pattern}, your choice`;
-    }
+    if (look.vinyl.source === 'manual') return `${pickedVinyl(look.vinyl)}, your choice`;
     if (look.vinyl.source === 'pressing' && pressing && pressing.note) return pressing.note;
     return 'Black';
   }
@@ -1861,34 +2470,51 @@
   // What the tracklist and photos are from when you haven't said which pressing you have.
   const sourceWord = (record, state) => (noCds(record, state) ? 'release' : WORDS[S.mediumOf(record)].release);
 
+  // The facts of a pressing, from what you typed about it and its MusicBrainz release. What you typed wins.
+  function pressingRows(record, release) {
+    const own = record.ownPressing || {};
+    const from = release || {};
+    const cd = S.mediumOf(record) === 'cd';
+    return [
+      factRow('Released', meta(own.year || releaseDate(from.date), countryName(own.country || from.country))),
+      factRow('Label', own.label || from.label),
+      factRow('Catalog no.', own.catalog || from.catalog),
+      factRow('Barcode', own.barcode || from.barcode),
+      factRow('Format', from.format),
+      cd ? factRow('Edition', own.note) : factRow('Vinyl', vinylText(record)),
+      factRow('Note', from.note),
+    ];
+  }
+
   // Your pressing, or a CD's edition, as a list of facts to check against the sleeve.
-  function pressingCard(record, state) {
+  function pressingCard(record, state, isWish) {
     const { noun, release: word } = WORDS[S.mediumOf(record)];
     const title = `Your ${word}`;
-    const canChoose = Boolean(record.releaseGroupId);
-    const change = canChoose && !noCds(record, state)
+    const canChoose = Boolean(record.releaseGroupId) && !noCds(record, state);
+    const own = record.ownPressing;
+    const change = isWish ? null : canChoose
       ? h('button', { type: 'button', class: 'link small', id: 'record-change-pressing', onclick: () => choosePressingFor(record) }, record.releaseId ? 'Change' : 'Choose')
-      : null;
-    const vinyl = S.mediumOf(record) === 'vinyl' ? factRow('Vinyl', vinylText(record)) : null;
+      : h('button', { type: 'button', class: 'link small', id: 'record-own-pressing', onclick: () => describePressing(record) }, own ? 'Edit' : 'Add details');
     if (!record.releaseId) {
+      if (own) return card('record-pressing', title, change, h('dl', { class: 'facts' }, pressingRows(record, null)));
       const data = state.status === 'ready' ? state.data : null;
       const count = data && data.pressings;
-      const why = !canChoose
-        ? `Added by hand, so there is no ${word} to show. Add the album from search to link it to MusicBrainz.`
+      const why = !record.releaseGroupId
+        ? `Added by hand, so there is no ${word} to look up. You can add its details yourself.`
         : noCds(record, state) ? 'MusicBrainz lists no CDs of this album.' : `Not chosen yet.${count ? ` MusicBrainz lists ${plural(count, `${noun} ${word}`)} of this album.` : ''}`;
-      return card('record-pressing', title, change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, vinyl));
+      return card('record-pressing', title, change, h('p', { class: 'muted small pressing-why' }, why), h('dl', { class: 'facts' }, pressingRows(record, null)));
     }
-    if (state.status === 'loading') return card('record-pressing', title, change, placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, vinyl));
+    if (state.status === 'loading') return card('record-pressing', title, change, own ? null : placeholderRows(4, 'facts-placeholder'), h('dl', { class: 'facts' }, pressingRows(record, null)));
     const release = state.status === 'ready' && state.data.release;
-    if (!release) return card('record-pressing', title, change, h('dl', { class: 'facts' }, factRow(word.charAt(0).toUpperCase() + word.slice(1), (V.pressingOf(record) || {}).about), vinyl));
-    return card('record-pressing', title, change, h('dl', { class: 'facts' },
-      factRow('Released', meta(releaseDate(release.date), countryName(release.country))),
-      factRow('Label', release.label),
-      factRow('Catalog no.', release.catalog),
-      factRow('Barcode', release.barcode),
-      factRow('Format', release.format),
-      vinyl,
-      factRow('Note', release.note)));
+    const about = release ? null : factRow(word.charAt(0).toUpperCase() + word.slice(1), (V.pressingOf(record) || {}).about);
+    return card('record-pressing', title, change, h('dl', { class: 'facts' }, about, pressingRows(record, release)));
+  }
+
+  // Opens the edit dialog at the pressing details you type yourself.
+  function describePressing(record) {
+    openEditor(record.id);
+    $('#edit-own-pressing').open = true;
+    $('#edit-own-pressing').scrollIntoView({ block: 'center' });
   }
 
   // Opens the edit dialog with the list of pressings open.
@@ -2102,7 +2728,7 @@
         h('button', { type: 'button', id: 'record-discography', onclick: () => openArtist(record) }, icon(ICONS.disc), 'Discography')));
 
     const main = h('div', { class: 'record-main' },
-      isWish ? null : pressingCard(record, state),
+      isWish && !record.ownPressing ? null : pressingCard(record, state, isWish),
       state.status === 'none'
         ? card('record-tracks', 'Tracklist', null, h('p', { class: 'muted small' }, "This record was added by hand, so it isn't linked to MusicBrainz and has no tracklist. Add the album from search to link it."))
         : tracklistCard(record, state, groups),
@@ -2822,6 +3448,7 @@
     domainNotAuthorized: () => "Firebase doesn't allow sign-in from this site's address yet. Add it to the authorized domains in the Firebase console.",
     googleSignInOff: () => "Google sign-in isn't turned on in the Firebase console yet.",
     popupBlocked: () => 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
+    shareTooBig: () => 'These lists are too big for one link. Try sharing only one of them.',
     failed: (message) => `Sync didn't work. ${message}`.trim(),
   };
 
@@ -3029,6 +3656,229 @@
     confirmingSync = null;
     renderSync();
     $('#sync-dialog').showModal();
+  }
+
+  // ---------- Sharing ----------
+
+  const sharing = Alexandria.share.startSharing(store, sync);
+  const SHARE_LISTS = Alexandria.share.LISTS;
+  const shareSwitch = (list) => $(`#share-${list}`);
+  const shareUrl = (id) => `${location.origin}${location.pathname}#shared/${id}`;
+
+  // Which of the two steps that stop the link working waits for a second tap: 'renew', 'stop' or null.
+  let confirmingShare = null;
+
+  // Why the link can't be made yet, as the dialog's text and the button that helps, or null when it can.
+  function shareBlocked() {
+    const { phase, user, access } = sync.state;
+    if (phase === 'starting') return { text: 'Starting…' };
+    if (phase === 'unavailable') return { text: "Sharing couldn't start. Check your connection and reload the page." };
+    if (!user) return { text: 'Sign in to make a private link to your wishlist or collection.', label: 'Sign in with Google', run: () => sync.signIn() };
+    if (access === null) return phase === 'idle' ? { text: "Couldn't check your access.", label: 'Try again', run: () => sync.syncNow() } : { text: 'Checking your access…' };
+    if (access !== 'owner' && access !== 'approved') {
+      return { text: "To share, you need this site's owner to let you sync first.", label: 'Open sync', run: () => {
+        $('#share-dialog').close();
+        openSync();
+      } };
+    }
+    if (sharing.state.status === 'off') {
+      return { text: access === 'owner'
+        ? 'Sharing needs new access rules in Firebase. "Turn on sharing" in docs/firebase-setup.md has the steps. Then try again.'
+        : "Sharing isn't turned on for this site yet.",
+      label: 'Try again', run: () => sharing.check() };
+    }
+    if (sharing.state.status === 'unknown') return sharing.state.problem ? { text: "Couldn't check for your link.", label: 'Try again', run: () => sharing.check() } : { text: 'Looking for your link…' };
+    return null;
+  }
+
+  function shareActions(share, busy) {
+    const button = (text, className, id, onclick) => h('button', { type: 'button', class: className, id, disabled: busy, onclick }, text);
+    const confirm = (step) => {
+      confirmingShare = step;
+      renderShare();
+    };
+    if (confirmingShare) {
+      const renewing = confirmingShare === 'renew';
+      const go = () => {
+        const step = confirmingShare;
+        confirmingShare = null;
+        sharing[step]();
+      };
+      return [
+        h('span', { class: 'small' }, renewing ? 'The link you have sent stops working. Make a new one?' : 'The link stops working for everyone. Stop sharing?'),
+        button(renewing ? 'Make a new link' : 'Stop sharing', 'small danger', 'share-confirm', go),
+        button('Cancel', 'small link', 'share-cancel', () => confirm(null)),
+      ];
+    }
+    return [
+      h('a', { class: 'button small', id: 'share-open', href: `#shared/${share.id}`, onclick: () => $('#share-dialog').close() }, 'See what they see'),
+      button('New link', 'small link', 'share-renew', () => confirm('renew')),
+      button('Stop sharing', 'small link danger', 'share-stop', () => confirm('stop')),
+    ];
+  }
+
+  // The dialog's fields stay in the page and only change here, so a sync while you type loses nothing.
+  function renderShare() {
+    $('#share-btn').hidden = sync.state.phase === 'off';
+    const dialog = $('#share-dialog');
+    if (!dialog.open) return;
+    const blocked = shareBlocked();
+    const { share, busy, problem } = sharing.state;
+    const shownProblem = blocked && !sync.state.user ? sync.state.problem : problem;
+    $('#share-problem').hidden = !shownProblem;
+    $('#share-problem').textContent = shownProblem ? SYNC_PROBLEMS[shownProblem.kind](shownProblem.message) : '';
+    $('#share-controls').hidden = Boolean(blocked);
+    $('#share-connect').hidden = !(blocked && blocked.label);
+    if (blocked) {
+      $('#share-text').textContent = blocked.text;
+      $('#share-connect').textContent = blocked.label || '';
+      $('#share-connect').onclick = blocked.run || null;
+      return;
+    }
+    $('#share-text').textContent = !share ? 'Make a private link to send to family and friends.'
+      : sync.state.paused ? "Your link is on. Sync is paused, so it won't show new changes until sync resumes."
+        : 'Your link is on. It shows changes after each sync.';
+    $('#share-link-row').hidden = !share;
+    $('#share-make').hidden = Boolean(share);
+    $('#share-make').disabled = busy || !SHARE_LISTS.some((list) => shareSwitch(list).checked);
+    $('#share-actions').hidden = !share;
+    for (const list of SHARE_LISTS) {
+      const input = shareSwitch(list);
+      if (share && !busy) input.checked = share[list];
+      // The last list on is turned off with Stop sharing.
+      input.disabled = busy || Boolean(share && share[list] && !SHARE_LISTS.some((other) => other !== list && share[other]));
+    }
+    if (!share) return;
+    $('#share-link').value = shareUrl(share.id);
+    $('#share-send').textContent = navigator.share ? 'Send link' : 'Copy link';
+    if (document.activeElement !== $('#share-name') && !busy) $('#share-name').value = share.name;
+    const focused = $('#share-actions').contains(document.activeElement);
+    $('#share-actions').replaceChildren(...shareActions(share, busy));
+    if (focused) $('#share-actions').querySelector('button, a').focus();
+  }
+
+  function openShare() {
+    confirmingShare = null;
+    $('#share-dialog').showModal();
+    renderShare();
+    sharing.check();
+  }
+
+  async function sendShareLink() {
+    const { share } = sharing.state;
+    const url = shareUrl(share.id);
+    if (!navigator.share) {
+      copyText(url, 'Copied your link');
+      return;
+    }
+    try {
+      await navigator.share({ title: sharedTitle(share.name, SHARE_LISTS.filter((list) => share[list])), url });
+    } catch (e) {
+      if (e.name !== 'AbortError') copyText(url, 'Copied your link'); // closing the share menu isn't a problem
+    }
+  }
+
+  // Enter in the name box submits too. With a link already made, leaving the box saves the name.
+  function onShareSubmit(event) {
+    if (event.submitter === $('#share-close')) return;
+    event.preventDefault();
+    if (sharing.state.share || $('#share-make').disabled) return;
+    sharing.start({ name: $('#share-name').value, wishlist: shareSwitch('wishlist').checked, collection: shareSwitch('collection').checked });
+  }
+
+  function onShareChange(patch) {
+    if (sharing.state.share) sharing.change(patch);
+    else renderShare();
+  }
+
+  // ---- The page a link opens ----
+
+  // The link on screen: { id, status, name, updatedAt, lists, list }, where status is loading, ready,
+  // gone, off or failed, lists has the records of each list it shows, and list is the one picked.
+  let shared = null;
+
+  const SHARED_STATUS = {
+    loading: 'Loading…',
+    gone: "This link doesn't work. It may have been turned off or replaced, so ask for a new one.",
+    off: 'Sharing is turned off on this site.',
+    failed: "Couldn't load this list. Check your connection and try again.",
+  };
+
+  // "Ana's wishlist", or "Shared wishlist" when no name was given.
+  const sharedTitle = (name, lists) => `${name ? `${name}'s` : 'Shared'} ${lists.length > 1 ? 'records' : lists[0] || 'list'}`;
+
+  async function openShared() {
+    const id = location.hash.slice('#shared/'.length);
+    if (shared && shared.id === id && shared.status === 'ready') {
+      renderShared();
+      return;
+    }
+    const mine = { id, status: 'loading', name: '', updatedAt: null, lists: {}, list: null };
+    shared = mine;
+    $('#shared-filter').value = '';
+    renderShared();
+    try {
+      const service = Alexandria.share.LINK_ID.test(id) ? await sync.ready : undefined;
+      const share = service ? await service.readShared(id) : null;
+      if (share) {
+        for (const list of SHARE_LISTS) {
+          const records = Alexandria.share.readList(share[list]);
+          if (records) mine.lists[list] = records.sort(SORTS.artist);
+        }
+        Object.assign(mine, { name: String(share.name || ''), updatedAt: share.updatedAt, list: SHARE_LISTS.find((list) => mine.lists[list]) || null });
+      }
+      mine.status = share ? 'ready' : service === null ? 'off' : 'gone';
+    } catch (error) {
+      mine.status = error && error.code === 'permission-denied' ? 'gone' : 'failed';
+    }
+    if (shared === mine) renderShared();
+  }
+
+  // The color or pressing to look for, in words, when one was typed or picked. A color with no name of its own
+  // would only show as a code like #1d4ed8, which means nothing to someone in a record store.
+  function sharedVinyl(record) {
+    if (record.ownPressing && record.ownPressing.note) return record.ownPressing.note;
+    if (S.mediumOf(record) === 'cd') return null;
+    const { vinyl } = V.discLook(record);
+    const pressing = V.pressingOf(record);
+    if (vinyl.source === 'manual') return SWATCHES.some(([, hex]) => hex === vinyl.color) ? pickedVinyl(vinyl) : 'colored vinyl';
+    return pressing && pressing.note ? pressing.note : null;
+  }
+
+  const discogsUrl = (record) => `https://www.discogs.com/search/?type=all&q=${encodeURIComponent(`${record.artist} ${record.title}`)}`;
+
+  function sharedRow(record, wanted) {
+    return h('li', { class: 'wish' },
+      h('div', { class: 'record' },
+        cover(record, 'sm'),
+        h('span', { class: 'record-text' },
+          h('span', { class: 'record-title' }, record.title),
+          h('span', { class: 'record-meta' }, meta(record.artist, record.year, record.format, sharedVinyl(record))))),
+      wanted ? h('a', { class: 'button small', href: discogsUrl(record), target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Find ${record.title} on Discogs` }, 'Find it') : null);
+  }
+
+  function renderShared() {
+    const { status, name, lists, list, updatedAt } = shared;
+    const ready = status === 'ready';
+    const has = SHARE_LISTS.filter((each) => lists[each]);
+    $('#shared-heading').textContent = ready ? sharedTitle(name, has) : 'Shared list';
+    setStatus('#shared-status', SHARED_STATUS[status]);
+    $('#shared-retry').hidden = status !== 'failed';
+    $('#shared-lists').hidden = !ready || !list;
+    if (!ready || !list) return;
+    $('#shared-switch').hidden = has.length < 2;
+    for (const button of $('#shared-switch').children) {
+      button.setAttribute('aria-pressed', String(button.dataset.list === list));
+      button.querySelector('.count').textContent = shown(lists[button.dataset.list] || []).length;
+    }
+    const all = shown(lists[list]);
+    const query = S.fold($('#shared-filter').value.trim());
+    const matching = all.filter((record) => S.fold(`${record.artist} ${record.title} ${record.year || ''}`).includes(query));
+    $('#shared-tools').hidden = !all.length;
+    $('#shared-summary').textContent = meta(
+      !all.length ? 'Nothing here yet' : matching.length === all.length ? countOf(all) : `Showing ${matching.length} of ${countOf(all)}`,
+      updatedAt && `updated ${ago(Date.parse(updatedAt))}`);
+    $('#shared-list').replaceChildren(...matching.map((record) => sharedRow(record, list === 'wishlist')));
   }
 
   // ---------- Importing ----------
@@ -3387,14 +4237,13 @@
   // ---------- Colored pressing finder ----------
 
   /*
-   * Most records are black, so the finder looks for the few that might not be. In the background, one
-   * album at a time, it reads the vinyl pressings of each record you haven't given a pressing or a
-   * color, and keeps the colored looks it found on the record (store.setColorCheck), so no album is
-   * read twice. It starts the first time #colors opens, then carries on whenever the app is open: after
-   * other MusicBrainz requests, and not while the device is offline. #colors lists the albums that
-   * have colored pressings, each with a choice per look.
+   * Most records are black, so the finder looks for the few that might not be. One album at a time, it
+   * reads the vinyl pressings of each record you haven't given a pressing or a color, and keeps the
+   * colored looks it found on the record (store.setColorCheck), so no album is read twice. It runs only
+   * while #colors is open: after other MusicBrainz requests, and not while the device is offline.
+   * Leaving stops it after the request it's on, and coming back picks up where it left off. #colors
+   * lists the albums that have colored pressings, each with a choice per look.
    */
-  const COLORS_START_MS = 3000;
   const COLORS_AFTER_CHANGE_MS = 2000;
   const COLORS_RETRY_MS = 5 * 60 * 1000;
   const colorFinder = { running: false, timer: null, error: null, offline: false };
@@ -3402,12 +4251,12 @@
   const colorDone = new Map();
   // Records skipped until the app opens again.
   const colorSkipped = new Set();
-  const finderOn = () => store.getPref('colorFinder', false);
+  const finderOpen = () => currentView() === 'colors';
   const isOffline = () => navigator.onLine === false;
   const backOnline = () => new Promise((resolve) => window.addEventListener('online', resolve, { once: true }));
 
   function scheduleColorCheck(delay) {
-    if (!finderOn() || colorFinder.running || colorFinder.timer || !store.all().some(S.needsColorCheck)) return;
+    if (!finderOpen() || colorFinder.running || colorFinder.timer || !store.all().some(S.needsColorCheck)) return;
     colorFinder.timer = setTimeout(() => {
       colorFinder.timer = null;
       checkColors();
@@ -3415,7 +4264,7 @@
   }
 
   async function checkColors() {
-    if (colorFinder.running) return;
+    if (colorFinder.running || !finderOpen()) return;
     clearTimeout(colorFinder.timer);
     colorFinder.timer = null;
     colorFinder.running = true;
@@ -3424,7 +4273,7 @@
     let retry = 0;
     try {
       let next;
-      while ((next = store.all().find(S.needsColorCheck))) {
+      while (finderOpen() && (next = store.all().find(S.needsColorCheck))) {
         if (isOffline()) {
           colorFinder.offline = true;
           renderColorFinder();
@@ -3434,12 +4283,15 @@
         }
         while (mb.busy() || lookup.running) await pause(1000);
         const record = store.get(next.id);
-        if (!record || !S.needsColorCheck(record)) continue;
+        if (!finderOpen() || !record || !S.needsColorCheck(record)) continue;
         let pressings;
         try {
-          pressings = await mb.getPressings(record.releaseGroupId);
+          // An album with more than one page of releases stops between pages, and is read again later.
+          pressings = await mb.getPressings(record.releaseGroupId, (found, { loaded, total }) => {
+            if (loaded < total && !finderOpen()) throw new Error('The finder was closed.');
+          });
         } catch (e) {
-          if (isOffline()) continue;
+          if (isOffline() || !finderOpen()) continue;
           // An album merged away or deleted on MusicBrainz has no pressings to check.
           if (e.status !== 404) throw e;
           pressings = [];
@@ -3459,9 +4311,8 @@
 
   function openColorFinder() {
     colorDone.clear();
-    store.setPref('colorFinder', true);
     renderColorFinder();
-    if (!colorFinder.error) checkColors();
+    checkColors();
   }
 
   // A release's country as a short code, like "US". Europe and worldwide releases have no single one.
@@ -3552,12 +4403,12 @@
     }
     const note = colorFinder.offline
       ? 'Paused while offline. It carries on when the connection is back.'
-      : 'About a second per album. It keeps going while the app is open, so you can leave this page.';
+      : 'About a second per album, while this page is open. If you leave, it picks up where it left off when you come back.';
     return [h('p', { class: 'lookup-head' }, `Checked ${checked} of ${total}`), progress, h('p', { class: 'muted small' }, note)];
   }
 
   function renderColorFinder() {
-    if (currentView() !== 'colors') return;
+    if (!finderOpen()) return;
     const records = store.all();
     const waiting = records.filter(S.needsColorCheck).length;
     const checked = records.filter((record) => record.colorCheck && !S.needsColorCheck(record)).length;
@@ -3769,6 +4620,114 @@
       }, action.label))) : '')));
   }
 
+  // ---------- What's new ----------
+
+  // The version whose changes were seen last on this device. Someone new to the app has nothing to catch up on.
+  function seenVersion() {
+    const seen = store.getPref('seenVersion', null);
+    if (seen) return seen;
+    if (store.all().length || store.wishlist().length) return news.BEFORE_NEWS;
+    markNewsSeen();
+    return news.LATEST;
+  }
+  const markNewsSeen = () => store.setPref('seenVersion', news.LATEST);
+
+  // Asks once, as the app opens after an update with more than small fixes. Someone looking at a shared
+  // list came for that.
+  function askAboutNews() {
+    const unseen = news.since(seenVersion()).filter(news.isBig);
+    if (!unseen.length || currentView() === 'shared') return;
+    $('#news-names').textContent = news.summary(unseen);
+    $('#news-dialog').showModal();
+  }
+
+  // Closing it any other way than Yes, like with Escape, is a no.
+  function onNewsAnswer() {
+    if ($('#news-dialog').returnValue === 'yes') location.hash = 'news';
+    else markNewsSeen();
+  }
+
+  function openNews() {
+    const unseen = news.since(seenVersion());
+    markNewsSeen();
+    $('#news-list').replaceChildren(...news.RELEASES.map((release) => h('article', { class: 'card news-release' },
+      h('header', {},
+        h('h2', {}, `Version ${release.version}`),
+        unseen.includes(release) ? h('span', { class: 'news-unseen' }, 'New to you') : null,
+        h('time', { class: 'muted small', datetime: release.date }, newsDate(release.date))),
+      h('ul', {}, ...release.changes.map((change) => h('li', {},
+        h('span', { class: `news-kind ${change.kind}` }, news.KINDS[change.kind]),
+        h('div', {}, h('h3', {}, change.name), change.text ? h('p', {}, change.text) : null)))))));
+  }
+
+  const newsDate = (date) => new Date(date).toLocaleDateString(undefined, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
+
+  // ---------- New versions ----------
+
+  const QUIET_MS = 10000; // no reload this soon after a tap, a key or a scroll
+  let touchedAt = 0;
+  for (const event of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) {
+    window.addEventListener(event, () => { touchedAt = Date.now(); }, { capture: true, passive: true });
+  }
+
+  // Text typed on the screen that's showing, or in a record half filled in by hand on Add.
+  function typing() {
+    const typed = (field) => !['checkbox', 'radio', 'file'].includes(field.type) && field.value !== field.defaultValue;
+    const manual = [...$('#manual-form').elements].filter((field) => field.name !== 'artist' && field.matches('input'));
+    const fields = [...document.querySelectorAll('.view:not([hidden]) :is(input, textarea)'), ...manual];
+    return Boolean(manualOwnCover) || fields.some(typed);
+  }
+
+  // Whether what's on screen would be gone after a reload: a pick, a discography, skipped colors.
+  function showsUnsaved() {
+    const view = currentView() === 'record' ? recordFrom() : currentView();
+    return (view === 'random' && Boolean(pickId)) || (view === 'discography' && Boolean(disco)) || currentView() === 'colors';
+  }
+
+  const canReload = () => Date.now() - touchedAt > QUIET_MS
+    && !document.querySelector('dialog[open]')
+    && !$('#toast').classList.contains('show') // its Undo would go
+    && ['off', 'unavailable', 'signedOut', 'idle'].includes(sync.state.phase)
+    && !typing() && !showsUnsaved();
+
+  // The reload comes back to the same spot on the page, and remembers which version it was for.
+  const SPOT = 'alexandria.reload.spot';
+  const RELOADED_FOR = 'alexandria.reload.version';
+  const session = (use) => {
+    try {
+      return use(window.sessionStorage);
+    } catch (e) {
+      return null;
+    }
+  };
+  function reloadApp() {
+    session((kept) => kept.setItem(SPOT, String(window.scrollY)));
+    location.reload();
+  }
+  function returnToSpot() {
+    const spot = session((kept) => kept.getItem(SPOT));
+    session((kept) => kept.removeItem(SPOT));
+    if (spot) window.scrollTo(0, Number(spot));
+  }
+
+  const appFiles = U.appFiles(document, location);
+  const updater = U.createUpdater({
+    read: (cache) => U.readFiles(appFiles, cache),
+    ready: canReload,
+    reload: reloadApp,
+    // Says so once, when there's something on screen to finish first.
+    onWait() {
+      if (document.querySelector('dialog[open]') || $('#toast').classList.contains('show') || !(typing() || showsUnsaved())) return false;
+      toast('A new version is ready', { label: 'Reload', run: reloadApp });
+      return true;
+    },
+    memory: {
+      get: () => session((kept) => kept.getItem(RELOADED_FOR)),
+      set: (version) => session((kept) => kept.setItem(RELOADED_FOR, version)),
+    },
+    timers: { now: () => Date.now(), setTimeout: (fn, ms) => window.setTimeout(fn, ms) },
+  });
+
   // ---------- Wire up ----------
 
   $('#media-switch').append(...CHOICES.map((name) => h('button', {
@@ -3776,7 +4735,10 @@
   }, name === 'all' ? 'All' : WORDS[name].name)));
   checkForCds();
   fillFormatSelects();
+  makePressingFields('#manual-pressing');
+  makePressingFields('#edit-own-pressing');
   renderAdd();
+  setManualCover(null);
   $('#small-records').checked = smallRecords();
   $('#small-records').addEventListener('change', (e) => setSmallRecords(e.target.checked));
 
@@ -3797,8 +4759,11 @@
   rail.addEventListener('pointermove', onRailPointer);
   rail.addEventListener('pointerup', endRailPointer);
   rail.addEventListener('pointercancel', endRailPointer);
-  // The A to Z letters stay below the header, whose height depends on the screen width.
-  const headerHeight = () => document.documentElement.style.setProperty('--header-h', `${$('.app-header').offsetHeight}px`);
+  // The A to Z letters and Random's record stay below the header, whose height depends on the screen width.
+  const headerHeight = () => {
+    document.documentElement.style.setProperty('--header-h', `${$('.app-header').offsetHeight}px`);
+    pageWidth();
+  };
   headerHeight();
   window.addEventListener('resize', headerHeight);
   $('#filter-format').addEventListener('change', renderCollection);
@@ -3821,6 +4786,11 @@
   $('#edit-pressing-btn').addEventListener('click', togglePressingPicker);
   $('#pressing-filter').addEventListener('input', renderPressingList);
   $('#edit-form').elements.format.addEventListener('change', onEditFormat);
+  // The disc in the dialog takes the vinyl color as you type it.
+  $('#edit-own-pressing').addEventListener('input', () => {
+    ownDraft.ownPressing = readPressingFields('#edit-own-pressing');
+    renderVinylEditor();
+  });
   for (const field of [$('#vinyl-hex'), $('#vinyl-hex-2')]) {
     field.addEventListener('input', typeHex);
     field.addEventListener('change', typeHex);
@@ -3843,17 +4813,33 @@
     event.preventDefault();
     saveManual(addWithUndo);
   });
+  $('#manual-add').addEventListener('toggle', () => suggestGenres('#manual-genre-list'));
   $('#manual-wish').addEventListener('click', () => {
     if ($('#manual-form').reportValidity()) saveManual(wishWithUndo);
   });
   $('#add-format').addEventListener('change', (e) => store.setPref(WORDS[oneMedium()].addFormat, e.target.value));
 
-  $('#spin-btn').addEventListener('click', spin);
-  $('#random-details').addEventListener('click', () => pickId && store.get(pickId) && openRecord(pickId));
-  // The record slides out once per pick, not again each time you come back to Random.
-  $('#spin-stage').addEventListener('animationend', (e) => {
-    if (e.animationName === 'disc-out') e.currentTarget.classList.remove('spinning');
-  });
+  $('#spin-btn').addEventListener('click', () => pickAnother());
+  $('#random-details').addEventListener('click', () => currentPick() && openRecord(pickId));
+  for (const id of ['#random-format', '#random-artist']) {
+    $(id).addEventListener('change', () => {
+      setStatus('#random-status', '');
+      trail.cut(); // from here on, the next record is one the filters let through
+      endMove();
+    });
+  }
+  area().addEventListener('pointerdown', startDrag);
+  area().addEventListener('pointermove', moveDrag);
+  area().addEventListener('pointerup', (e) => drag && e.pointerId === drag.id && letGo(true, e.timeStamp));
+  // The browser took the finger over, or lost it.
+  for (const gone of ['pointercancel', 'lostpointercapture']) area().addEventListener(gone, (e) => drag && e.pointerId === drag.id && letGo(false));
+  document.addEventListener('keydown', onRandomKey);
+  // The record is as big as the space left for it, so a turned phone or a resized window draws it again.
+  let areaTimer = null;
+  new ResizeObserver(() => {
+    clearTimeout(areaTimer);
+    areaTimer = setTimeout(() => currentView() === 'random' && renderRandom(), 120);
+  }).observe(area());
 
   $('#disco-artist').addEventListener('change', (e) => {
     const artist = S.collectionArtists(store.all()).find((a) => a.key === e.target.value);
@@ -3871,12 +4857,10 @@
     renderResults();
     renderDiscography();
     renderRandom();
-    paintPickDisc();
-    paintPickCover();
     if (currentView() === 'discography') renderDiscoArtists();
     if (currentView() === 'record') renderRecordPage();
     if (currentView() === 'stats') renderStats();
-    $('#random-details').hidden = !(pickId && store.get(pickId));
+    if (currentView() === 'shared' && shared) renderShared();
   }
 
   store.onChange(() => {
@@ -3887,6 +4871,7 @@
     scheduleGenres(GENRES_AFTER_CHANGE_MS);
     renderColorFinder();
     scheduleColorCheck(COLORS_AFTER_CHANGE_MS);
+    if (store.hasNewer()) updater.check(); // another device runs a newer version already
   });
 
   for (const button of document.querySelectorAll('#stats-switch button')) {
@@ -3895,6 +4880,26 @@
 
   $('#sync-button').addEventListener('click', openSync);
   sync.onChange(renderSync);
+
+  $('#news-version').textContent = `Version ${news.LATEST}`;
+  $('#news-dialog').addEventListener('close', onNewsAnswer);
+
+  $('#share-btn').addEventListener('click', openShare);
+  $('#share-send').addEventListener('click', sendShareLink);
+  $('#share-form').addEventListener('submit', onShareSubmit);
+  $('#share-name').addEventListener('change', (e) => onShareChange({ name: e.target.value }));
+  for (const list of SHARE_LISTS) shareSwitch(list).addEventListener('change', (e) => onShareChange({ [list]: e.target.checked }));
+  $('#shared-filter').addEventListener('input', renderShared);
+  $('#shared-retry').addEventListener('click', openShared);
+  for (const button of $('#shared-switch').children) {
+    button.addEventListener('click', () => {
+      shared.list = button.dataset.list;
+      renderShared();
+    });
+  }
+  sync.onChange(renderShare);
+  sharing.onChange(renderShare);
+  renderShare();
   window.addEventListener('storage', () => store.reload());
   window.addEventListener('hashchange', showView);
   renderSync();
@@ -3902,5 +4907,12 @@
   showView();
   if (store.all().some((record) => record.pendingLookup)) runLookups();
   scheduleGenres(GENRES_START_MS);
-  scheduleColorCheck(COLORS_START_MS);
+  returnToSpot();
+  askAboutNews();
+  // Without storage or a session to remember in, a reload could lose records or repeat, so the page stays as it is.
+  if (store.persistent && session(() => true)) {
+    updater.start();
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && updater.check());
+    window.addEventListener('online', () => updater.check());
+  }
 })();

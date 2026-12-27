@@ -705,8 +705,10 @@ test('a collection synced before counters existed is read in full, and its versi
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-04-01T00:00:00Z') });
   const { server, pc, phone } = twoDevices();
   const old = S.createStore(S.memoryStorage());
-  old.add({ artist: 'Steely Dan', title: 'Aja' });
-  old.add({ artist: 'Can', title: 'Tago Mago' });
+  // Fixed ids, in order: a sync writes a bucket again when its records aren't in the merge's order, and
+  // two random ids that share a bucket can come in either order.
+  old.add({ id: 'aja', artist: 'Steely Dan', title: 'Aja' });
+  old.add({ id: 'tago-mago', artist: 'Can', title: 'Tago Mago' });
   for (const [id, state] of Sync.splitState(old.syncState())) if (state !== Sync.splitState(S.readSyncState({})).get(id)) server.bucketsOf(OWNER.id).set(id, { state });
   assert.equal(server.versionsOf(OWNER.id), null);
 
@@ -1561,6 +1563,33 @@ test('the setting costs one read per page open, however long the page stays open
   assert.equal(server.settingsWatchers.size, 0, 'signing out stops the listener');
 });
 
+test('a page on an older version keeps what a newer one synced, edits included, and the two settle', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-01T00:00:00Z') });
+  const service = memoryService();
+  service.user = OWNER;
+  const old = S.createStore(S.memoryStorage());
+  const aja = old.add({ artist: 'Steely Dan', title: 'Aja' });
+  await Sync.syncOnce(old, service);
+  // The newer version writes its new field at the end of the record.
+  const id = Sync.bucketOf(`records:${aja.id}`);
+  const bucket = service.server.bucketsOf(OWNER.id).get(id);
+  const state = JSON.parse(bucket.state);
+  Object.assign(state.records[0], { updatedAt: '2026-01-02T00:00:00.000Z', sleeve: 'VG+' });
+  const text = JSON.stringify(state);
+  service.server.bucketsOf(OWNER.id).set(id, { state: text, version: bucket.version + 1 });
+  service.server.setVersions(OWNER.id, { ...service.server.versionsOf(OWNER.id), [id]: bucket.version + 1 });
+
+  const writes = service.writes.length;
+  await Sync.syncOnce(old, service);
+  assert.deepEqual(service.writes.slice(writes).flat(), [], 'the older version has nothing to write back');
+  assert.equal(service.server.bucketsOf(OWNER.id).get(id).state, text);
+
+  t.mock.timers.setTime(Date.parse('2026-01-03T00:00:00Z'));
+  old.update(aja.id, { notes: 'Mint' });
+  await Sync.syncOnce(old, service);
+  const [synced] = JSON.parse(service.server.bucketsOf(OWNER.id).get(id).state).records;
+  assert.deepEqual([synced.notes, synced.sleeve], ['Mint', 'VG+']);
+});
 
 test('genres filled in on one device sync without undoing a genre typed on another', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-01T00:00:00Z') });

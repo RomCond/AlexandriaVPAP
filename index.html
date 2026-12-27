@@ -123,7 +123,10 @@
         <button type="button" id="export-btn">Export backup</button>
         <a class="button" href="#colors" id="colors-btn">Find colored pressings</a>
         <button type="button" id="shelf-btn" hidden>Scan my shelf</button>
+        <!-- Hidden until sync is set up, since sharing runs on the same Firebase project. -->
+        <button type="button" id="share-btn" aria-haspopup="dialog" aria-controls="share-dialog" hidden>Share</button>
       </div>
+      <p class="news-link muted small"><span id="news-version"></span> · <a href="#news">What's new</a></p>
     </section>
 
     <!-- Add -->
@@ -153,11 +156,26 @@
       <details class="card" id="manual-add">
         <summary>Can't find it? Add it by hand</summary>
         <form id="manual-form" class="form-grid">
+          <div class="span-2 own-cover">
+            <div id="manual-cover"></div>
+            <div class="own-cover-buttons">
+              <button type="button" class="small" id="manual-cover-add">Add a cover</button>
+              <button type="button" class="link small" id="manual-cover-remove" hidden>Remove</button>
+              <input type="file" id="manual-cover-file" accept="image/*" aria-label="Cover image" hidden>
+            </div>
+          </div>
+          <p class="status span-2" id="manual-cover-status" role="status" hidden></p>
           <label class="field"><span>Artist</span><input name="artist" required autocomplete="off"></label>
           <label class="field"><span>Title</span><input name="title" required autocomplete="off"></label>
           <label class="field"><span>Year</span><input name="year" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="1997"></label>
           <label class="field"><span>Format</span><select name="format"></select></label>
-          <label class="field span-2"><span>Notes</span><input name="notes" autocomplete="off" placeholder="Pressing, condition, where you found it"></label>
+          <label class="field span-2"><span>Genre</span><input name="genre" list="manual-genre-list" maxlength="40" autocomplete="off"></label>
+          <datalist id="manual-genre-list"></datalist>
+          <label class="field span-2"><span>Notes</span><input name="notes" autocomplete="off" placeholder="Condition, where you found it"></label>
+          <details class="span-2 own-pressing" id="manual-pressing">
+            <summary></summary>
+            <div class="form-grid"></div>
+          </details>
           <div class="span-2 manual-actions">
             <button type="submit" class="primary" id="manual-submit">Add record</button>
             <button type="button" id="manual-wish">Add to wishlist</button>
@@ -169,27 +187,25 @@
     <!-- Random -->
     <section id="view-random" class="view" aria-labelledby="random-heading" hidden>
       <h1 id="random-heading" class="view-title">What should I play?</h1>
-      <div class="card random-card">
-        <div class="toolbar two">
+      <div class="card pick-box">
+        <div class="pick-filters">
           <select id="random-format" aria-label="Format"></select>
           <select id="random-artist" aria-label="Artist"></select>
         </div>
-        <div class="stage" id="spin-stage">
-          <div class="stage-disc vinyl-disc" id="spin-disc"><div class="disc-spin"><div class="disc-label"></div></div></div>
-          <div class="stage-sleeve" id="spin-sleeve"><span class="sleeve-empty">?</span></div>
-          <div id="spin-case" hidden></div>
-        </div>
-        <div class="pick" id="spin-meta" aria-live="polite">
-          <p class="muted">Can't decide? Let your shelf choose.</p>
-        </div>
-        <p class="status" id="random-status" role="status" hidden></p>
+        <!-- The pick's cover. js/app.js draws it, and the record below. -->
+        <div class="pick-cover" id="pick-cover"></div>
         <div class="pick-actions">
-          <button type="button" class="big" id="random-details" hidden>
+          <button type="button" class="primary big" id="spin-btn">Pick a record</button>
+          <button type="button" class="big" id="random-details" disabled>
             <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg>
             Details
           </button>
-          <button type="button" class="primary big" id="spin-btn">Pick a record</button>
         </div>
+      </div>
+      <div class="visually-hidden" id="spin-meta" aria-live="polite"></div>
+      <!-- The big record. Swiping or dragging it left picks another, and right goes back. -->
+      <div class="pick-area" id="pick-area">
+        <p class="status" id="random-status" role="status" hidden></p>
       </div>
     </section>
 
@@ -258,9 +274,33 @@
       <div id="colors-page"></div>
     </section>
 
+    <!-- The change log: #news, from js/changelog.js -->
+    <section id="view-news" class="view" aria-labelledby="news-heading" hidden>
+      <h1 id="news-heading" class="view-title">What's new</h1>
+      <div id="news-list"></div>
+    </section>
+
     <!-- One record: #record/<id>, opened with a Details button -->
     <section id="view-record" class="view" aria-labelledby="record-title" hidden>
       <div id="record-page"></div>
+    </section>
+
+    <!-- What someone with a share link sees -->
+    <section id="view-shared" class="view" aria-labelledby="shared-heading" hidden>
+      <h1 id="shared-heading" class="view-title">Shared list</h1>
+      <p class="status" id="shared-status" role="status" hidden></p>
+      <button type="button" id="shared-retry" hidden>Try again</button>
+      <div id="shared-lists" hidden>
+        <div class="segmented" id="shared-switch" role="group" aria-label="Lists">
+          <button type="button" data-list="wishlist">Wishlist <span class="count"></span></button>
+          <button type="button" data-list="collection">Collection <span class="count"></span></button>
+        </div>
+        <div class="browse-tools" id="shared-tools">
+          <input type="search" id="shared-filter" placeholder="Search this list" aria-label="Search this list">
+        </div>
+        <p class="summary muted" id="shared-summary"></p>
+        <ul class="records" id="shared-list"></ul>
+      </div>
     </section>
   </main>
 
@@ -268,8 +308,16 @@
     <form method="dialog" id="edit-form" class="edit-form">
       <div class="edit-head">
         <div id="edit-cover"></div>
-        <h2 id="edit-heading" tabindex="-1" autofocus>Edit record</h2>
+        <div>
+          <h2 id="edit-heading" tabindex="-1" autofocus>Edit record</h2>
+          <div class="own-cover-buttons">
+            <button type="button" class="small" id="edit-cover-add">Use my own cover</button>
+            <button type="button" class="link small" id="edit-cover-remove" hidden>Remove</button>
+            <input type="file" id="edit-cover-file" accept="image/*" aria-label="Cover image" hidden>
+          </div>
+        </div>
       </div>
+      <p class="status" id="edit-cover-status" role="status" hidden></p>
       <div class="form-grid">
         <label class="field span-2"><span>Artist</span><input name="artist" required autocomplete="off"></label>
         <label class="field span-2"><span>Title</span><input name="title" required autocomplete="off"></label>
@@ -299,6 +347,10 @@
           <p class="status" id="pressing-status" role="status" hidden></p>
           <ul class="pressing-list" id="pressing-list"></ul>
         </div>
+        <details class="own-pressing" id="edit-own-pressing">
+          <summary></summary>
+          <div class="form-grid"></div>
+        </details>
         <div class="vinyl-choice" id="vinyl-choice">
           <span class="choice-label" id="vinyl-pattern-label">Pattern</span>
           <div class="toggles" id="vinyl-patterns" role="group" aria-labelledby="vinyl-pattern-label"></div>
@@ -355,6 +407,33 @@
     </form>
   </dialog>
 
+  <dialog id="share-dialog" aria-labelledby="share-heading">
+    <form method="dialog" class="edit-form" id="share-form">
+      <h2 id="share-heading" tabindex="-1" autofocus>Share your lists</h2>
+      <p id="share-text"></p>
+      <button type="button" class="primary" id="share-connect" hidden></button>
+      <div id="share-controls" hidden>
+        <div class="share-link" id="share-link-row">
+          <input id="share-link" readonly aria-label="Your link">
+          <button type="button" class="primary" id="share-send">Copy link</button>
+        </div>
+        <label class="field"><span>Name people see</span><input id="share-name" maxlength="60" autocomplete="off" placeholder="Your first name"></label>
+        <div class="share-lists" role="group" aria-label="What the link shows">
+          <label class="sync-switch"><input type="checkbox" role="switch" id="share-wishlist" checked><span>Wishlist</span></label>
+          <label class="sync-switch"><input type="checkbox" role="switch" id="share-collection"><span>Collection</span></label>
+        </div>
+        <p class="muted small" id="share-privacy">Anyone who has the link can see these lists, without an account. Your notes and email are never shown.</p>
+        <button class="primary" value="make" id="share-make">Make link</button>
+        <div class="share-actions" id="share-actions"></div>
+      </div>
+      <p class="small danger" id="share-problem" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button value="close" id="share-close">Close</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="scan-dialog" aria-labelledby="scan-heading">
     <div class="edit-form">
       <h2 id="scan-heading" tabindex="-1" autofocus>Scan a barcode</h2>
@@ -387,17 +466,33 @@
     </div>
   </dialog>
 
+  <!-- Asked once when the app opens after an update. -->
+  <dialog id="news-dialog" class="news-dialog" aria-labelledby="news-ask-heading" aria-describedby="news-ask-text">
+    <form method="dialog" class="edit-form">
+      <h2 id="news-ask-heading" tabindex="-1" autofocus>Something new in Alexandria</h2>
+      <p id="news-ask-text"><span id="news-names"></span>. Would you like to look?</p>
+      <div class="dialog-actions">
+        <button value="yes" class="primary">Yes, show me</button>
+        <button value="no">No thanks</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/xlsx.js"></script>
   <script src="js/vinyl.js"></script>
   <script src="js/cd.js"></script>
+  <script src="js/random.js"></script>
   <script src="js/store.js"></script>
   <script src="js/stats.js"></script>
   <script src="js/sync-config.js"></script>
   <script src="js/sync.js"></script>
+  <script src="js/share.js"></script>
   <script src="js/musicbrainz.js"></script>
   <script src="js/scanner.js"></script>
+  <script src="js/changelog.js"></script>
+  <script src="js/update.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

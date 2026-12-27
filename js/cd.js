@@ -3,6 +3,7 @@
  * The case is 142 by 125 mm with a 120 mm disc, as the drawings in icons/cd have it.
  * - draw() makes one, resting with the disc out beside the closed case.
  * - open() plays the opening, and then the disc keeps turning.
+ * - paintDisc() draws the disc alone on a canvas, for the big one on Random.
  * Loaded as a plain script in the browser (window.Alexandria.cd), and with require() in Node tests.
  */
 (function (root, factory) {
@@ -201,10 +202,54 @@
     }
   }
 
+  /*
+   * The disc drawn flat on a square canvas: silver, the photo of the real one over it if there is one,
+   * the clear plastic around the hole, and the hole. photo is { img, crop } with crop from findDisc.
+   */
+  const SILVER = [['#a4adbd', 0], ['#f4f7fb', 0.09], ['#99a2b4', 0.2], ['#dce1ea', 0.3], ['#aeb7c7', 0.41], ['#fbfcfe', 0.52], ['#98a1b3', 0.64], ['#dfe4ec', 0.75], ['#a9b2c2', 0.87], ['#a4adbd', 1]];
+
+  function paintDisc(canvas, photo) {
+    const size = canvas.width;
+    const r = size / 2;
+    const ctx = canvas.getContext('2d');
+    const ring = (from, to) => {
+      ctx.beginPath();
+      ctx.arc(r, r, r * to, 0, 2 * Math.PI);
+      ctx.moveTo(r + r * from, r);
+      ctx.arc(r, r, r * from, 0, 2 * Math.PI, true);
+    };
+    ctx.clearRect(0, 0, size, size);
+    const silver = ctx.createConicGradient(-0.87, r, r);
+    for (const [color, at] of SILVER) silver.addColorStop(at, color);
+    ctx.fillStyle = silver;
+    ring(0.3, 0.995);
+    ctx.fill();
+    if (photo) {
+      const [x, y, share] = photo.crop;
+      const width = size / (2 * share * 0.985); // less a sliver of the rim, as in setDisc
+      ctx.save();
+      ring(0.3, 0.99);
+      ctx.clip();
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(photo.img, r - x * width, r - y * width, width, width * (photo.img.naturalHeight / photo.img.naturalWidth));
+      ctx.restore();
+    }
+    ctx.fillStyle = 'rgb(205 213 226 / 0.62)';
+    ring(0.13, 0.3);
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, size / 500);
+    for (const [at, color] of [[0.992, 'rgb(255 255 255 / 0.55)'], [0.3, 'rgb(40 48 66 / 0.45)'], [0.29, 'rgb(255 255 255 / 0.6)'], [0.2, 'rgb(40 48 66 / 0.25)'], [0.13, 'rgb(40 48 66 / 0.5)']]) {
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.arc(r, r, r * at, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+  }
+
   // Stops everything, before a case is thrown away.
   function stop(cd) {
     for (const animation of cd.getAnimations({ subtree: true })) animation.cancel();
   }
 
-  return { LENGTH, pose, findDisc, draw, setArt, setDisc, open, settle, stop };
+  return { LENGTH, pose, findDisc, draw, setArt, setDisc, open, settle, stop, paintDisc };
 });

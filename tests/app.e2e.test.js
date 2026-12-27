@@ -195,6 +195,9 @@ const GENRE_LOOKUPS = {
   '/ws/2/release-group/rg-dummy': { genres: [], 'artist-credit': credit('Portishead', 'a-portishead') },
   '/ws/2/artist/a-portishead': { genres: [{ name: 'trip hop', count: 23 }, { name: 'electronic', count: 18 }] },
 };
+// The pick's cover in the box on Random, and the words on its record, not the next one waiting.
+const PICKED = '#pick-cover [data-pick="now"]';
+const WORDS = '.big-words[data-pick="now"]';
 const isGenreLookup = (url) => /^\/ws\/2\/(release-group|artist)\/[^/]+$/.test(url.pathname);
 
 // Discogs' answers by barcode, for barcodes MusicBrainz has no release for: a reply body, or a status.
@@ -346,7 +349,8 @@ function fakeCover(id) {
 }
 
 // `setup` runs on the browser context before the page opens, as fakeSyncService's install does.
-async function openApp(browser, { setup, ...options } = {}) {
+// The page has seen the latest version, so it doesn't ask about what's new, unless `asksNews` is set.
+async function openApp(browser, { setup, asksNews = false, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1100, height: 900 }, ...options });
   // Nothing here reaches Firebase. A request to it is recorded and stopped.
   const firebaseCalls = [];
@@ -432,6 +436,16 @@ async function openApp(browser, { setup, ...options } = {}) {
   // Fonts come from Google Fonts in real use; an empty stylesheet keeps the test offline.
   await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (setup) await setup(context);
+  if (!asksNews) {
+    await context.addInitScript((seenVersion) => {
+      try {
+        const prefs = JSON.parse(localStorage.getItem('alexandria.prefs.v1') || '{}');
+        localStorage.setItem('alexandria.prefs.v1', JSON.stringify({ seenVersion, ...prefs }));
+      } catch (e) {
+        // a frame with no storage of its own
+      }
+    }, require('../js/changelog.js').LATEST);
+  }
   const cdnCalls = [];
   await context.route(/^https:\/\/(cdn|fastly)\.jsdelivr\.net\//, (route) => {
     cdnCalls.push(route.request().url());
@@ -458,13 +472,15 @@ async function openApp(browser, { setup, ...options } = {}) {
  * it with the serial number of the last one it got. The answer waits until there is a newer one, so
  * each write reaches every listening device of that account at once. Every signed-in device listens
  * to fake.settings, the owner's switch in settings/sync, the same way, and only fake.owner can write it.
+ * fake.shares holds the share links by id, each with its owner. Anyone can read one, signed in or not.
+ * Set `oldRules` to refuse sharing, as rules from before it do.
  */
 const OWNER = { id: 'test-account-id', name: 'Site Owner', email: 'owner@example.com' };
 const ANA = { id: 'ana-account-id', name: 'Ana Lima', email: 'ana@example.com' };
 const BEN = { id: 'ben-account-id', name: 'Ben Ortiz', email: 'ben@example.com' };
 
 function fakeSyncService() {
-  const fake = { owner: OWNER, buckets: new Map(), versions: new Map(), access: new Map(), fail: null, calls: [], settings: null };
+  const fake = { owner: OWNER, buckets: new Map(), versions: new Map(), access: new Map(), fail: null, calls: [], settings: null, shares: new Map() };
   const serials = new Map();
   const waiting = [];
   let settingsSerial = 0;
@@ -520,6 +536,18 @@ function fakeSyncService() {
     if (action === 'writeSettings') {
       if (!isOwner || typeof arg.paused !== 'boolean') return denied;
       fake.setSettings({ paused: arg.paused, pausedAt: new Date().toISOString(), message: '' });
+      return {};
+    }
+    if (action === 'readShared') return fake.oldRules ? denied : { share: fake.shares.get(arg) || null };
+    if (action === 'readShares') return fake.oldRules ? denied : { shares: [...fake.shares.values()].filter((share) => share.owner === account.id) };
+    if (action === 'writeShare') {
+      if (!syncs || fake.oldRules) return denied;
+      if (arg.fresh) for (const [id, share] of [...fake.shares]) if (share.owner === account.id) fake.shares.delete(id);
+      fake.shares.set(arg.id, { ...arg.share, id: arg.id, owner: account.id, updatedAt: new Date().toISOString() });
+      return {};
+    }
+    if (action === 'deleteShares') {
+      for (const [id, share] of [...fake.shares]) if (share.owner === account.id) fake.shares.delete(id);
       return {};
     }
     if (action === 'list') return isOwner ? { people: [...fake.access.values()] } : denied;
@@ -626,6 +654,16 @@ function fakeSyncService() {
           requestAccess: () => call('request'),
           withdrawAccess: () => call('withdraw'),
           decideAccess: (id, status) => call('decide', { id, status }),
+          readShared: async (id) => (await call('readShared', id)).share,
+          readShares: async () => (await call('readShares')).shares,
+          makeShare: (id, share) => call('writeShare', { id, share, fresh: true }),
+          async changeShare(id, change) {
+            const { share } = await call('readShared', id);
+            const next = share && change(share);
+            if (next) await call('writeShare', { id, share: next });
+            return next ? { ...next, id } : share;
+          },
+          deleteShares: () => call('deleteShares'),
         },
       };
     }, signedIn ? account : null);
@@ -841,24 +879,24 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.selectOption('#random-artist', { label: 'Portishead' });
     await page.click('#spin-btn');
     assert.equal(await text(page, '.pick-title'), 'Dummy');
-    // No cover was found for Dummy (it was typed in), so the card takes its placeholder color
-    const albumTint = () => page.locator('#view-random .random-card').evaluate((el) => el.classList.contains('has-album') && el.style.getPropertyValue('--album'));
-    await page.waitForFunction(() => document.querySelector('#view-random .random-card').classList.contains('has-album'));
+    // No cover was found for Dummy (it was typed in), so its glow takes its placeholder color
+    const albumTint = () => page.locator('.big-disc[data-pick="now"]').evaluate((el) => el.classList.contains('has-album') && el.style.getPropertyValue('--album'));
+    await page.waitForFunction(() => document.querySelector('.big-disc[data-pick="now"]').classList.contains('has-album'));
     assert.match(await albumTint(), /^hsl\(/);
     await page.selectOption('#random-artist', '');
     // Kid A is the only Double LP, and it has a cover. The list above already loaded its 500px cover,
-    // so the pick shows that at once without asking for it again, then lays the 1200px cover over it.
+    // so the pick shows that without asking for it again, and lays the 1200px cover over it.
     await page.selectOption('#random-format', 'Double LP');
     const kidA500 = () => coverCalls.filter((url) => url.endsWith('/rg-kida/front-500')).length;
     const kidA500Before = kidA500();
     assert.ok(kidA500Before > 0, 'the list loaded the 500px cover');
     await page.click('#spin-btn');
     assert.equal(await text(page, '.pick-title'), 'Kid A');
-    assert.equal(await page.locator('#spin-sleeve img.shown[src$="/rg-kida/front-500"]').count(), 1, 'the 500px cover shows at once');
-    await page.locator('#spin-sleeve img.shown[src$="/rg-kida/front-1200"]').waitFor();
+    assert.equal(await page.locator(`${PICKED} img.shown[src$="/rg-kida/front-500"]`).count(), 1, 'the 500px cover shows at once');
+    await page.locator(`${PICKED} img.shown[src$="/rg-kida/front-1200"]`).waitFor();
     assert.equal(kidA500(), kidA500Before, 'the 500px cover came from memory');
-    // Kid A has a cover, so the card fades down from the cover's main color
-    await page.waitForFunction(() => document.querySelector('#view-random .random-card').style.getPropertyValue('--album').startsWith('rgb('));
+    // Kid A has a cover, so the glow around the record is the cover's main color
+    await page.waitForFunction(() => document.querySelector('.big-disc[data-pick="now"]').style.getPropertyValue('--album').startsWith('rgb('));
     const [r, g, b] = (await albumTint()).match(/\d+/g).map(Number);
     const expected = coverRgb('rg-kida');
     assert.ok([r, g, b].every((v, i) => Math.abs(v - expected[i]) <= 3), `album color ${[r, g, b]} should match the cover ${expected}`);
@@ -1122,7 +1160,7 @@ test('a search for an artist opens their discography in one tap', { skip: !chrom
   }
 });
 
-test('the random pick shows the 500px cover while the 1200px one loads', { skip: !chromium && 'playwright is not installed' }, async () => {
+test('the next pick\'s cover loads ahead, and the 500px one shows while the 1200px one loads', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
     const { context, page, errors, coverCalls } = await openApp(browser);
@@ -1135,25 +1173,28 @@ test('the random pick shows the 500px cover while the 1200px one loads', { skip:
     await page.evaluate(() => {
       const record = (id, title, format) => ({ id, artist: 'Radiohead', title, year: 2000, format, releaseGroupId: `rg-${id}`, notes: '', addedAt: new Date(2024, 0, 1).toISOString() });
       localStorage.setItem('alexandria.records.v1', JSON.stringify([record('kida', 'Kid A', 'Double LP'), record('okc', 'OK Computer', 'LP')]));
+      localStorage.setItem('alexandria.prefs.v1', JSON.stringify({ medium: 'cd' })); // nothing to pick yet
     });
     await page.goto(`${PAGE_URL}#random`);
     await page.reload();
-    const shown = () => page.locator('#spin-sleeve img.shown').evaluateAll((imgs) => imgs.map((img) => img.src.split('/').pop()));
-
-    // Opened straight on Random, so nothing has loaded Kid A's cover yet, and its color hasn't been
-    // read. Only the 1200px cover is asked for, so it doesn't share the connection with two others.
+    const shown = () => page.locator(`${PICKED} img.shown`).evaluateAll((imgs) => imgs.map((img) => img.src.split('/').pop()));
     const calls = (size) => coverCalls.filter((url) => url.endsWith(`/rg-kida/front-${size}`)).length;
-    assert.ok(!coverCalls.some((url) => url.includes('/rg-kida/')));
-    await page.selectOption('#random-format', 'Double LP');
-    await page.click('#spin-btn');
-    await page.locator('#spin-sleeve img.shown').waitFor();
-    assert.deepEqual(await shown(), ['front-1200']);
-    assert.equal(calls(500), 0);
+    assert.ok(!coverCalls.some((url) => url.includes('/rg-')), 'with nothing to pick, nothing loads');
 
-    // The cover's main color is kept with the record. After a reload the card takes it at once,
+    // Its color hasn't been read, so only the 1200px cover is asked for, before the pick. It doesn't
+    // share the connection with two others.
+    await pickMedium(page, 'Vinyl');
+    await page.selectOption('#random-format', 'Double LP');
+    await page.locator('#pick-cover .pick-art[data-pick="next"] img.shown[src$="/rg-kida/front-1200"]').waitFor({ state: 'attached' });
+    assert.equal(calls(500), 0);
+    assert.equal(await page.locator('.pick-title').count(), 0, 'nothing is picked yet');
+    await page.click('#spin-btn');
+    assert.deepEqual(await shown(), ['front-1200'], 'there at once');
+
+    // The cover's main color is kept with the record. After a reload the record takes it at once,
     // without reading the cover again.
-    const tint = () => page.locator('#view-random .random-card').evaluate((el) => el.style.getPropertyValue('--album'));
-    await page.waitForFunction(() => document.querySelector('#view-random .random-card').style.getPropertyValue('--album').startsWith('rgb('));
+    const tint = () => page.locator('.big-disc[data-pick="now"]').evaluate((el) => el.style.getPropertyValue('--album'));
+    await page.waitForFunction(() => document.querySelector('.big-disc[data-pick="now"]').style.getPropertyValue('--album').startsWith('rgb('));
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).find((r) => r.id === 'kida').coverColor);
     assert.equal(saved, await tint());
     await page.reload();
@@ -1165,17 +1206,17 @@ test('the random pick shows the 500px cover while the 1200px one loads', { skip:
 
     // With no color to read, both sizes are asked for. The 500px one shows first, and the 1200px
     // one goes on top when it arrives.
-    await page.locator('#spin-sleeve img.shown').waitFor();
+    await page.locator(`${PICKED} img.shown`).first().waitFor();
     assert.deepEqual(await shown(), ['front-500'], 'the 500px cover shows while the 1200px one loads');
-    await page.locator('#spin-sleeve img.shown[src$="front-1200"]').waitFor();
+    await page.locator(`${PICKED} img.shown[src$="front-1200"]`).waitFor();
     assert.deepEqual(await shown(), ['front-500', 'front-1200'], 'the 1200px cover lies on top');
 
     // Without a 1200px cover, the 500px one takes its place
     await page.selectOption('#random-format', 'LP');
     await page.click('#spin-btn');
     assert.equal(await text(page, '.pick-title'), 'OK Computer');
-    await page.waitForFunction(() => document.querySelectorAll('#spin-sleeve img').length === 1);
-    await page.locator('#spin-sleeve img.shown').waitFor();
+    await page.waitForFunction((picked) => document.querySelectorAll(`${picked} img`).length === 1, PICKED);
+    await page.locator(`${PICKED} img.shown`).waitFor();
     assert.deepEqual(await shown(), ['front-500']);
 
     assert.deepEqual(errors, []);
@@ -1215,10 +1256,11 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
       await page.click('#spin-btn');
     };
 
-    // With no pressing chosen, the vinyl is black and the label takes the cover's color
+    // With no pressing chosen, the vinyl is black, with the cover's color for its label until the cover is there
     await spin('Portishead');
-    assert.deepEqual(await disc('#spin-disc'), { vinyl: 'default', label: 'cover', pattern: 'solid', color: 'var(--vinyl)', photo: null });
-    await page.waitForFunction(() => document.querySelector('#spin-stage').style.getPropertyValue('--label').startsWith('rgb('));
+    const bigDisc = () => page.locator('.big-disc[data-pick="now"]').getAttribute('data-vinyl');
+    assert.match(await bigDisc(), /^solid #1[0-9a-f]{5}/);
+    await page.waitForFunction(() => document.querySelector('.big-disc[data-pick="now"]').style.getPropertyValue('--label').startsWith('rgb('));
 
     // The picker lists the album's vinyl pressings, oldest first, with their color and disc photo
     await openTab(page, 'collection');
@@ -1254,10 +1296,9 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
       id: 'rel-okc-16', colors: ['#f2f2f2'], pattern: null, note: 'White', about: '2016 · XE · XL Recordings XLLP868', label: { image: '222', crop: [0.5, 0.5, 0.49], color: '#c82832' }, front: null,
     });
 
-    // The Random disc is white with the label photo, cropped to the label
+    // The Random disc is white
     await spin('Radiohead');
-    await page.locator('#spin-disc .disc-label img.shown').waitFor();
-    assert.deepEqual(await disc('#spin-disc'), { vinyl: 'pressing', label: 'photo', pattern: 'solid', color: '#f2f2f2', photo: 'https://coverartarchive.org/release/rel-okc-16/222-250.jpg' });
+    assert.match(await bigDisc(), /^solid #f2f2f2/);
     await shot(page, '21-random-pressing');
 
     // A color you choose wins over the pressing's, until you go back to Auto
@@ -1271,8 +1312,7 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
     assert.deepEqual((await saved('okc')).vinyl, { color: '#c8102e', pattern: 'splatter' });
     assert.equal((await saved('okc')).releaseId, 'rel-okc-16', 'the pressing stays');
     await spin('Radiohead');
-    assert.deepEqual(await disc('#spin-disc'), { vinyl: 'manual', label: 'photo', pattern: 'splatter', color: '#c8102e', photo: 'https://coverartarchive.org/release/rel-okc-16/222-250.jpg' });
-    assert.match(await page.locator('#spin-disc').evaluate((el) => el.style.getPropertyValue('--vinyl-pattern')), /^url\("data:image\/svg\+xml/);
+    assert.equal(await bigDisc(), 'splatter #c8102e #f4f1ea');
 
     // Two colors typed as hex codes: red vinyl with green splatter
     await openTab(page, 'collection');
@@ -1290,10 +1330,7 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
     await save();
     assert.deepEqual((await saved('okc')).vinyl, { color: '#cc0000', color2: '#2e8b3a', pattern: 'splatter' });
     await spin('Radiohead');
-    const splatter = await page.locator('#spin-disc').evaluate((el) => [el.style.getPropertyValue('--vinyl-color'), el.style.getPropertyValue('--vinyl-pattern')]);
-    assert.equal(splatter[0], '#cc0000');
-    assert.match(splatter[1], /fill%3D%22%232e8b3a%22/, 'green speckles');
-    assert.ok(await page.locator('#spin-disc .disc-spin .disc-label').count(), 'the label turns with the vinyl');
+    assert.equal(await bigDisc(), 'splatter #cc0000 #2e8b3a', 'green speckles');
 
     await openTab(page, 'collection');
     await editOkc();
@@ -2008,6 +2045,164 @@ test('the app keeps syncing when the rules refuse to read the pause setting', { 
   }
 });
 
+const wantedVinyl = { color: '#1d4ed8', pattern: 'marbled' };
+
+test('a private link shows a wishlist to someone with no account, follows changes, and stops', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const fake = fakeSyncService();
+    const setup = async (context) => {
+      await fake.install(OWNER, { signedIn: true })(context);
+      await withCollection({
+        records: [{ id: 'r1', artist: 'Radiohead', title: 'Kid A', year: 2000, format: 'LP', releaseGroupId: 'rg-kida', notes: 'Found in Austin', addedAt: '2026-01-01T00:00:00.000Z' }],
+        wishlist: [
+          { id: 'w1', artist: 'Radiohead', title: 'OK Computer', year: 1997, format: 'LP', releaseGroupId: 'rg-okc', vinyl: wantedVinyl, notes: 'Only if cheap', addedAt: '2026-01-02T00:00:00.000Z' },
+          { id: 'w2', artist: 'Portishead', title: 'Dummy', year: 1994, format: 'CD', releaseGroupId: 'rg-dummy', ownPressing: { note: 'Gold disc' }, addedAt: '2026-01-03T00:00:00.000Z' },
+        ],
+      })(context);
+    };
+    const mine = await openApp(browser, { setup, viewport: { width: 390, height: 844 } });
+    const { page } = mine;
+    await page.locator('#sync-button[data-tone="ok"]').waitFor();
+    await page.click('#share-btn');
+    await page.locator('#share-make').waitFor();
+    assert.equal(await page.locator('#share-wishlist').isChecked(), true);
+    assert.equal(await page.locator('#share-collection').isChecked(), false);
+    await page.fill('#share-name', 'R');
+    await shot(page, 'share-start-390');
+    await page.press('#share-name', 'Enter');
+    await page.locator('#share-link-row').waitFor();
+    assert.equal(await page.locator('#share-dialog').isVisible(), true, 'Enter in the name box keeps the window open');
+    const link = await page.inputValue('#share-link');
+    assert.match(link, /#shared\/[\w-]{22}$/);
+    assert.equal(await page.locator('#share-wishlist').isDisabled(), true, 'the last list on goes off with Stop sharing');
+    assert.match(await text(page, '#share-text'), /Your link is on/);
+    await shot(page, 'share-on-390');
+
+    const guest = await openApp(browser, { setup: fake.install(BEN), viewport: { width: 390, height: 844 } });
+    const visit = async (url) => {
+      await guest.page.goto('about:blank');
+      await guest.page.goto(url);
+    };
+    await visit(link);
+    await guest.page.locator('#shared-list li').first().waitFor();
+    assert.equal(await text(guest.page, '#shared-heading'), "R's wishlist");
+    assert.deepEqual(await guest.page.locator('#shared-list .record-title').allInnerTexts(), ['Dummy', 'OK Computer']);
+    assert.match(await text(guest.page, '#shared-list li:nth-child(2) .record-meta'), /^Radiohead · 1997 · LP · colored vinyl$/);
+    assert.equal(await text(guest.page, '#shared-list li:nth-child(1) .record-meta'), 'Portishead · 1994 · CD · Gold disc', 'what you typed about the edition shows');
+    assert.equal(await guest.page.locator('#shared-switch').isVisible(), false, 'one list needs no switch');
+    assert.match(await text(guest.page, '#shared-summary'), /^2 albums · updated just now$/);
+    assert.doesNotMatch(await text(guest.page, 'main'), /Only if cheap|Austin|example\.com/);
+    assert.doesNotMatch(JSON.stringify([...fake.shares.values()]), /Only if cheap|Austin|example\.com/);
+    const find = guest.page.getByRole('link', { name: 'Find OK Computer on Discogs' });
+    assert.equal(await find.getAttribute('href'), 'https://www.discogs.com/search/?type=all&q=Radiohead%20OK%20Computer');
+    await assertNoJunkText(guest.page, 'the shared page');
+    assert.equal(await guest.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+    await shot(guest.page, 'shared-wishlist-390');
+
+    // Turning the collection on adds it to the same link.
+    await page.click('#share-dialog label:has(#share-collection)');
+    await page.waitForFunction(() => !document.querySelector('#share-wishlist').disabled);
+    await visit(link);
+    await guest.page.click('#shared-switch [data-list="collection"]');
+    assert.deepEqual(await guest.page.locator('#shared-list .record-title').allInnerTexts(), ['Kid A']);
+    assert.equal(await text(guest.page, '#shared-heading'), "R's records");
+    assert.equal(await guest.page.locator('#shared-list a').count(), 0, 'nothing to buy in the collection');
+    await guest.page.fill('#shared-filter', 'zzz');
+    assert.match(await text(guest.page, '#shared-summary'), /^Showing 0 of 1 record/);
+    await shot(guest.page, 'shared-both-390');
+
+    // Got it takes the wish off the shared list with the next sync.
+    await page.click('#share-close');
+    await openTab(page, 'wishlist');
+    await page.locator('.wish', { hasText: 'OK Computer' }).getByRole('button', { name: 'Got it' }).click();
+    await page.click('#sync-button');
+    await page.click('#sync-now');
+    await page.waitForFunction(() => !document.querySelector('#sync-now').disabled);
+    await page.click('#sync-close');
+    await visit(link);
+    await guest.page.locator('#shared-list li').first().waitFor();
+    assert.deepEqual(await guest.page.locator('#shared-list .record-title').allInnerTexts(), ['Dummy']);
+
+    // A new link ends the old one, and stopping ends them all. Both ask first.
+    await page.click('#share-btn');
+    await page.click('#share-renew');
+    await page.click('#share-confirm');
+    await page.waitForFunction((old) => document.querySelector('#share-link').value !== old, link);
+    const second = await page.inputValue('#share-link');
+    await visit(link);
+    await guest.page.locator('#shared-status', { hasText: "This link doesn't work" }).waitFor();
+    await shot(guest.page, 'shared-gone-390');
+    await page.click('#share-stop');
+    await page.click('#share-cancel');
+    assert.equal(fake.shares.size, 1);
+    await page.click('#share-stop');
+    await shot(page, 'share-confirm-390');
+    await page.click('#share-confirm');
+    await page.locator('#share-make').waitFor();
+    assert.equal(fake.shares.size, 0);
+    await visit(second);
+    await guest.page.locator('#shared-status', { hasText: "This link doesn't work" }).waitFor();
+
+    assert.deepEqual([...mine.errors, ...guest.errors], []);
+    await mine.context.close();
+    await guest.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Share says what is missing: signing in, access, the new rules, or a connection', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const fake = fakeSyncService();
+    fake.oldRules = true;
+    const { context, page, errors } = await openApp(browser, { setup: fake.install(), viewport: { width: 1100, height: 900 }, colorScheme: 'dark' });
+    await page.click('#share-btn');
+    assert.match(await text(page, '#share-text'), /Sign in to make a private link/);
+    await page.click('#share-connect');
+    await page.locator('#share-text', { hasText: 'Sharing needs new access rules' }).waitFor();
+    assert.equal(await page.locator('#sync-button').getAttribute('data-tone'), 'ok', 'sync works as before');
+    fake.oldRules = false;
+    await page.click('#share-connect');
+    await page.locator('#share-make').waitFor();
+    fake.fail = 'unavailable';
+    await page.click('#share-make');
+    await page.locator('#share-problem', { hasText: "Couldn't reach the sync service" }).waitFor();
+    fake.fail = null;
+    await page.click('#share-make');
+    await page.locator('#share-link-row').waitFor();
+    assert.equal(await page.locator('#share-problem').isVisible(), false);
+    await shot(page, 'share-on-1100-dark');
+    fake.fail = 'unavailable';
+    await page.click('#share-open');
+    await page.locator('#shared-retry').waitFor();
+    assert.match(await text(page, '#shared-status'), /Couldn't load this list/);
+    fake.fail = null;
+    await page.click('#shared-retry');
+    await page.locator('#shared-lists').waitFor();
+    assert.equal(await text(page, '#shared-heading'), 'Shared wishlist');
+    assert.match(await text(page, '#shared-summary'), /^Nothing here yet/);
+    await shot(page, 'shared-empty-1100-dark');
+    assert.deepEqual(errors, []);
+    await context.close();
+
+    const guest = await openApp(browser, { setup: fake.install(ANA, { signedIn: true }) });
+    await guest.page.click('#share-btn');
+    await guest.page.locator('#share-text', { hasText: "this site's owner" }).waitFor();
+    await guest.page.click('#share-connect');
+    await guest.page.locator('#sync-request').waitFor();
+    assert.equal(await guest.page.locator('#share-dialog').isVisible(), false);
+    await guest.context.close();
+
+    const off = await openApp(browser);
+    if (!syncConfigFilledIn) assert.equal(await off.page.locator('#share-btn').isVisible(), false, 'no Share until sync is set up');
+    await off.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('the sync button fits the header on a phone and on a desktop, in light and dark mode', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
@@ -2385,6 +2580,293 @@ test('Add it by hand puts a record on the wishlist', { skip: !chromium && 'playw
     await page.locator('#collection-list .wish', { hasText: 'Tago Mago' }).getByRole('button', { name: 'Got it' }).click();
     await toastSays(page, 'Added Tago Mago');
     assert.deepEqual((await savedList(page, 'records')).map(facts), [['Can', 'Tago Mago', 1971, 'Double LP', 'Original sleeve']]);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// A picture like one off a phone: bigger than a cover, taller than wide and full of detail, with a green
+// band above and below the square in its middle that the app should cut off.
+const sleevePhoto = async (page, color) => Buffer.from(await page.evaluate((fill) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1500;
+  canvas.height = 2000;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#00ff00';
+  ctx.fillRect(0, 0, 1500, 2000);
+  ctx.fillStyle = fill;
+  ctx.fillRect(0, 250, 1500, 1500);
+  for (let i = 0; i < 3000; i++) {
+    ctx.fillStyle = `hsl(${(i * 47) % 60} 80% ${30 + (i % 50)}% / 0.35)`;
+    ctx.beginPath();
+    ctx.arc((i * 7919) % 1500, 950 + ((i * 104729) % 740), 12 + (i % 40), 0, 7);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#fff4e0';
+  ctx.font = '700 190px sans-serif';
+  ctx.fillText('THE LOCALS', 110, 560);
+  ctx.font = '400 110px sans-serif';
+  ctx.fillText('Garage Demo', 110, 730);
+  return canvas.toDataURL('image/png').split(',')[1];
+}, color), 'base64');
+const picture = (name, buffer) => ({ name, mimeType: 'image/png', buffer });
+
+test('a record added by hand takes a cover, a genre and pressing details of your own', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, coverCalls } = await openApp(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+    await openTab(page, 'add');
+    await page.click('#manual-add > summary');
+    const form = page.locator('#manual-form');
+    const field = (name) => form.locator(`[name=${name}]`);
+    const detail = (name) => form.locator(`[data-field=${name}]`);
+    await field('artist').fill('The Locals');
+    await field('title').fill('Garage Demo');
+    await field('year').fill('1984');
+    await field('genre').fill('surf rock');
+    assert.equal(await detail('note').isVisible(), false, 'pressing details stay folded away until asked for');
+
+    // A file that isn't a picture says so, and a real one shows at once
+    await page.setInputFiles('#manual-cover-file', picture('notes.png', Buffer.from('not a picture')));
+    await page.locator('#manual-cover-status', { hasText: "can't open that file" }).waitFor();
+    assert.equal(await page.locator('#manual-cover img').count(), 0);
+    await page.setInputFiles('#manual-cover-file', picture('front.png', await sleevePhoto(page, '#b3261e')));
+    await page.locator('#manual-cover img.shown').waitFor();
+    assert.equal(await page.locator('#manual-cover-status').isVisible(), false);
+    assert.equal(await text(page, '#manual-cover-add'), 'Change cover');
+
+    await page.click('#manual-pressing summary');
+    // A year the browser refuses opens the details again to show which box is wrong
+    await detail('year').fill('84');
+    await page.click('#manual-pressing summary');
+    await page.click('#manual-submit');
+    await detail('year').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('alexandria.records.v1')), null);
+    await detail('year').fill('1985');
+    await detail('note').fill('Blue marbled');
+    await detail('country').fill('US');
+    await detail('label').fill('Garage Tapes');
+    await detail('catalog').fill('GT 001');
+    await shot(page, 'own-cover-add-form');
+    await page.click('#manual-submit');
+    await toastSays(page, 'Added Garage Demo');
+
+    const [saved] = await savedList(page, 'records');
+    assert.deepEqual([saved.year, saved.genre], [1984, 'surf rock']);
+    assert.deepEqual(saved.ownPressing, { year: '1985', country: 'US', label: 'Garage Tapes', catalog: 'GT 001', note: 'Blue marbled' });
+    assert.ok(saved.ownCover.length > 5000 && saved.ownCover.length <= 40000, `${saved.ownCover.length} characters`);
+    const kept = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return { size: [img.naturalWidth, img.naturalHeight], corner: [...ctx.getImageData(3, 3, 1, 1).data] };
+    }, saved.ownCover);
+    assert.equal(kept.size[0], kept.size[1], 'square');
+    assert.ok(kept.size[0] >= 300);
+    assert.ok(kept.corner[0] > 150 && kept.corner[1] < 80, `the green band is cut off: ${kept.corner}`);
+
+    // The form is empty again for the next one
+    assert.equal(await page.locator('#manual-cover img').count(), 0);
+    assert.equal(await text(page, '#manual-cover-add'), 'Add a cover');
+    assert.equal(await detail('note').isVisible(), false);
+
+    // The collection, the record's page and Random show the cover
+    await openTab(page, 'collection');
+    const tile = page.locator('#collection-list .tile', { hasText: 'Garage Demo' });
+    await tile.locator('img.shown[src^="data:image/jpeg"]').waitFor();
+    await shot(page, 'own-cover-collection');
+    await tile.click();
+    await page.locator('#record-page .art-sleeve img.shown[src^="data:image/jpeg"]').waitFor();
+    const facts = await page.locator('.record-pressing .fact').allInnerTexts();
+    assert.deepEqual(facts.map((fact) => fact.split(/\n+/)), [['Released', '1985 · United States'], ['Label', 'Garage Tapes'], ['Catalog no.', 'GT 001'], ['Vinyl', 'Blue marbled']]);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('alexandria.records.v1'))[0].coverColor);
+    await shot(page, 'own-cover-record-page');
+    await openTab(page, 'random');
+    await page.click('#spin-btn');
+    await page.locator(`${PICKED} img.shown[src^="data:image/jpeg"]`).waitFor();
+    await shot(page, 'own-cover-random');
+
+    assert.deepEqual(coverCalls, [], 'nothing about it was asked of the Cover Art Archive');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the edit screen swaps an album\'s cover for your own and back, and takes pressing details', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+    await seedShelf(page, [{ id: 'bleachers', artist: 'Bleachers', title: 'Bleachers', year: 2024, releaseGroupId: 'rg-bleachers', artistId: 'a-bleachers' }]);
+    const tile = page.locator('#collection-list .tile', { hasText: 'Bleachers' });
+    const own = '#edit-cover img[src^="data:image/jpeg"]';
+    const save = () => page.click('#edit-dialog button[value=save]');
+    await editFromList(page, tile);
+    await page.setInputFiles('#edit-cover-file', picture('front.png', await sleevePhoto(page, '#1f5fbf')));
+    await page.locator(own).waitFor();
+
+    // Cancel keeps nothing
+    await page.click('#edit-cancel');
+    assert.equal((await savedRecord(page, 'bleachers')).ownCover, undefined);
+    await page.click('#record-edit');
+    await page.locator('#edit-cover img[src*="rg-bleachers"]').waitFor();
+
+    // A pressing with a cover of its own doesn't take over from yours, or offer the choice
+    await page.setInputFiles('#edit-cover-file', picture('front.png', await sleevePhoto(page, '#1f5fbf')));
+    await page.locator(own).waitFor();
+    await page.click('#edit-pressing-btn');
+    await page.locator('.pressing-row', { hasText: 'DH04' }).getByRole('button', { name: 'This one' }).click();
+    await page.locator('#edit-pressing-summary', { hasText: 'Dirty Hit' }).waitFor();
+    assert.equal(await page.locator('#edit-cover-choice').isVisible(), false);
+    assert.equal(await page.locator(own).count(), 1);
+    await page.click('#edit-own-pressing summary');
+    await page.fill('#edit-own-pressing [data-field=note]', 'Pink');
+    assert.equal(await page.inputValue('#vinyl-hex'), '#f08bb4', 'the disc follows the color as you type it');
+    await shot(page, 'own-cover-edit');
+    await save();
+    await page.locator('#record-page .art-sleeve img[src^="data:image/jpeg"]').first().waitFor();
+    assert.deepEqual((await savedRecord(page, 'bleachers')).ownPressing, { note: 'Pink' });
+    await page.locator('.record-pressing .fact', { hasText: 'Pink' }).waitFor();
+
+    // Removing it brings the pressing's cover back
+    await page.click('#record-edit');
+    assert.equal(await page.locator('#edit-own-pressing').getAttribute('open'), '');
+    await page.click('#edit-cover-remove');
+    await page.locator('#edit-cover img[src*="/release/rel-bl-alt/777-"]').waitFor();
+    assert.equal(await page.locator('#edit-cover-choice').isVisible(), true);
+    await page.fill('#edit-own-pressing [data-field=note]', '');
+    await save();
+    await page.locator('#record-page .art-sleeve img[src*="/release/rel-bl-alt/777-"]').first().waitFor();
+    const saved = await savedRecord(page, 'bleachers');
+    assert.ok(!('ownCover' in saved) && !('ownPressing' in saved));
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// Serves the project as GitHub Pages does, with files the browser may keep for ten minutes, until
+// publish() puts a new version live, whose js/app.js marks the page.
+async function liveSite() {
+  let version = 1;
+  const site = http.createServer((req, res) => {
+    const name = new URL(req.url, 'http://localhost').pathname;
+    fs.readFile(path.join(ROOT, name), (err, body) => {
+      if (err) return res.writeHead(404).end();
+      const etag = `"${name === '/js/app.js' ? version : 1}"`;
+      const headers = { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'cache-control': 'max-age=600', etag };
+      if (req.headers['if-none-match'] === etag) return res.writeHead(304, headers).end();
+      res.writeHead(200, headers);
+      return res.end(name === '/js/app.js' ? `document.documentElement.dataset.version = ${version};\n${body}` : body);
+    });
+  });
+  await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
+  return { url: `http://127.0.0.1:${site.address().port}/index.html`, publish: () => ++version, close: () => site.close() };
+}
+
+test('an open page moves to a new version by itself, and waits for an edit to be finished', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  const site = await liveSite();
+  try {
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 500 } });
+    await page.clock.install();
+    await page.goto(site.url);
+    await seedShelf(page, Array.from({ length: 30 }, (_, i) => ({ id: `r${i}`, artist: `Artist ${i}`, title: `Album ${i}` })));
+    const version = () => page.evaluate(() => Number(document.documentElement.dataset.version));
+    const runs = (n) => page.waitForFunction((v) => Number(document.documentElement.dataset.version) === v, n);
+    const quiet = async () => {
+      // In steps, so the files a check asks for arrive in between.
+      for (let i = 0; i < 8; i++) {
+        await page.clock.runFor(2500);
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+    };
+    const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await version(), 1);
+    await page.waitForLoadState('networkidle');
+
+    // Nothing in progress: it reloads, back at the same spot. The old files were still in the browser's cache.
+    await page.evaluate(() => window.scrollTo(0, 300));
+    site.publish();
+    await quiet();
+    await runs(2);
+    await page.waitForFunction(() => window.scrollY === 300);
+    await page.waitForLoadState('networkidle');
+    await quiet();
+    assert.equal(await version(), 2);
+
+    // An edit in progress waits, and is still there to save
+    await page.locator('#collection-list .tile').first().click();
+    await page.click('#record-edit');
+    await page.fill('#edit-form [name=notes]', 'First press');
+    site.publish();
+    await page.clock.runFor(61000);
+    await comeBack();
+    await quiet();
+    assert.equal(await version(), 2);
+    assert.equal(await page.inputValue('#edit-form [name=notes]'), 'First press');
+    await page.click('#edit-dialog button[value=save]');
+    await quiet();
+    await runs(3);
+    assert.ok((await savedList(page, 'records')).some((record) => record.notes === 'First press'));
+    assert.match(page.url(), /#record\//, 'on the same screen');
+    await page.waitForLoadState('networkidle');
+
+    // A record half typed on Add waits too
+    await openTab(page, 'add');
+    await page.click('#manual-add > summary');
+    await page.fill('#manual-form [name=title]', 'Half ty');
+    site.publish();
+    await page.clock.runFor(61000);
+    await comeBack();
+    await page.locator('#toast.show', { hasText: 'A new version is ready' }).getByRole('button', { name: 'Reload' }).waitFor();
+    await quiet();
+    assert.equal(await version(), 3);
+    assert.equal(await page.inputValue('#manual-form [name=title]'), 'Half ty');
+    site.publish();
+    await page.fill('#manual-form [name=title]', '');
+    await quiet();
+    await runs(5);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    site.close();
+    await browser.close();
+  }
+});
+
+test("a version with only small fixes is in the list, but the app doesn't ask about it", { skip: !chromium && 'playwright is not installed' }, async () => {
+  const { LATEST } = require('../js/changelog.js');
+  const small = LATEST.replace(/\d+$/, (last) => Number(last) + 1);
+  const browser = await chromium.launch();
+  try {
+    const setup = async (context) => {
+      await withCollection(bothMedia)(context);
+      const file = fs.readFileSync(path.join(ROOT, 'js/changelog.js'), 'utf8');
+      const release = { version: small, date: '2027-01-01', changes: [{ kind: 'fixed', name: 'Small bug fix' }] };
+      await context.route('**/js/changelog.js', (route) => route.fulfill({
+        contentType: 'text/javascript', body: file.replace('const RELEASES = [', (start) => `${start}${JSON.stringify(release)},`),
+      }));
+    };
+    // The page has seen LATEST, so only the small one is unseen
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup });
+    await page.locator('#collection-list .tile').first().waitFor();
+    assert.equal(await page.isVisible('#news-dialog'), false);
+    await page.click('.news-link a');
+    const first = page.locator('.news-release').first();
+    await first.waitFor();
+    assert.match(await first.innerText(), new RegExp(`Version ${small}\\s+New to you\\s+Jan 1, 2027\\s+Fixed\\s+Small bug fix$`));
+    assert.equal(await page.locator('.news-unseen').count(), 1);
+    await shot(page, 'news-03-small');
     assert.deepEqual(errors, []);
     await context.close();
   } finally {
@@ -2893,7 +3375,7 @@ test('a record\'s page opens from the collection, Random and the wishlist, and B
 
     // Random: Details beside Pick another, which keeps its pick
     await openTab(page, 'random');
-    assert.equal(await page.locator('#random-details').isVisible(), false, 'nothing picked yet');
+    assert.equal(await page.locator('#random-details').isDisabled(), true, 'nothing picked yet');
     await page.selectOption('#random-artist', { label: 'Fleetwood Mac' });
     await page.click('#spin-btn');
     await page.click('#random-details');
@@ -2909,7 +3391,8 @@ test('a record\'s page opens from the collection, Random and the wishlist, and B
     await page.goBack();
     await page.waitForFunction(() => location.hash === '#random');
     assert.equal(await text(page, '.pick-title'), 'Rumours', 'the same pick');
-    assert.equal(await page.locator('#random-details').isVisible(), true);
+    assert.equal(await text(page, `${WORDS} .big-title`), 'Rumours', 'on the record too');
+    assert.equal(await page.locator('#random-details').isEnabled(), true);
 
     // Wishlist: tapping the cover or title opens the page. Only the album is known, so the app browses its
     // releases and shows the earliest vinyl one's tracklist.
@@ -3198,6 +3681,47 @@ test('the colored pressing finder lists only albums with colored pressings, and 
   }
 });
 
+test('the colored pressing finder checks albums only while its page is open', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls } = await openApp(browser);
+    await seedShelf(page, ['rg-okc', 'rg-dummy', 'rg-bleachers'].map((releaseGroupId, i) => ({ id: `r${i}`, artist: `Artist ${i}`, title: `Album ${i}`, releaseGroupId })));
+    const browses = () => mbCalls.map((url) => url.searchParams.get('release-group')).filter(Boolean);
+    // Holds the first check's answer until the page has been left.
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    const isCheck = (url) => url.hostname === 'musicbrainz.org' && url.searchParams.has('release-group');
+    const asked = page.waitForRequest((request) => isCheck(new URL(request.url())));
+    await page.route(isCheck, async (route) => {
+      await held;
+      await route.fallback();
+    });
+
+    await page.click('#colors-btn');
+    await asked;
+    await openTab(page, 'collection');
+    answer();
+    const checked = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((record) => record.colorCheck).length);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).some((record) => record.colorCheck));
+    await page.waitForTimeout(3500);
+    assert.equal(browses().length, 1, 'leaving stops it after the request it was on');
+    assert.equal(await checked(), 1, 'and that answer is kept');
+
+    // Opening the app again doesn't start it either
+    await page.reload();
+    await page.waitForTimeout(4500);
+    assert.equal(browses().length, 1);
+
+    await page.click('#colors-btn');
+    await page.locator('#colors-progress', { hasText: 'Checked all 3 albums.' }).waitFor();
+    assert.deepEqual(browses().sort(), ['rg-bleachers', 'rg-dummy', 'rg-okc'], 'coming back checks the rest, and nothing twice');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('a pressing with its own front cover shows it everywhere, and Use the album cover switches back', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
@@ -3219,7 +3743,7 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
 
     await tile.locator(`img.shown[src$="${ALBUM}500"]`).waitFor();
     await spin();
-    await page.locator(`#spin-sleeve img[src$="${ALBUM}1200"]`).waitFor();
+    await page.locator(`${PICKED} img[src$="${ALBUM}1200"]`).waitFor();
     await colorSettles(null);
     const albumColor = await coverColor();
 
@@ -3233,6 +3757,13 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
     await alt.scrollIntoViewIfNeeded();
     await alt.locator('.pressing-front img.shown[src$="/release/rel-bl-alt/front-250"]').waitFor();
     await page.locator('.pressing-row', { hasText: 'DH01' }).locator('.pressing-front img').waitFor({ state: 'detached' });
+
+    // Each row shows MusicBrainz's note once, and the filter finds its words
+    assert.deepEqual(await page.locator('.pressing-row').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll('.pressing-note')].map((note) => note.textContent))),
+      [[], ['Red'], ['shop exclusive red vinyl'], ['Dirty Hit alternative cover']]);
+    await page.fill('#pressing-filter', 'alternative');
+    assert.equal(await page.locator('.pressing-row').count(), 1);
+    await page.fill('#pressing-filter', '');
 
     // Choosing it shows its cover in the dialog, then everywhere once saved
     await alt.getByRole('button', { name: 'This one' }).click();
@@ -3250,11 +3781,11 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
     assert.ok(!(await sleeves('#collection-list .tile')).includes(ALBUM), 'the grid shows the pressing\'s cover only');
 
     await spin();
-    await page.locator(`#spin-sleeve img.shown[src$="${OWN}1200.jpg"]`).waitFor();
-    assert.ok(!(await sleeves('#spin-sleeve')).includes(ALBUM));
+    await page.locator(`${PICKED} img.shown[src$="${OWN}1200.jpg"]`).waitFor();
+    assert.ok(!(await sleeves(PICKED)).includes(ALBUM));
     await colorSettles(albumColor);
     const ownColor = await coverColor();
-    await page.waitForFunction((color) => document.querySelector('#view-random .random-card').style.getPropertyValue('--album') === color, ownColor);
+    await page.waitForFunction((color) => document.querySelector('.big-disc[data-pick="now"]').style.getPropertyValue('--album') === color, ownColor);
 
     await page.click('#random-details');
     await page.locator(`#record-page .art-sleeve img[src$="${OWN}1200.jpg"]`).waitFor();
@@ -3274,8 +3805,8 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
     await backToList(page);
     await tile.locator(`img.shown[src$="${ALBUM}500"]`).waitFor();
     await spin();
-    await page.locator(`#spin-sleeve img[src$="${ALBUM}1200"]`).waitFor();
-    assert.ok(!(await sleeves('#spin-sleeve')).includes(OWN));
+    await page.locator(`${PICKED} img[src$="${ALBUM}1200"]`).waitFor();
+    assert.ok(!(await sleeves(PICKED)).includes(OWN));
     await colorSettles(ownColor);
     assert.equal(await coverColor(), albumColor, 'the album cover\'s color again');
 
@@ -3288,7 +3819,7 @@ test('a pressing with its own front cover shows it everywhere, and Use the album
     }]);
     const seededAt = (await savedRecord(page, 'bleachers')).updatedAt;
     await spin();
-    await page.locator(`#spin-sleeve img.shown[src$="${OWN}1200.jpg"]`).waitFor();
+    await page.locator(`${PICKED} img.shown[src$="${OWN}1200.jpg"]`).waitFor();
     saved = await savedRecord(page, 'bleachers');
     assert.equal(saved.pressing.front, '777');
     assert.equal(saved.updatedAt, seededAt, 'not a change you made');
@@ -3968,64 +4499,43 @@ test('a CD\'s page and edit dialog talk about its edition, and have no vinyl col
   }
 });
 
-// Holds the opening still at `ms`, so it can be measured. The first call has to come before it ends.
-const holdCase = (page, ms) => page.evaluate((time) => {
-  window.held = window.held || document.querySelector('.cd').getAnimations({ subtree: true }).filter((animation) => !(animation instanceof CSSTransition));
-  for (const animation of window.held) {
-    animation.pause();
-    animation.currentTime = time;
-  }
-  return window.held.length;
-}, ms);
 const boxOf = (page, selector) => page.locator(`${selector}:visible`).first().evaluate((el) => {
   const { left, right, top, bottom, width } = el.getBoundingClientRect();
   return { left, right, top, bottom, width };
 });
 const oneCd = { records: [{ ...bothMedia.records[2], id: 'okc-cd', format: 'CD' }] };
 
-test('a CD on Random opens its case, lets the disc out and keeps it turning, inside the card at every width', { skip: !chromium && 'playwright is not installed' }, async () => {
+test('a CD on Random opens its small case in place, clear of the buttons, and its disc fills the screen', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
-    const { context, page, errors, coverCalls } = await openApp(browser, { viewport: { width: 360, height: 780 }, setup: withCollection(oneCd) });
-    await openTab(page, 'random');
+    const { context, page, errors } = await openApp(browser, { viewport: { width: 360, height: 780 }, setup: withCollection(oneCd) });
     for (const width of [360, 320, 1280]) {
       await page.setViewportSize({ width, height: 780 });
+      await page.goto(`${PAGE_URL}#random`);
+      await page.reload();
+      await page.waitForFunction(() => document.querySelectorAll('.big-disc').length === 2);
       await page.evaluate(() => {
-        window.held = null;
         document.querySelector('#spin-btn').click();
+        window.opening = document.querySelector('#pick-cover [data-pick="now"]').getAnimations({ subtree: true }).filter((animation) => !(animation instanceof CSSTransition));
+        for (const animation of window.opening) animation.pause();
       });
-      assert.ok(await holdCase(page, 0) > 0, 'it moves');
-      // Two on one part would leave the graphics thread, and stutter whenever the page is busy
-      assert.ok(await page.evaluate(() => new Set(window.held.map((animation) => animation.effect.target)).size === window.held.length), 'each part has one animation');
-      const [card, shut] = [await boxOf(page, '.random-card'), await boxOf(page, '.cd-tray')];
-      const inTray = await boxOf(page, '.cd-disc');
-      assert.ok(inTray.left > shut.left && inTray.right < shut.right, 'the disc starts in the case');
       let widest = 0;
-      for (let ms = 0; ms <= CD.LENGTH * 1000; ms += 50) {
-        await holdCase(page, ms);
-        for (const part of ['.cd-face', '.cd-face.inside', '.cd-disc', '.cd-tray']) {
-          const box = await boxOf(page, part);
-          assert.ok(box.left >= card.left && box.right <= card.right && box.top >= card.top, `${part} stays inside the card ${ms} ms in at ${width}px`);
-          if (part === '.cd-face') widest = Math.max(widest, (await boxOf(page, '.cd-tray')).left - box.left);
-        }
+      const [slot, button] = [await boxOf(page, '#pick-cover'), await boxOf(page, '#spin-btn')];
+      for (let ms = 600; ms <= 950; ms += 25) {
+        await page.evaluate((time) => window.opening.forEach((animation) => { animation.currentTime = time; }), ms);
+        const [lid, tray] = [await boxOf(page, `${PICKED} .cd-face`), await boxOf(page, `${PICKED} .cd-tray`)];
+        if (ms >= 800) assert.ok(lid.left >= slot.left - 6, `the lid stays in its place ${ms} ms in at ${width}px`);
+        assert.ok(tray.left < slot.left + 130 && button.left > slot.right, 'and off the buttons');
+        widest = Math.max(widest, tray.width - lid.width);
       }
-      assert.ok(widest > shut.width * 0.4, `the lid swings open, ${Math.round(widest)}px past the tray`);
-      const [disc, tray] = [await boxOf(page, '.cd-disc'), await boxOf(page, '.cd-tray')];
-      assert.ok(disc.right > tray.right + disc.width * 0.3, 'the disc ends beside the case');
+      assert.ok(widest > slot.width * 0.6, `the lid opens, by ${Math.round(widest)}px`);
     }
-    // No photo of this disc, so it's plain silver, and the cover is only on the front
-    assert.equal(await page.locator('.cd-print img').count(), 0);
-    assert.deepEqual(coverCalls.filter((url) => url.endsWith('front-500')).length, 1);
-    // Left to run, the disc still turns once the case is shut
-    await page.evaluate(() => document.querySelector('#spin-btn').click());
-    const turn = () => page.locator('.cd-turn .cd-print').evaluate((el) => getComputedStyle(el).transform);
-    await page.waitForTimeout(CD.LENGTH * 1000 + 200);
-    const before = await turn();
-    await page.waitForTimeout(150);
-    assert.notEqual(await turn(), before);
-    assert.ok(await page.locator('#spin-sleeve').isHidden() && await page.locator('#spin-disc').isHidden());
-    await shot(page, 'cd-06-random');
     // Made a record from its page, the pick gets a sleeve when you come back
+    await page.waitForTimeout(100);
+    await page.reload();
+    await page.click('#spin-btn');
+    assert.equal(await page.locator(`${PICKED} .cd-tray`).count(), 1);
+    await shot(page, 'cd-06-random');
     await page.click('#random-details');
     await page.click('#record-edit');
     await page.selectOption('#edit-form [name=format]', 'LP');
@@ -4033,9 +4543,514 @@ test('a CD on Random opens its case, lets the disc out and keeps it turning, ins
     await page.locator('.record-pressing h2', { hasText: 'Your pressing' }).waitFor();
     assert.equal(await page.locator('#record-art .cd').count(), 0);
     await page.goBack();
-    await page.locator('#spin-sleeve').waitFor();
-    assert.ok(await page.locator('#spin-case').isHidden());
+    await page.locator(`${PICKED} .pick-sleeve`).waitFor();
+    assert.equal(await page.locator(`${PICKED} .cd-tray`).count(), 0);
     assert.equal(await text(page, '.pick-title'), 'OK Computer');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// ---------- Swiping on Random ----------
+
+const shelfOf = (...titles) => ({
+  records: titles.map((title, i) => ({
+    id: `s${i}`, artist: `Artist ${i}`, title, year: 1990 + i, format: title.startsWith('CD') ? 'CD' : 'LP', notes: '',
+    addedAt: new Date(2024, 0, i + 1).toISOString(), updatedAt: new Date(2024, 0, i + 1).toISOString(),
+  })),
+});
+const picked = (page) => page.evaluate(() => (document.querySelector('.pick-title') || {}).textContent || null);
+// Settled: one record showing, and the next one drawn and waiting, or with 1 none, when there's no other.
+const atRest = (page, discs = 2) => page.waitForFunction((n) => {
+  const all = [...document.querySelectorAll('.big-disc')];
+  const count = (pick) => all.filter((disc) => disc.dataset.pick === pick).length;
+  return count('now') === 1 && count('next') === n - 1 && !count('old') && all.filter((disc) => disc.classList.contains('waiting')).length === all.length - 1
+    && !document.querySelector('.pick-area.dragging') && document.querySelector('.big-disc[data-pick="now"]').getAnimations().length === 0;
+}, discs);
+const discX = (page, which = '[data-pick="now"]') => page.locator(`.big-disc${which}`).evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e);
+// A finger on the screen: moves it through `points`, `every` ms apart, and lifts it after `rest` ms.
+async function finger(page) {
+  const session = await page.context().newCDPSession(page);
+  const send = (type, points) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  return {
+    down: (x, y) => send('touchStart', [{ x, y }]),
+    async move(from, to, { steps = 10, every = 16 } = {}) {
+      for (let i = 1; i <= steps; i++) {
+        await send('touchMove', [{ x: from[0] + ((to[0] - from[0]) * i) / steps, y: from[1] + ((to[1] - from[1]) * i) / steps }]);
+        await page.waitForTimeout(every);
+      }
+    },
+    second: (...points) => send('touchStart', points.map(([x, y], id) => ({ x, y, id }))),
+    up: () => send('touchEnd', []),
+    async swipe(from, to, { rest = 0, ...how } = {}) {
+      await send('touchStart', [{ x: from[0], y: from[1] }]);
+      await this.move(from, to, how);
+      if (rest) await page.waitForTimeout(rest);
+      await send('touchEnd', []);
+    },
+  };
+}
+const TOUCH_PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+async function openRandom(browser, shelf, options = TOUCH_PHONE) {
+  const app = await openApp(browser, { ...options, setup: withCollection(shelf) });
+  await openTab(app.page, 'random');
+  await atRest(app.page, shelf.records.length ? 2 : 1);
+  return app;
+}
+
+test('on Random a swipe left picks another, a short drag rolls back, and a flick is enough', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'));
+    const touch = await finger(page);
+    await page.click('#spin-btn');
+    await atRest(page);
+    let last = await picked(page);
+    const buttons = await page.evaluate(() => ['.pick-box', '#spin-btn', '#random-details'].map((q) => document.querySelector(q).getBoundingClientRect().toJSON()));
+
+    // The record follows the finger, with the next one coming in behind it, before anything is picked
+    for (const y of [600, 640]) {
+      const from = [275, y];
+      await touch.down(...from);
+      await touch.move(from, [from[0] - 130, y + 4]);
+      await page.waitForTimeout(100);
+      const x = await discX(page);
+      assert.ok(x < -110 && x >= -130, `the record is ${x}px along`);
+      const next = page.locator('.big-disc[data-pick="next"]');
+      const box = await next.boundingBox();
+      assert.ok(box.x < 390 - 100, 'the next one shows at the other side');
+      assert.equal(await picked(page), last, 'nothing is picked yet');
+      await touch.up();
+      await page.waitForFunction((was) => document.querySelector('.pick-title').textContent !== was, last);
+      last = await picked(page);
+      await atRest(page);
+      assert.equal(await discX(page), 0);
+      assert.equal(await text(page, `${WORDS} .big-title`), last, 'the record says what was picked');
+    }
+
+    // Let go early, slowly: it rolls back, and the same record stays next
+    const nextTitle = () => page.locator('.big-words[data-pick="next"] .big-title').textContent();
+    const waiting = await nextTitle();
+    await touch.swipe([250, 600], [190, 600], { rest: 120 });
+    await atRest(page);
+    assert.equal(await picked(page), last);
+    assert.equal(await nextTitle(), waiting);
+
+    // As short, but quick
+    await touch.swipe([250, 600], [180, 600], { steps: 4, every: 8 });
+    await page.waitForFunction((title) => document.querySelector('.pick-title').textContent === title, waiting);
+    await atRest(page);
+
+    // Up and down belongs to the page, and so do the screen's edges
+    last = await picked(page);
+    await touch.swipe([200, 700], [215, 450]);
+    await touch.swipe([10, 600], [200, 600]);
+    await touch.swipe([380, 600], [150, 600]);
+    await page.waitForTimeout(150);
+    assert.equal(await picked(page), last);
+    assert.equal(await discX(page), 0);
+    // The box isn't part of it
+    await touch.swipe([300, 215], [100, 215]);
+    await page.waitForTimeout(150);
+    assert.equal(await picked(page), last);
+
+    // A second finger is a pinch: it lets go of the record
+    await touch.down(250, 600);
+    await touch.move([250, 600], [150, 600]);
+    await touch.second([150, 600], [300, 500]);
+    await touch.up();
+    await atRest(page);
+    assert.equal(await picked(page), last);
+
+    // Many quick swipes, each before the last one has landed
+    const seen = [last];
+    for (let i = 0; i < 6; i++) {
+      await touch.swipe([300, 600], [160, 600], { steps: 3, every: 10 });
+      seen.push(await picked(page));
+      assert.ok(await page.locator('.big-disc').count() <= 3, 'nothing stacks up');
+    }
+    await atRest(page);
+    for (let i = 1; i < seen.length; i++) assert.ok(!seen.slice(Math.max(0, i - 5), i).includes(seen[i]), `no repeats: ${seen}`);
+    assert.equal(await text(page, `${WORDS} .big-title`), await picked(page));
+    assert.equal(await page.locator('.pick-art').count(), 3, 'the pick, the next one and the one before');
+    assert.deepEqual(await page.evaluate(() => ['.pick-box', '#spin-btn', '#random-details'].map((q) => document.querySelector(q).getBoundingClientRect().toJSON())), buttons, 'the box and its buttons never moved');
+    assert.equal(await page.evaluate(() => location.hash), '#random', 'and none of it was a tap');
+    await shot(page, '05c-random-swiped');
+
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('on a short screen, dragging up on Random\'s record scrolls the page', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'Two', 'Three'), { ...TOUCH_PHONE, viewport: { width: 568, height: 320 } });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 100));
+    await page.evaluate(() => document.querySelector('#pick-area').scrollIntoView());
+    const before = await page.evaluate(() => scrollY);
+    const touch = await finger(page);
+    await touch.swipe([280, 180], [290, 250], { steps: 14 });
+    await page.waitForFunction((y) => scrollY < y - 30, before);
+    assert.equal(await picked(page), null, 'and picks nothing');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('on a PC you can drag Random\'s record, or press the arrow keys', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'), { viewport: { width: 1280, height: 860 } });
+    const cursor = () => page.locator('#pick-area').evaluate((el) => getComputedStyle(el).cursor);
+    assert.equal(await cursor(), 'grab');
+    const pull = async (from, to) => {
+      await page.mouse.move(from, 700);
+      await page.mouse.down();
+      await page.mouse.move((from + to) / 2, 702, { steps: 5 });
+      await page.mouse.move(to, 704, { steps: 5 });
+      await page.waitForTimeout(120);
+    };
+    await pull(800, 500);
+    assert.equal(await cursor(), 'grabbing');
+    assert.ok(await discX(page) < -250);
+    assert.equal(await picked(page), null);
+    await page.mouse.up();
+    await atRest(page);
+    let last = await picked(page);
+    assert.ok(last, 'the first pick');
+    // Let go over the button, it's a drag and not a click
+    await pull(700, 760);
+    await page.locator('#spin-btn').hover();
+    await page.mouse.move(705, 220);
+    await page.mouse.up();
+    await atRest(page);
+    assert.equal(await picked(page), last, 'a short drag rolls back');
+
+    // Left picks another, and right goes back. Then left is the one you came from.
+    const picks = [last];
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowLeft']) {
+      await page.locator('#spin-btn').focus();
+      await page.keyboard.press(key);
+      const now = await picked(page);
+      assert.notEqual(now, last, key);
+      last = now;
+      picks.push(now);
+      // It rolls the way the key points
+      await page.waitForTimeout(500);
+      const x = await discX(page, '[data-pick="old"]');
+      assert.ok(key === 'ArrowLeft' ? x < 0 : x > 0, `${key} rolls to ${x}`);
+      await atRest(page);
+    }
+    assert.equal(picks[2], picks[0]);
+    assert.equal(picks[3], picks[1]);
+    // The menus keep their own keys, and so does every other page
+    await page.locator('#random-artist').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await picked(page), last);
+    await openTab(page, 'collection');
+    await page.keyboard.press('ArrowRight');
+    await openTab(page, 'random');
+    assert.equal(await picked(page), last);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Random\'s next record is chosen again when the filters, the switch or that record change', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'Two', 'CD Three', 'CD Four'));
+    const touch = await finger(page);
+    const next = () => page.locator('.big-words[data-pick="next"] .big-title').textContent();
+    // Each filter's record is the one that comes in, and only the last one counts as picked
+    for (const i of [0, 1, 2, 3]) {
+      await page.selectOption('#random-artist', { label: `Artist ${i}` });
+      await page.waitForFunction((title) => (document.querySelector('.big-words[data-pick="next"] .big-title') || {}).textContent === title, ['One', 'Two', 'CD Three', 'CD Four'][i]);
+      assert.equal(await picked(page), null);
+    }
+    await touch.swipe([300, 600], [120, 600]);
+    await atRest(page, 1);
+    assert.equal(await picked(page), 'CD Four');
+
+    // The only one that matches: it gives a little, says why, and stays
+    await touch.down(300, 600);
+    await touch.move([300, 600], [80, 600]);
+    await page.waitForTimeout(80);
+    const x = await discX(page);
+    assert.ok(x < -10 && x > -50, `it gives ${x}px`);
+    await touch.up();
+    await page.locator('#random-status', { hasText: "That's the only CD that matches." }).waitFor();
+    await atRest(page, 1);
+    assert.equal(await picked(page), 'CD Four');
+    assert.equal(await discX(page), 0);
+    await page.click('#spin-btn');
+    await atRest(page, 1);
+    assert.equal(await picked(page), 'CD Four');
+
+    // CD to vinyl and back, with the switch
+    await page.selectOption('#random-artist', '');
+    assert.equal(await page.locator('#random-status').isHidden(), true);
+    await pickMedium(page, 'CD');
+    await atRest(page);
+    assert.equal(await next(), 'CD Three');
+    await touch.swipe([300, 600], [120, 600]);
+    await atRest(page);
+    assert.equal(await picked(page), 'CD Three');
+    assert.equal(await page.locator('.big-disc[data-pick="now"]').getAttribute('data-medium'), 'cd');
+    await pickMedium(page, 'Vinyl');
+    await atRest(page);
+    assert.equal(await picked(page), null, 'the switch leaves the pick out');
+    await touch.swipe([290, 600], [100, 600]);
+    await atRest(page);
+    assert.equal(await page.locator('.big-disc[data-pick="now"]').getAttribute('data-medium'), 'vinyl');
+    await pickMedium(page, 'All');
+    await atRest(page);
+    const vinyl = await picked(page);
+    await page.selectOption('#random-format', 'CD');
+    await touch.swipe([290, 600], [100, 600]);
+    await atRest(page);
+    assert.match(await picked(page), /^CD/, `from ${vinyl} to a CD`);
+    assert.equal(await page.locator(`${PICKED} .cd-tray`).count(), 1);
+
+    // The next record deleted on another tab while a finger holds it: nothing is picked
+    const [last, gone] = [await picked(page), await next()];
+    await touch.down(300, 600);
+    await touch.move([300, 600], [150, 600]);
+    await page.evaluate((title) => {
+      const left = JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((r) => !r.title.startsWith(title));
+      localStorage.setItem('alexandria.records.v1', JSON.stringify(left));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'alexandria.records.v1' }));
+    }, gone);
+    await touch.up();
+    await atRest(page, 1);
+    assert.equal(await picked(page), last);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('swiping right on Random goes back through the last three, and left comes forward again', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'Two', 'Three', 'Four', 'Five', 'Six', 'CD Seven', 'CD Eight'));
+    const touch = await finger(page);
+    const left = () => touch.swipe([300, 600], [120, 600]);
+    const right = () => touch.swipe([90, 600], [270, 600]);
+    // Both sides are drawn and waiting, or only the ones named.
+    const drawn = (...sides) => page.waitForFunction((want) => ['next', 'back'].every((side) => document.querySelectorAll(`.big-disc.waiting[data-pick="${side}"]`).length === Number(want.includes(side))), sides);
+    const go = async (swipe) => {
+      await swipe();
+      await atRest(page);
+      assert.equal(await text(page, `${WORDS} .big-title`), await picked(page));
+      return picked(page);
+    };
+    // Nothing before the first pick, or before the blank page: it gives a little and rolls back
+    const nothingBack = async () => {
+      const last = await picked(page);
+      await drawn('next');
+      await touch.down(90, 600);
+      await touch.move([90, 600], [300, 600]);
+      await page.waitForTimeout(80);
+      const x = await discX(page);
+      assert.ok(x > 10 && x < 50, `it gives ${x}px`);
+      await touch.up();
+      await atRest(page);
+      assert.equal(await discX(page), 0);
+      assert.equal(await picked(page), last);
+      assert.equal(await page.locator('#random-status').isHidden(), true);
+    };
+    await nothingBack();
+    const picks = [await go(left)];
+    await nothingBack();
+    for (let i = 0; i < 4; i++) picks.push(await go(left));
+
+    // One drag can show both sides: the one before on the left, then the next one on the right
+    await drawn('next', 'back');
+    const coming = (side) => page.locator(`.big-disc[data-pick="${side}"]:not(.waiting)`).count();
+    await touch.down(195, 600);
+    await touch.move([195, 600], [320, 600]);
+    await page.waitForTimeout(80);
+    assert.deepEqual([await coming('back'), await coming('next')], [1, 0]);
+    await touch.move([320, 600], [70, 600]);
+    await page.waitForTimeout(80);
+    assert.deepEqual([await coming('back'), await coming('next')], [0, 1]);
+    await touch.move([70, 600], [190, 600]);
+    await page.waitForTimeout(120);
+    await touch.up();
+    await atRest(page);
+    assert.equal(await picked(page), picks[4]);
+
+    // Three back and no more, and the same three forward, then a new one
+    for (const i of [3, 2, 1]) assert.equal(await go(right), picks[i]);
+    await nothingBack();
+    for (const i of [2, 3, 4]) assert.equal(await go(left), picks[i]);
+    picks.push(await go(left));
+    assert.ok(!picks.slice(0, 5).includes(picks[5]), `a new one: ${picks}`);
+
+    // Quick swipes, each before the last one has landed
+    for (const [swipe, i] of [[right, 4], [right, 3], [left, 4], [right, 3]]) {
+      await swipe();
+      assert.equal(await picked(page), picks[i]);
+    }
+    await atRest(page);
+
+    // The button picks a new one from there, and the ones ahead are gone
+    const last = await go(() => page.click('#spin-btn'));
+    assert.ok(!picks.slice(1).includes(last), `${last} is new after ${picks}`);
+    assert.equal(await go(right), picks[3]);
+    assert.equal(await go(left), last);
+
+    // Changing a filter does the same
+    await go(right);
+    await page.selectOption('#random-format', 'CD');
+    assert.match(await go(left), /^CD/);
+    assert.equal(await go(right), picks[3], 'the filters only choose new ones');
+
+    // Reloading the app forgets them
+    await page.reload();
+    await atRest(page);
+    await go(left);
+    await nothingBack();
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('going back on Random passes over records that are deleted or that the switch leaves out', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'CD Two', 'Three', 'Four', 'Five'));
+    // Picks these in order, with the artist filter
+    for (const i of [0, 1, 2, 3]) {
+      await page.selectOption('#random-artist', { label: `Artist ${i}` });
+      await page.click('#spin-btn');
+      await atRest(page, 1);
+    }
+    await page.selectOption('#random-artist', '');
+    await atRest(page);
+    const go = async (key, discs = 2) => {
+      await page.locator('#spin-btn').focus();
+      await page.keyboard.press(key);
+      await atRest(page, discs);
+      return picked(page);
+    };
+    assert.equal(await go('ArrowRight'), 'Three');
+    assert.equal(await go('ArrowLeft'), 'Four');
+    await page.evaluate(() => {
+      const kept = JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((r) => r.title !== 'Three');
+      localStorage.setItem('alexandria.records.v1', JSON.stringify(kept));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'alexandria.records.v1' }));
+    });
+    await page.waitForFunction(() => document.querySelector('.big-words[data-pick="back"] .big-title')?.textContent === 'CD Two');
+    assert.equal(await go('ArrowRight'), 'CD Two');
+    assert.equal(await page.locator(`${PICKED} .cd-tray`).count(), 1);
+    assert.equal(await go('ArrowLeft'), 'Four');
+    await pickMedium(page, 'Vinyl');
+    await atRest(page);
+    assert.equal(await go('ArrowRight'), 'One');
+    assert.equal(await go('ArrowLeft'), 'Four');
+    // The switch can hide the pick itself. Right then brings back the last one it still shows.
+    await pickMedium(page, 'CD');
+    await atRest(page);
+    assert.equal(await picked(page), null);
+    assert.equal(await go('ArrowRight', 1), 'CD Two');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the notes on Random\'s record show whole, with no slanted letter cut off at the end', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const shelf = { records: shelfOf('One').records.map((record) => ({ ...record, notes: 'Half off' })) };
+    const { context, page, errors } = await openRandom(browser, shelf, { ...TOUCH_PHONE, deviceScaleFactor: 3, reducedMotion: 'reduce' });
+    await page.click('#spin-btn');
+    await atRest(page, 1);
+    // The app's font isn't loaded here, so a stand-in that leans as far.
+    await page.addStyleTag({ content: '.big-notes { font-family: "DejaVu Sans", sans-serif; }' });
+    const notes = page.locator(`${WORDS} .big-notes`);
+    assert.equal(await notes.textContent(), 'Half off');
+    const { x, y, width, height } = await notes.boundingBox();
+    const clip = { x: x - 10, y, width: width + 20, height };
+    const before = await page.screenshot({ clip });
+    await notes.evaluate((el) => { el.style.overflow = 'visible'; });
+    assert.ok(before.equals(await page.screenshot({ clip })), 'letting the letters out of their box shows no more of them');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Random keeps its pick through Details, and says why when there is nothing to pick', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'Two', 'Three'));
+    const touch = await finger(page);
+    await touch.swipe([300, 600], [120, 600]);
+    const last = await picked(page);
+    // Straight to Details, while the record is still rolling
+    await page.click('#random-details');
+    await page.locator('#record-title').waitFor();
+    assert.equal(await text(page, '#record-title'), last);
+    await page.goBack();
+    await atRest(page);
+    assert.equal(await picked(page), last);
+    assert.equal(await text(page, `${WORDS} .big-title`), last);
+    await page.selectOption('#random-format', 'CD single').catch(() => {});
+    await page.selectOption('#random-format', '12" single').catch(() => page.selectOption('#random-format', { index: 2 }));
+    await atRest(page, 1);
+    await touch.swipe([300, 600], [120, 600]);
+    assert.equal(await text(page, '#random-status'), 'No records match those filters.');
+    assert.equal(await picked(page), last);
+
+    const empty = await openRandom(browser, { records: [] });
+    await (await finger(empty.page)).swipe([300, 600], [120, 600]);
+    assert.equal(await text(empty.page, '#random-status'), 'Add some records first, then come back for a pick.');
+    await empty.page.click('#spin-btn');
+    assert.equal(await picked(empty.page), null);
+    assert.deepEqual([...errors, ...empty.errors], []);
+    await context.close();
+    await empty.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('with reduced motion, Random\'s records crossfade and never move or turn', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors } = await openRandom(browser, shelfOf('One', 'CD Two', 'Three'), { ...TOUCH_PHONE, reducedMotion: 'reduce' });
+    const touch = await finger(page);
+    for (let i = 0; i < 3; i++) {
+      const last = await picked(page);
+      await touch.down(300, 600);
+      await touch.move([300, 600], [150, 600]);
+      await page.waitForTimeout(60);
+      assert.equal(await discX(page), 0, 'it stays under the finger');
+      await touch.up();
+      await page.waitForFunction((was) => (document.querySelector('.pick-title') || {}).textContent !== was && document.querySelector('.pick-title'), last);
+      const moving = await page.evaluate(() => [...new Set(document.getAnimations().filter((a) => !(a instanceof CSSTransition) && a.playState === 'running' && a.effect.target.closest('#view-random')).flatMap((a) => a.effect.getKeyframes().flatMap(Object.keys)))].filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)));
+      assert.ok(moving.every((key) => ['opacity', '--album'].includes(key)), `only fades: ${moving}`);
+      await atRest(page);
+    }
+    assert.equal(await page.evaluate(() => document.querySelector('.big-disc[data-pick="now"] canvas').getAnimations().filter((a) => a.playState === 'running').length), 0);
     assert.deepEqual(errors, []);
     await context.close();
   } finally {
@@ -4057,7 +5072,6 @@ test('with reduced motion a CD\'s case goes straight to rest, with the disc out 
     };
     await openTab(page, 'random');
     await page.click('#spin-btn');
-    await resting('on Random');
     await page.click('#random-details');
     await page.locator('#record-art .cd').waitFor();
     await resting('on its page');
@@ -4300,6 +5314,82 @@ test('a CD shows a photo of its disc, from your edition or one like it, and plai
     assert.doesNotMatch(await page.evaluate(() => localStorage.getItem('alexandria.records.v1')), /80[12]/);
     assert.deepEqual(errors, []);
     await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test("after an update the app asks once if you'd like to see what's new, and someone new isn't asked", { skip: !chromium && 'playwright is not installed' }, async () => {
+  const { LATEST, RELEASES, BEFORE_NEWS, isBig } = require('../js/changelog.js');
+  // The app doesn't ask about small fixes, so "before the update" is the version below the last big one.
+  const beforeBig = RELEASES[RELEASES.findIndex(isBig) + 1].version;
+  const browser = await chromium.launch();
+  try {
+    const asked = (page) => page.isVisible('#news-dialog');
+
+    // Someone new isn't asked, also once they have records. The list is still a tap away.
+    const fresh = await openApp(browser, { asksNews: true });
+    assert.equal(await asked(fresh.page), false);
+    await seedShelf(fresh.page, [{ id: 'r1', artist: 'Radiohead', title: 'Kid A' }]);
+    assert.equal(await asked(fresh.page), false);
+    assert.equal(await text(fresh.page, '.news-link'), `Version ${LATEST} · What's new`);
+    await fresh.page.click('.news-link a');
+    await fresh.page.locator('#view-news').waitFor();
+    assert.equal(await fresh.page.locator('.news-release').count(), RELEASES.length);
+    assert.equal(await fresh.page.locator('.news-unseen').count(), 0);
+    assert.deepEqual(fresh.errors, []);
+    await fresh.context.close();
+
+    // Someone who used the app before it kept track is asked about the latest changes
+    for (const colorScheme of ['light', 'dark']) {
+      const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, colorScheme, asksNews: true, setup: withCollection(bothMedia) });
+      await page.locator('#news-dialog').waitFor();
+      assert.match(await text(page, '#news-ask-text'), /Share your lists.* Would you like to look\?$/);
+      await shot(page, `news-01-ask-${colorScheme}`);
+      await page.getByRole('button', { name: 'Yes, show me' }).click();
+      await page.locator('#view-news').waitFor();
+      assert.equal(await asked(page), false);
+      const unseen = RELEASES.findIndex((release) => release.version === BEFORE_NEWS);
+      assert.equal(await page.locator('.news-unseen').count(), unseen);
+      assert.equal(await page.locator('.tabs [aria-current=page]').getAttribute('href'), '#collection');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await shot(page, `news-02-list-${colorScheme}`);
+
+      // Once answered, it doesn't ask again
+      await page.goBack();
+      await page.locator('#collection-list .tile').first().waitFor();
+      await page.reload();
+      assert.equal(await asked(page), false);
+
+      // A later update asks again, and No thanks or Escape is enough to stop it
+      const update = async () => {
+        await page.evaluate((version) => {
+          const prefs = JSON.parse(localStorage.getItem('alexandria.prefs.v1'));
+          localStorage.setItem('alexandria.prefs.v1', JSON.stringify({ ...prefs, seenVersion: version }));
+        }, beforeBig);
+        await page.reload();
+      };
+      for (const no of [() => page.getByRole('button', { name: 'No thanks' }).click(), () => page.keyboard.press('Escape')]) {
+        await update();
+        await page.locator('#news-dialog').waitFor();
+        await no();
+        await page.waitForFunction((version) => JSON.parse(localStorage.getItem('alexandria.prefs.v1')).seenVersion === version, LATEST);
+        assert.match(page.url(), /index\.html(#collection)?$/);
+        await page.reload();
+        assert.equal(await asked(page), false);
+      }
+
+      // Not over a shared list, which is what they came for, but the next time they open the app
+      await page.goto(`${PAGE_URL}#shared/${'a'.repeat(22)}`);
+      await update();
+      await page.locator('#view-shared').waitFor();
+      assert.equal(await asked(page), false);
+      await page.goto(`${PAGE_URL}#collection`);
+      await page.reload();
+      await page.locator('#news-dialog').waitFor();
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
   } finally {
     await browser.close();
   }
