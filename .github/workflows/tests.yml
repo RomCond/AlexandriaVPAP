@@ -39,6 +39,8 @@ jobs:
           node-version: 24
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
+      # The tests block Google Fonts, so the app's text font has to be on the computer for the layout to measure true.
+      - run: sudo apt-get install -y fonts-inter
       - run: npm run test:e2e
 
   rules:
