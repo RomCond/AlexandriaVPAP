@@ -26,7 +26,7 @@ Sync needs the app to be served over the web, such as from GitHub Pages, or from
 
 ## 2. Turn on Google sign-in
 
-1. In the menu on the left, open **Build**, then **Authentication**.
+1. In the menu on the left, open **Security**, then **Authentication**.
 2. Click **Get started**.
 3. On the **Sign-in method** tab, click **Google**.
 4. Turn on **Enable**, choose your email address as the support email, and click **Save**.
@@ -43,7 +43,7 @@ Firebase puts `localhost` on the list by default, so sync also works from `npm s
 
 ## 4. Create the Firestore database
 
-1. In the menu on the left, open **Build**, then **Firestore Database**.
+1. In the menu on the left, open **Databases & Storage**, then **Firestore**.
 2. Click **Create database**. If the console asks for an edition, choose **Standard**.
 3. Choose a location near you. You can't change it later.
 4. Choose **Start in production mode**. Production mode blocks all access until you publish the rules in step 7.
@@ -72,7 +72,7 @@ The Firebase console shows the same id under **Authentication**, on the **Users*
 ## 7. Publish the access rules
 
 1. Open `firestore.rules` in this repository and copy all of it.
-2. In the Firebase console, open **Firestore Database**, then the **Rules** tab.
+2. In the Firebase console, open **Databases & Storage**, then **Firestore**, then the **Rules** tab.
 3. Replace everything in the editor with what you copied.
 4. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, and keep the quotes around it.
 5. Click **Publish**.
@@ -154,7 +154,7 @@ The switch needs the rules from this version of `firestore.rules`. Until you pub
 
 1. Wait until the updated app is live on your site. GitHub Pages takes a few minutes after the merge.
 2. Open `firestore.rules` in this repository and copy all of it.
-3. In the Firebase console, open **Firestore Database**, then the **Rules** tab.
+3. In the Firebase console, open **Databases & Storage**, then **Firestore**, then the **Rules** tab.
 4. Replace everything in the editor with what you copied.
 5. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, the one under **Setting up this site?** in the app, and keep the quotes around it.
 6. Click **Publish**.
@@ -168,7 +168,7 @@ Keep the filled-in rules in the console only. Don't commit them.
 
 1. Wait until the updated app is live on your site. GitHub Pages takes a few minutes after the merge.
 2. Open `firestore.rules` in this repository and copy all of it.
-3. In the Firebase console, open **Firestore Database**, then the **Rules** tab.
+3. In the Firebase console, open **Databases & Storage**, then **Firestore**, then the **Rules** tab.
 4. Replace everything in the editor with what you copied.
 5. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, and keep the quotes around it. The rules you are replacing have it in the same place, so copy it from there first.
 6. Click **Publish**.
@@ -182,7 +182,7 @@ A link opens a separate copy, so nobody gets to read a synced collection. The pe
 
 Tap the cloud button. Under **People who sync**, tap **Remove access** next to the person, then **Remove access** again to confirm. Their next sync stops, and the records on their devices stay there. Their copy in Firebase stays too, and only the Firebase console can delete it, under `users/<their account id>/`.
 
-Denying and removing can't be undone in the app. The rules don't let a denied person ask again, so a stranger you turned away can't keep asking. To let someone back in, open **Firestore Database** in the console, open the `access` collection, and delete their document. They can then ask again, and you approve them as before.
+Denying and removing can't be undone in the app. The rules don't let a denied person ask again, so a stranger you turned away can't keep asking. To let someone back in, open **Firestore** in the console, open the `access` collection, and delete their document. They can then ask again, and you approve them as before.
 
 ## What it costs
 
@@ -221,7 +221,7 @@ Each device's first sync after this update costs the same as a new device. After
 
 A friend's sync costs more because the rules look up the friend's access document for every document the sync touches, and Firestore counts each lookup as a read. A sync is one transaction. Each document it reads is checked once when it's read, and again when the transaction commits. Each part it writes also looks up `versions`, to check that its count went up. Firebase doesn't say whether a commit pays for the same lookup once or once for each document, so the table gives both ends. Your own syncs skip the access lookup, since the rules know your id.
 
-As a rough guide, a person who opens or switches back to the app 20 times a day and makes 30 changes uses about 180 reads a day, or about 300 for a friend. Each change another device makes while the app is open adds about 3 reads for you, or about 9 for a friend. The free reads cover about 150 people at that pace. If they run out, the app says so and stops syncing on its own, and sync works again the next day. The Firebase console shows the day's reads under **Firestore Database**, on the **Usage** tab.
+As a rough guide, a person who opens or switches back to the app 20 times a day and makes 30 changes uses about 180 reads a day, or about 300 for a friend. Each change another device makes while the app is open adds about 3 reads for you, or about 9 for a friend. The free reads cover about 150 people at that pace. If they run out, the app says so and stops syncing on its own, and sync works again the next day. The Firebase console shows the day's reads under **Firestore**, on the **Usage** tab.
 
 Sharing adds a little. For each person who syncs, the app looks for their link once when the page opens, which costs one read. After a sync that changed something the link shows, it reads the shared copy and writes it again. Opening a link costs one read for yours, and two for a friend's, since the rules check that the friend still has access. These follow from what the app and the rules ask for, and weren't measured in the emulator.
 
@@ -251,7 +251,7 @@ To undo it, open the key again, set **Application restrictions** to **None**, an
 
 ### Check usage
 
-1. In the Firebase console, open **Firestore Database**, then the **Usage** tab.
+1. In the Firebase console, open **Databases & Storage**, then **Firestore**, then the **Usage** tab.
 2. Compare the day's numbers with the free limits:
 
 | What | Free on the Spark plan |
