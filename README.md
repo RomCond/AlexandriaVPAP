@@ -76,7 +76,9 @@ npm run test:e2e     # browser tests with Playwright
 npm run test:rules   # the access rules, in Firebase's emulator
 ```
 
-The browser tests need Playwright (`npm install`, then `npx playwright install chromium`). They answer MusicBrainz and Discogs calls with fixed sample data, so they run offline and give the same result every time. Chromium on Linux has no barcode reader of its own, so the scanning tests stand in for one, and a barcode drawn on a canvas stands in for the camera. The fallback reader tests answer jsDelivr from the `barcode-detector` package that `npm install` puts in `node_modules`, and are skipped without it. Set `SCREENSHOT_DIR=some/folder` to save screenshots of each view.
+GitHub runs all three on every pull request, from `.github/workflows/tests.yml`, and shows the results at the bottom of the pull request.
+
+The browser tests need Playwright (`npm install`, then `npx playwright install chromium`). They block Google Fonts, so install the Inter font on your computer too (`fonts-inter` on Ubuntu), or a few layout checks can fail with a wider system font. They answer MusicBrainz and Discogs calls with fixed sample data, so they run offline and give the same result every time. Chromium on Linux has no barcode reader of its own, so the scanning tests stand in for one, and a barcode drawn on a canvas stands in for the camera. The fallback reader tests answer jsDelivr from the `barcode-detector` package that `npm install` puts in `node_modules`, and are skipped without it. Set `SCREENSHOT_DIR=some/folder` to save screenshots of each view.
 
 The rules tests need Java and `npm install`. They start Firebase's Auth and Firestore emulators on your computer, which download on the first run, and never reach a real Firebase project. They check `firestore.rules` as it is in the repository, with a test account standing in for your id. They also run the app's own Firebase calls through a request, an approval, a removal, a share link, and pausing and resuming sync.
 
