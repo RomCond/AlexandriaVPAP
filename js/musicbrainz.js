@@ -45,6 +45,7 @@
   const ON_MEDIUM = {
     vinyl: { format: /^((7|10|12)" )?Vinyl$/i, words: ['vinyl', '12vinyl'], smallWords: ['7vinyl', '10vinyl'] },
     cd: { format: /^(?!VinylDisc)(?:.*[^V])?CD(?!V)/i, words: ['cd', '8cmcd', 'cdr', 'enhancedcd', 'copycontrolcd', 'hdcd', 'hqcd', 'shmcd', 'bluspeccd', 'sacd', 'hybridsacd', 'shmsacd'], smallWords: [] },
+    cassette: { format: /^Cassette$/i, words: ['cassette'], smallWords: [] },
   };
   const LARGE_VINYL = /^(12" )?Vinyl$/i;
   const SMALL_VINYL = /^(7|10)" Vinyl$/i;
@@ -55,7 +56,7 @@
   }
 
   // The medium of a release, from its formats: vinyl when any of it is, so an LP with a CD in the
-  // sleeve is vinyl, else CD, or null for anything else.
+  // sleeve is vinyl, else CD, else cassette, or null for anything else.
   const mediumOf = (formats) => Object.keys(ON_MEDIUM).find((medium) => formats.some((format) => ON_MEDIUM[medium].format.test(format))) || null;
 
   // Whether a release counts for a medium, leaving out 45s and 10" records unless `small` is on.
@@ -239,6 +240,10 @@
       if (media.length === 2) return 'Double CD';
       return primaryType === 'Single' ? 'CD single' : 'CD';
     }
+    if (every(ON_MEDIUM.cassette.format)) {
+      if (media.length >= 2) return 'Double cassette';
+      return primaryType === 'Single' ? 'Cassette single' : 'Cassette';
+    }
     if (!every(ON_MEDIUM.vinyl.format)) return null;
     if (media.length >= 3) return 'Box set';
     if (media.length === 2) return 'Double LP';
@@ -383,8 +388,8 @@
    * confirmed"). On CD, soundtracks, EPs and mixtapes with every word of the search in their title,
    * artist or note show that way too, and soundtracks are found by name whether or not "soundtrack" or
    * "ost" was typed. The year is the earliest vinyl pressing, or the earliest release when there's none.
-   * On CD it is always the earliest release, since albums from before CDs came out on them years
-   * later. 45s and 10" records count only when small is on.
+   * On CD and cassette it is always the earliest release, since albums from before those came out on
+   * them years later. 45s and 10" records count only when small is on.
    * Resolves to { results, artist }, where artist is the one artistInResults names, or null.
    */
   async function searchReleaseGroups(text, signal, small, medium = 'vinyl') {
@@ -463,9 +468,9 @@
   }
 
   // The releases with a barcode on the medium asked for (45s and 10" only when small is on). A release
-  // that names no format counts. When there are none, the releases on the other medium come back
-  // instead, and each result says its medium. hiddenOther counts the matches on neither, like
-  // cassettes, and hiddenSmall the 45s and 10" records left out.
+  // that names no format counts. When there are none, the releases on the other media come back
+  // instead, and each result says its medium. hiddenOther counts the matches on none, like DVDs, and
+  // hiddenSmall the 45s and 10" records left out.
   async function searchBarcode(barcode, signal, small, medium = 'vinyl') {
     const data = await get('release', { query: `barcode:${barcode}`, limit: 10 }, signal);
     const all = (data.releases || []).map((release) => {
@@ -505,15 +510,17 @@
 
   // What Discogs calls the formats that count as CDs.
   const DISCOGS_CD = ['CD', 'CDr', 'SACD'];
-  const discogsMedium = (formats) => (formats.includes('Vinyl') ? 'vinyl' : formats.some((format) => DISCOGS_CD.includes(format)) ? 'cd' : null);
+  const discogsMedium = (formats) => (formats.includes('Vinyl') ? 'vinyl'
+    : formats.some((format) => DISCOGS_CD.includes(format)) ? 'cd'
+      : formats.includes('Cassette') ? 'cassette' : null);
 
   /*
    * What Discogs lists under a barcode, for when MusicBrainz has none. Resolves to { record }, where
    * record is { artist, title, year, medium, formats, discogsId }, or null when Discogs has nothing
-   * under it. medium is 'vinyl', 'cd', or null for anything else.
+   * under it. medium is 'vinyl', 'cd', 'cassette', or null for anything else.
    * Resolves to null when Discogs wasn't asked or didn't answer: it refused, failed or took over 5
    * seconds, or this page already asked it 25 times in the last minute. The caller then shows a plain
-   * not-found message. The medium asked for wins over the other one, and a regular pressing over a
+   * not-found message. The medium asked for wins over the others, and a regular pressing over a
    * mispress, whose title is often odd. Discogs adds a number to tell artists with the same name apart, "Nirvana (2)",
    * and a star to a name as credited; both go. Only the digits leave the page: no cookies, no
    * referrer, no extra headers.
@@ -595,10 +602,10 @@
 
   // What the single search box on the Add page calls, for the medium you're adding. Pass { small: true }
   // to include 45s and 10" records. Resolves to { results, artist, hiddenOther, hiddenSmall, discogs,
-  // discogsAnswered }; artist is null for a barcode. A barcode that is only on the other medium gives
+  // discogsAnswered }; artist is null for a barcode. A barcode that is only on another medium gives
   // results on that one, by their medium. When MusicBrainz has no release at all with a barcode, the
   // app asks Discogs: discogsAnswered says whether it answered, and discogs is the record it named, or
-  // null. For a record or a CD, the results are then the app's text search for its artist and title.
+  // null. When that is on a medium the app keeps, the results are then the app's text search for its artist and title.
   async function search(text, signal, { small = false, medium = 'vinyl' } = {}) {
     if (looksLikeBarcode(text)) {
       const barcode = text.replace(/\D/g, '');
@@ -676,13 +683,14 @@
       vinyl: false,
       small: false,
       cd: false,
+      cassette: false,
       deluxe: null,
     };
   }
 
   /*
    * Folds one release into its release group: an LP or 12" pressing sets vinyl, a 45 or 10" one
-   * small, and a CD cd. A release that says deluxe or expanded, when its album's own title doesn't, goes into the
+   * small, a CD cd and a cassette cassette. A release that says deluxe or expanded, when its album's own title doesn't, goes into the
    * group's deluxe entry instead, which every such release of the album shares. The entry is named
    * "Deluxe" if any of them says so.
    */
@@ -695,14 +703,15 @@
     const mark = (entry) => {
       if (formats.some((format) => LARGE_VINYL.test(format))) entry.vinyl = true;
       if (formats.some((format) => SMALL_VINYL.test(format))) entry.small = true;
-      if (mediumOf(formats) === 'cd') entry.cd = true;
+      const medium = mediumOf(formats);
+      if (medium === 'cd' || medium === 'cassette') entry[medium] = true;
     };
     const words = `${release.title || ''} ${release.disambiguation || ''}`;
     if (!DELUXE_WORDS.test(words) || DELUXE_WORDS.test(group.title)) {
       mark(group);
       return;
     }
-    const entry = group.deluxe || (group.deluxe = { title: `${group.title} (Expanded Edition)`, date: '', vinyl: false, small: false, cd: false, releaseIds: [] });
+    const entry = group.deluxe || (group.deluxe = { title: `${group.title} (Expanded Edition)`, date: '', vinyl: false, small: false, cd: false, cassette: false, releaseIds: [] });
     entry.releaseIds.push(release.id);
     if (/\bdeluxe\b/i.test(words)) entry.title = `${group.title} (Deluxe Edition)`;
     mark(entry);
@@ -727,9 +736,9 @@
 
   /*
    * An artist's albums, EPs and singles. Each says whether the original has an LP or 12" pressing
-   * (vinyl), a 45 or 10" one (small) and a CD (cd), and carries a `deluxe` entry, with the same flags,
+   * (vinyl), a 45 or 10" one (small), a CD (cd) and a cassette (cassette), and carries a `deluxe` entry, with the same flags,
    * when MusicBrainz has a deluxe or expanded edition filed under it. One browse gives the flags for
-   * both media, so switching between them asks for nothing.
+   * all three media, so switching between them asks for nothing.
    *
    * Studio albums come first, from one search, so they can show at once. Then the artist's official
    * and promotional releases are browsed 100 at a time with their formats. Browsing pages through the
@@ -738,8 +747,9 @@
    * Bootlegs, pseudo-releases and releases with no status don't count.
    *
    * Release groups with no official or promotional release, mostly bootlegs, are left out. They only
-   * show with Vinyl only or CD only off, and addAllReleaseGroups fetches them then. An artist with more studio
-   * albums than one search page holds gets every group up front instead (allGroups).
+   * show with Vinyl only (or CD only, or Cassette only) off, and addAllReleaseGroups fetches them
+   * then. An artist with more studio albums than one search page holds gets every group up front
+   * instead (allGroups).
    *
    * onProgress gets { step, loaded, total, discography } after each request, with what's known so far.
    * Pass a signal to stop it.

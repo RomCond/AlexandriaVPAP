@@ -161,6 +161,9 @@ const skylark = { id: 'rg-skylark', title: 'Skylark: Original Soundtrack', 'prim
 PRESSINGS['rg-skylark'] = [labelled('rel-skylark', '2018-01-26', 'XW', 'Label', 'S1', ['Digital Media'], { title: skylark.title })];
 RELEASES['a-composer'] = [{ ...PRESSINGS['rg-skylark'][0], 'release-group': skylark }];
 PRESSINGS['rg-undisc'] = [labelled('rel-disc-back', '1998-01-01', 'GB', 'Label', 'D2', ['CD'], photographed)];
+// Tusk came out on vinyl and on cassette.
+const tuskCassette = { ...labelled('rel-tusk-mc', '1979-10-12', 'US', 'Warner Bros.', '2W5 3350', ['Cassette'], { title: 'Tusk' }), barcode: '0075992335041' };
+PRESSINGS['rg-tusk'] = [labelled('rel-tusk-lp', '1979-10-12', 'US', 'Warner Bros.', '2HS 3350', ['12" Vinyl', '12" Vinyl'], { title: 'Tusk' }), tuskCassette];
 // Pressings with their own front cover in the Cover Art Archive, by release: the image id.
 const FRONT_COVERS = { 'rel-bl-alt': '777' };
 
@@ -262,6 +265,10 @@ function fakeMusicBrainz(url) {
   }
   if (url.pathname === '/ws/2/release' && query.includes('skylark')) {
     return { releases: [{ ...PRESSINGS['rg-skylark'][0], score: 100, 'release-group': skylark, 'artist-credit': credit('Some Composer', 'a-composer') }] };
+  }
+  if (url.pathname === '/ws/2/release' && (query.includes('tusk') || query === `barcode:${tuskCassette.barcode}`)) {
+    const group = { id: 'rg-tusk', title: 'Tusk', 'primary-type': 'Album', 'secondary-types': [] };
+    return { releases: [{ ...tuskCassette, score: 100, 'release-group': group, 'artist-credit': credit('Fleetwood Mac', 'a-fm') }] };
   }
   if (url.pathname === '/ws/2/release' && query.includes('basement')) return { releases: [] };
   if (url.pathname === '/ws/2/release' && !query.startsWith('barcode:')) {
@@ -427,7 +434,7 @@ async function openApp(browser, { setup, asksNews = false, ...options } = {}) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ images: [{ id: Number(image), types: ['Medium'] }] }), headers });
     }
     const id = route.request().url().split('/release-group/')[1].split('/')[0];
-    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-ram', 'rg-bleachers', 'rg-discs', 'rg-undisc', 'rg-skylark'].includes(id)) {
+    if (['rg-okc', 'rg-kida', 'rg-dummy', 'rg-pablo', 'rg-rumours', 'rg-tusk', 'rg-ram', 'rg-bleachers', 'rg-discs', 'rg-undisc', 'rg-skylark'].includes(id)) {
       route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fakeCover(id), headers: { 'Access-Control-Allow-Origin': '*' } });
     } else {
       route.fulfill({ status: 404, body: '' });
@@ -671,9 +678,34 @@ function fakeSyncService() {
   return fake;
 }
 
+// Taps something in the menu at the top, by its selector.
+async function fromMenu(page, item) {
+  await page.click('#menu-button');
+  await page.click(`#menu-dialog ${item}`);
+}
+
 async function openSync(page) {
-  await page.click('#sync-button');
+  await fromMenu(page, '#sync-button');
   await page.locator('#sync-dialog[open]').waitFor();
+}
+
+// Sorts the collection, or changes how it shows, in the sheet beside the search.
+async function arrange(page, choice) {
+  await page.click('#sort-button');
+  await page.click(`#sort-dialog ${choice}`);
+  await page.keyboard.press('Escape');
+}
+const sortBy = (page, sort) => arrange(page, `[data-sort=${sort}]`);
+const showAs = (page, view) => arrange(page, `[data-view=${view}]`);
+const chosenIn = (page, group) => page.locator(`${group} [aria-pressed=true]`).textContent();
+
+// Picks on Random until this one comes up. It never repeats a recent one, so that's soon.
+async function pickUntil(page, title) {
+  for (let i = 0; i < 12; i++) {
+    await page.click('#spin-btn');
+    if (await text(page, '.pick-title') === title) return;
+  }
+  assert.fail(`${title} never came up`);
 }
 
 const syncName = (page) => page.locator('#sync-button').getAttribute('aria-label');
@@ -784,7 +816,6 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.locator('#search-status', { hasText: 'MusicBrainz lists that barcode on CD. You can add it as a CD.' }).waitFor();
     assert.deepEqual(await page.locator('#search-results .result button').allTextContents(), ['Wishlist', 'Add as CD']);
     assert.deepEqual(await page.locator('#add-format option').allTextContents(), ['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']);
-    assert.deepEqual(await page.locator('#filter-format option').allTextContents(), ['All formats', ...['LP', 'Double LP', 'EP', '12" single', 'Box set', 'Other']]);
 
     // 45s and 10" records are off by default: a 45's barcode explains how to include them,
     // and turning them on searches again and adds 45 and 10" to the format menus
@@ -823,12 +854,13 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     assert.equal(await text(page, '#nav-count'), '5');
     assert.equal(await manual.locator('[name=title]').inputValue(), 'dummy');
 
-    // Collection: covers by default, under the first letter of the artist ("The" doesn't count)
+    // Collection: covers by default, in order of artist ("The" doesn't count)
     await openTab(page, 'collection');
-    assert.equal(await text(page, '#collection-summary'), '5 records by 2 artists');
-    assert.deepEqual(await page.locator('#collection-list .section-title').allTextContents(), ['P', 'R']);
+    assert.equal(await text(page, '#count-collection'), '5');
+    assert.equal(await page.locator('#collection-list .section-title').count(), 0, 'letters have no headings');
     assert.deepEqual(await page.locator('#collection-list .tile-title').allTextContents(), ['Dummy', 'The Bends (Remastered)', 'OK Computer', 'Kid A', 'Live at the Astoria']);
-    assert.equal(await page.locator('#view-switch [data-view=grid]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await chosenIn(page, '#view-switch'), 'Covers');
+    assert.equal(await chosenIn(page, '#sort-choices'), 'Artist');
     assert.ok(await page.locator('#az-rail').isHidden(), 'no A to Z for a short list');
     await shot(page, '03-collection');
     // Covers use the sharper 500px images
@@ -837,22 +869,19 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.fill('#filter-text', 'bends');
     assert.equal(await page.locator('#collection-list li').count(), 1);
     await page.fill('#filter-text', '');
-    // Format and sort live behind Filter; sorting by year heads the list with decades
-    assert.ok(await page.locator('#collection-filters').isHidden());
-    await page.click('#filter-btn');
-    await page.selectOption('#sort', 'year');
-    assert.deepEqual(await page.locator('#collection-list .section-title').allTextContents(), ['1990s', '2000s', 'Year unknown']);
-    await page.selectOption('#filter-format', 'Double LP');
+    // A whole format's name finds the records in it
+    await page.fill('#filter-text', 'double lp');
     assert.deepEqual(await page.locator('#collection-list .tile-title').allTextContents(), ['Kid A']);
-    assert.equal(await page.locator('#filter-btn .count').textContent(), '1', 'Filter shows a format is chosen');
-    await page.selectOption('#filter-format', '');
-    await page.selectOption('#sort', 'artist');
-    await page.click('#filter-btn');
+    await page.fill('#filter-text', '');
+    // Sorting by year heads the list with decades
+    await sortBy(page, 'year');
+    assert.deepEqual(await page.locator('#collection-list .section-title').allTextContents(), ['1990s', '2000s', 'Year unknown']);
+    await sortBy(page, 'artist');
     // The list view, which the app remembers
-    await page.click('#view-switch [data-view=list]');
+    await showAs(page, 'list');
     assert.match(await text(page, '#collection-list'), /Kid A\nRadiohead · 2000 · Double LP/);
     await page.reload();
-    assert.equal(await page.locator('#view-switch [data-view=list]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await chosenIn(page, '#view-switch'), 'List');
     await shot(page, '03-collection-list');
 
     // Edit, delete, undo
@@ -884,14 +913,12 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     await page.waitForFunction(() => document.querySelector('.big-disc[data-pick="now"]').classList.contains('has-album'));
     assert.match(await albumTint(), /^hsl\(/);
     await page.selectOption('#random-artist', '');
-    // Kid A is the only Double LP, and it has a cover. The list above already loaded its 500px cover,
+    // Kid A has a cover. The list above already loaded its 500px cover,
     // so the pick shows that without asking for it again, and lays the 1200px cover over it.
-    await page.selectOption('#random-format', 'Double LP');
     const kidA500 = () => coverCalls.filter((url) => url.endsWith('/rg-kida/front-500')).length;
     const kidA500Before = kidA500();
     assert.ok(kidA500Before > 0, 'the list loaded the 500px cover');
-    await page.click('#spin-btn');
-    assert.equal(await text(page, '.pick-title'), 'Kid A');
+    await pickUntil(page, 'Kid A');
     assert.equal(await page.locator(`${PICKED} img.shown[src$="/rg-kida/front-500"]`).count(), 1, 'the 500px cover shows at once');
     await page.locator(`${PICKED} img.shown[src$="/rg-kida/front-1200"]`).waitFor();
     assert.equal(kidA500(), kidA500Before, 'the 500px cover came from memory');
@@ -901,7 +928,6 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
     const expected = coverRgb('rg-kida');
     assert.ok([r, g, b].every((v, i) => Math.abs(v - expected[i]) <= 3), `album color ${[r, g, b]} should match the cover ${expected}`);
     await shot(page, '05b-random-album-color');
-    await page.selectOption('#random-format', '');
     const titles = new Set(['OK Computer', 'Kid A', 'The Bends (Remastered)', 'Live at the Astoria', 'Dummy']);
     const seen = [];
     for (let i = 0; i < 4; i++) {
@@ -1062,7 +1088,7 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
       const saved = JSON.parse(localStorage.getItem(key));
       saved['a-radiohead'].fetchedAt -= 10 * 24 * 60 * 60 * 1000;
       localStorage.setItem(key, JSON.stringify(saved));
-    }, 'alexandria.discographies.v7');
+    }, 'alexandria.discographies.v8');
     await page.selectOption('#disco-artist', { label: 'Portishead (1)' });
     await discoReady(page);
     let letRefreshThrough;
@@ -1081,7 +1107,7 @@ test('add, browse, edit, shuffle and find missing records', { skip: !chromium &&
 
     // Backup, wipe, restore
     await openTab(page, 'collection');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-btn')]);
+    const [download] = await Promise.all([page.waitForEvent('download'), fromMenu(page, '#export-btn')]);
     const backupPath = await download.path();
     const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
     assert.equal(backup.records.length, 7);
@@ -1171,8 +1197,8 @@ test('the next pick\'s cover loads ahead, and the 500px one shows while the 1200
       return route.fallback();
     });
     await page.evaluate(() => {
-      const record = (id, title, format) => ({ id, artist: 'Radiohead', title, year: 2000, format, releaseGroupId: `rg-${id}`, notes: '', addedAt: new Date(2024, 0, 1).toISOString() });
-      localStorage.setItem('alexandria.records.v1', JSON.stringify([record('kida', 'Kid A', 'Double LP'), record('okc', 'OK Computer', 'LP')]));
+      const record = (id, artist, title, format) => ({ id, artist, title, year: 2000, format, releaseGroupId: `rg-${id}`, notes: '', addedAt: new Date(2024, 0, 1).toISOString() });
+      localStorage.setItem('alexandria.records.v1', JSON.stringify([record('kida', 'Radiohead', 'Kid A', 'Double LP'), record('okc', 'On a Friday', 'OK Computer', 'LP')]));
       localStorage.setItem('alexandria.prefs.v1', JSON.stringify({ medium: 'cd' })); // nothing to pick yet
     });
     await page.goto(`${PAGE_URL}#random`);
@@ -1184,7 +1210,7 @@ test('the next pick\'s cover loads ahead, and the 500px one shows while the 1200
     // Its color hasn't been read, so only the 1200px cover is asked for, before the pick. It doesn't
     // share the connection with two others.
     await pickMedium(page, 'Vinyl');
-    await page.selectOption('#random-format', 'Double LP');
+    await page.selectOption('#random-artist', { label: 'Radiohead' });
     await page.locator('#pick-cover .pick-art[data-pick="next"] img.shown[src$="/rg-kida/front-1200"]').waitFor({ state: 'attached' });
     assert.equal(calls(500), 0);
     assert.equal(await page.locator('.pick-title').count(), 0, 'nothing is picked yet');
@@ -1199,7 +1225,7 @@ test('the next pick\'s cover loads ahead, and the 500px one shows while the 1200
     assert.equal(saved, await tint());
     await page.reload();
     const colorReads = calls(250);
-    await page.selectOption('#random-format', 'Double LP');
+    await page.selectOption('#random-artist', { label: 'Radiohead' });
     await page.click('#spin-btn');
     assert.equal(await tint(), saved);
     assert.equal(calls(250), colorReads, 'no second read of the cover');
@@ -1212,7 +1238,7 @@ test('the next pick\'s cover loads ahead, and the 500px one shows while the 1200
     assert.deepEqual(await shown(), ['front-500', 'front-1200'], 'the 1200px cover lies on top');
 
     // Without a 1200px cover, the 500px one takes its place
-    await page.selectOption('#random-format', 'LP');
+    await page.selectOption('#random-artist', { label: 'On a Friday' });
     await page.click('#spin-btn');
     assert.equal(await text(page, '.pick-title'), 'OK Computer');
     await page.waitForFunction((picked) => document.querySelectorAll(`${picked} img`).length === 1, PICKED);
@@ -1356,9 +1382,7 @@ test('the pressing you pick colors the disc, and a color you choose wins', { ski
     await page.reload();
     await openTab(page, 'random');
     await page.selectOption('#random-artist', { label: 'Radiohead' });
-    await page.selectOption('#random-format', 'Double LP');
-    await page.click('#spin-btn');
-    assert.equal(await text(page, '.pick-title'), 'Kid A');
+    await pickUntil(page, 'Kid A');
     assert.equal(lookups(), 1, 'kept with the record, so not looked up again');
 
     assert.deepEqual(errors, []);
@@ -1382,7 +1406,7 @@ test('imports a typed list and looks the records up', { skip: !chromium && 'play
     const records = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')));
     const byTitle = async () => Object.fromEntries((await records()).map((r) => [r.title, r]));
 
-    await page.click('#import-btn');
+    await fromMenu(page, '#import-btn');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'import-heading', 'the list box waits for a tap');
     await page.fill('#import-form [name=text]', [
       'Radiohead - The Bends',
@@ -1440,7 +1464,7 @@ test('imports a typed list and looks the records up', { skip: !chromium && 'play
     });
     await page.reload();
     const wishes = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.wishlist.v1')).map((w) => w.title));
-    await page.click('#import-btn');
+    await fromMenu(page, '#import-btn');
     await page.fill('#import-form [name=text]', 'Portishead - Third\nPortishead - Portishead');
     await page.click('#import-submit');
     await page.locator('#toast.show', { hasText: 'Added 2 records' }).waitFor();
@@ -1482,8 +1506,7 @@ test('sorts the collection by genre, fills genres in, and lets you choose one', 
     const shelf = () => page.evaluate(() => [...document.querySelectorAll('#collection-list .shelf-section')]
       .map((section) => [section.querySelector('.section-title').textContent, ...[...section.querySelectorAll('.tile-title')].map((el) => el.textContent)]));
 
-    await page.click('#filter-btn');
-    await page.selectOption('#sort', 'genre');
+    await sortBy(page, 'genre');
     // The two older records are looked up a few seconds after the app opens.
     await page.waitForFunction(() => [...document.querySelectorAll('#collection-list .section-title')].map((el) => el.textContent).join() === 'Alternative rock,Trip hop,Yacht rock,Genre unknown', null, { timeout: 15000 });
     assert.deepEqual(await shelf(), [
@@ -1544,7 +1567,7 @@ test('sorts the collection by genre, fills genres in, and lets you choose one', 
     await page.waitForFunction(() => ![...document.querySelectorAll('#collection-list .section-title')].some((el) => el.textContent === 'Electronic'));
 
     await page.reload();
-    assert.equal(await page.inputValue('#sort'), 'genre', 'the sort is remembered');
+    assert.equal(await chosenIn(page, '#sort-choices'), 'Genre', 'the sort is remembered');
     assert.deepEqual(await headings(), ['Alternative rock', 'Garage rock', 'Trip hop', 'Yacht rock']);
     assert.equal(genreCalls.length, 3, 'nothing is looked up twice');
     assert.deepEqual(errors, []);
@@ -1589,6 +1612,7 @@ test('sync stays hidden and loads nothing from Firebase until it is set up', { s
   const browser = await chromium.launch();
   try {
     const { context, page, errors, firebaseCalls } = await openApp(browser);
+    await page.click('#menu-button');
     assert.equal(await page.locator('#sync-button').isHidden(), true);
     assert.deepEqual(firebaseCalls, []);
     assert.deepEqual(errors, []);
@@ -1615,6 +1639,7 @@ test('enabled: false hides sync and calls nothing, even when it is set up', { sk
       }, enabled);
       const { context, page, errors, firebaseCalls } = await openApp(browser, { setup: async (c) => { await fake.install()(c); await filledIn(c); } });
       assert.equal(await page.evaluate(() => Alexandria.syncConfig.enabled), enabled);
+      await page.click('#menu-button');
       assert.equal(await page.locator('#sync-button').isVisible(), enabled, `button shown when enabled is ${enabled}`);
       if (!enabled) assert.deepEqual(fake.calls, []);
       assert.deepEqual(firebaseCalls, []);
@@ -2063,8 +2088,8 @@ test('a private link shows a wishlist to someone with no account, follows change
     };
     const mine = await openApp(browser, { setup, viewport: { width: 390, height: 844 } });
     const { page } = mine;
-    await page.locator('#sync-button[data-tone="ok"]').waitFor();
-    await page.click('#share-btn');
+    await page.locator('#menu-button[data-tone="ok"]').waitFor();
+    await fromMenu(page, '#share-btn');
     await page.locator('#share-make').waitFor();
     assert.equal(await page.locator('#share-wishlist').isChecked(), true);
     assert.equal(await page.locator('#share-collection').isChecked(), false);
@@ -2116,7 +2141,7 @@ test('a private link shows a wishlist to someone with no account, follows change
     await page.click('#share-close');
     await openTab(page, 'wishlist');
     await page.locator('.wish', { hasText: 'OK Computer' }).getByRole('button', { name: 'Got it' }).click();
-    await page.click('#sync-button');
+    await openSync(page);
     await page.click('#sync-now');
     await page.waitForFunction(() => !document.querySelector('#sync-now').disabled);
     await page.click('#sync-close');
@@ -2125,7 +2150,7 @@ test('a private link shows a wishlist to someone with no account, follows change
     assert.deepEqual(await guest.page.locator('#shared-list .record-title').allInnerTexts(), ['Dummy']);
 
     // A new link ends the old one, and stopping ends them all. Both ask first.
-    await page.click('#share-btn');
+    await fromMenu(page, '#share-btn');
     await page.click('#share-renew');
     await page.click('#share-confirm');
     await page.waitForFunction((old) => document.querySelector('#share-link').value !== old, link);
@@ -2158,7 +2183,7 @@ test('Share says what is missing: signing in, access, the new rules, or a connec
     const fake = fakeSyncService();
     fake.oldRules = true;
     const { context, page, errors } = await openApp(browser, { setup: fake.install(), viewport: { width: 1100, height: 900 }, colorScheme: 'dark' });
-    await page.click('#share-btn');
+    await fromMenu(page, '#share-btn');
     assert.match(await text(page, '#share-text'), /Sign in to make a private link/);
     await page.click('#share-connect');
     await page.locator('#share-text', { hasText: 'Sharing needs new access rules' }).waitFor();
@@ -2188,7 +2213,7 @@ test('Share says what is missing: signing in, access, the new rules, or a connec
     await context.close();
 
     const guest = await openApp(browser, { setup: fake.install(ANA, { signedIn: true }) });
-    await guest.page.click('#share-btn');
+    await fromMenu(guest.page, '#share-btn');
     await guest.page.locator('#share-text', { hasText: "this site's owner" }).waitFor();
     await guest.page.click('#share-connect');
     await guest.page.locator('#sync-request').waitFor();
@@ -2203,7 +2228,7 @@ test('Share says what is missing: signing in, access, the new rules, or a connec
   }
 });
 
-test('the sync button fits the header on a phone and on a desktop, in light and dark mode', { skip: !chromium && 'playwright is not installed' }, async () => {
+test('the menu button fits the header on a phone and on a desktop, in light and dark mode', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
     const fake = fakeSyncService();
@@ -2220,7 +2245,7 @@ test('the sync button fits the header on a phone and on a desktop, in light and 
         await page.locator('#sync-requests [data-person]').waitFor({ timeout: 5000 });
         await shot(page, `sync-dialog-${width}-${colorScheme}`);
         await page.click('#sync-close');
-        const button = await page.locator('#sync-button').boundingBox();
+        const button = await page.locator('#menu-button').boundingBox();
         const brand = await page.locator('.brand').boundingBox();
         const tabs = await page.locator('.tabs').boundingBox();
         const end = await page.locator('.header-inner').evaluate((el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight));
@@ -2254,8 +2279,8 @@ test('imports spreadsheets saved as Excel or CSV, and says what to do with a Num
     await page.reload();
     const records = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')));
 
-    assert.equal(await page.locator('.import-open:visible').count(), 1, 'one Import button under the collection');
-    await page.click('#import-btn');
+    assert.equal(await page.locator('.import-open:visible').count(), 0, 'with records, Import is in the menu');
+    await fromMenu(page, '#import-btn');
     await page.fill('#import-form [name=text]', 'Steely Dan - Aja');
     await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures', 'records.numbers'));
     await page.locator('#import-summary', { hasText: "can't read Numbers or old Excel (.xls) files" }).waitFor();
@@ -2286,30 +2311,30 @@ test('imports spreadsheets saved as Excel or CSV, and says what to do with a Num
     ].join('\r\n');
     const windows1252 = Buffer.from([...csv].map((ch) => (ch === '’' ? 0x92 : ch.charCodeAt(0))));
     await page.setInputFiles('#import-file', { name: 'records.csv', mimeType: 'text/csv', buffer: windows1252 });
-    await page.locator('#import-summary', { hasText: '3 records to add.' }).waitFor();
+    await page.locator('#import-summary', { hasText: '3 records and 1 cassette to add.' }).waitFor();
     assert.equal(await text(page, '#import-file-name'), 'records.csv');
     const summary = await text(page, '#import-summary');
     assert.match(summary, /Read the Artist, Album, Year, Format and Label columns and left out the Price column\./);
     assert.match(summary, /1 record already in your collection is skipped/);
     assert.match(summary, /1 row couldn't be read[\s\S]*Each row needs an artist and a title\.[\s\S]*Didn’t Say, 1999, LP/);
-    assert.match(summary, /1 row is a cassette, so it's left out\.[\s\S]*Prince, Purple Rain, 1984, Cassette, Warner Bros\./);
     assert.ok(await page.locator('#import-format-field').isVisible());
     await page.selectOption('#import-format', 'CD');
-    assert.match(await text(page, '#import-summary'), /2 records and 1 CD to add\./, 'the row with no format counts as what Add as says');
+    assert.match(await text(page, '#import-summary'), /2 records, 1 CD and 1 cassette to add\./, 'the row with no format counts as what Add as says');
     await page.selectOption('#import-format', 'Double LP');
     await shot(page, 'import-04-spreadsheet');
     await page.click('#import-submit');
-    await page.locator('#toast.show', { hasText: 'Added 3 records' }).waitFor();
-    assert.equal(await text(page, '#nav-count'), '4');
+    await page.locator('#toast.show', { hasText: 'Added 3 records and 1 cassette' }).waitFor();
+    assert.equal(await text(page, '#nav-count'), '5');
+    assert.deepEqual((await records()).filter((r) => r.format === 'Cassette').map((r) => [r.artist, r.title, r.year]), [['Prince', 'Purple Rain\u00a0(Cassette)', 1984]]);
 
     const added = Object.fromEntries((await records()).map((r) => [r.title, [r.artist, r.year, r.format, r.notes]]));
     assert.deepEqual(added['Crosby Stills & Nash'], ['Crosby, Stills & Nash', 1969, 'LP', 'Label: Atlantic']);
     assert.deepEqual(added['Ace of Spades'], ['Motörhead', 1980, '45', 'Signed; Label: Bronze'], 'the umlaut survives and 7" is a 45');
     assert.deepEqual(added.Homogenic, ['Björk', 1997, 'Double LP', 'Label: One Little Indian'], 'no format in the file, so Add as decides');
-    await page.locator('#lookup', { hasText: 'Found 0 of 3 imported records' }).waitFor({ timeout: 20000 });
+    await page.locator('#lookup', { hasText: 'Found 0 of 4 imported albums' }).waitFor({ timeout: 20000 });
 
     // A Discogs collection export, pasted. Its columns are from memory and other parsers, not a real export.
-    await page.click('#import-btn');
+    await fromMenu(page, '#import-btn');
     await page.fill('#import-form [name=text]', [
       'Catalog#,Artist,Title,Label,Format,Rating,Released,release_id,CollectionFolder,Date Added,Collection Media Condition,Collection Sleeve Condition,Collection Notes',
       'DGC-24425,Nirvana (2),Nevermind,DGC,"LP, Album",,1991,1111111,Uncategorized,2023-01-07 10:00:00,Very Good Plus (VG+),,',
@@ -2861,7 +2886,7 @@ test("a version with only small fixes is in the list, but the app doesn't ask ab
     const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup });
     await page.locator('#collection-list .tile').first().waitFor();
     assert.equal(await page.isVisible('#news-dialog'), false);
-    await page.click('.news-link a');
+    await fromMenu(page, '#news-btn');
     const first = page.locator('.news-release').first();
     await first.waitFor();
     assert.match(await first.innerText(), new RegExp(`Version ${small}\\s+New to you\\s+Jan 1, 2027\\s+Fixed\\s+Small bug fix$`));
@@ -3206,11 +3231,11 @@ test('fits a phone screen in light and dark mode', { skip: !chromium && 'playwri
       assert.ok(await page.locator('#az-rail').isVisible());
       assert.equal(await page.locator('#az-rail .off').count(), 27 - 19, 'letters nobody starts with are dimmed');
       await page.locator('#az-rail [data-letter="P"]').click();
-      const sectionTop = await page.locator('[data-section="P"]').evaluate((el) => el.getBoundingClientRect().top);
+      const sectionTop = await page.locator('li[data-letter="P"]').evaluate((el) => el.getBoundingClientRect().top);
       const headerBottom = await page.locator('.app-header').evaluate((el) => el.getBoundingClientRect().bottom);
       assert.ok(Math.abs(sectionTop - headerBottom - 8) < 2, `P lands just under the header (${sectionTop} vs ${headerBottom})`);
       await page.locator('#az-rail [data-letter="Q"]').click();
-      assert.ok(Math.abs(await page.locator('[data-section="R"]').evaluate((el) => el.getBoundingClientRect().top) - headerBottom - 8) < 2, 'Q has nothing, so R');
+      assert.ok(Math.abs(await page.locator('li[data-letter="R"]').evaluate((el) => el.getBoundingClientRect().top) - headerBottom - 8) < 2, 'Q has nothing, so R');
 
       for (const view of ['collection', 'wishlist', 'add', 'random', 'discography']) {
         await page.goto(`${PAGE_URL}#${view}`);
@@ -3618,7 +3643,7 @@ test('the colored pressing finder lists only albums with colored pressings, and 
     const browses = () => mbCalls.filter((url) => url.pathname === '/ws/2/release' && url.searchParams.get('release-group')).map((url) => url.searchParams.get('release-group'));
     assert.deepEqual(browses(), [], 'nothing is checked before the finder is opened');
 
-    await page.click('#colors-btn');
+    await fromMenu(page, '#colors-btn');
     await page.locator('#colors-progress', { hasText: 'Checked all 3 albums.' }).waitFor();
     assert.deepEqual(browses().sort(), ['rg-bleachers', 'rg-dummy', 'rg-okc'], 'each album without a pressing or color is read once');
     assert.match(await currentTab(page), /^Collection/, 'the Collection tab stays lit');
@@ -3669,7 +3694,7 @@ test('the colored pressing finder lists only albums with colored pressings, and 
     const read = browses().length; // the checks, and the pressing picker's list
     await page.goto(`${PAGE_URL}#collection`);
     await page.reload();
-    await page.click('#colors-btn');
+    await fromMenu(page, '#colors-btn');
     await page.locator('#colors-empty', { hasText: 'MusicBrainz notes no colored pressings for the rest of your albums.' }).waitFor();
     await page.waitForTimeout(300);
     assert.equal(browses().length, read, 'never checked twice');
@@ -3697,7 +3722,7 @@ test('the colored pressing finder checks albums only while its page is open', { 
       await route.fallback();
     });
 
-    await page.click('#colors-btn');
+    await fromMenu(page, '#colors-btn');
     await asked;
     await openTab(page, 'collection');
     answer();
@@ -3712,7 +3737,7 @@ test('the colored pressing finder checks albums only while its page is open', { 
     await page.waitForTimeout(4500);
     assert.equal(browses().length, 1);
 
-    await page.click('#colors-btn');
+    await fromMenu(page, '#colors-btn');
     await page.locator('#colors-progress', { hasText: 'Checked all 3 albums.' }).waitFor();
     assert.deepEqual(browses().sort(), ['rg-bleachers', 'rg-dummy', 'rg-okc'], 'coming back checks the rest, and nothing twice');
     assert.deepEqual(errors, []);
@@ -3841,7 +3866,7 @@ test('Scan my shelf sets the pressing of each record scanned, and offers to add 
       { id: 'kida', artist: 'Radiohead', title: 'Kid A', year: 2000, releaseGroupId: 'rg-kida', artistId: 'a-radiohead' },
       { id: 'uu', artist: 'Hozier', title: 'Unreal Unearth', year: 2023, releaseGroupId: 'rg-uu' },
     ]);
-    await page.click('#shelf-btn');
+    await fromMenu(page, '#shelf-btn');
     await page.locator('#shelf-dialog[open]').waitFor();
     const entries = page.locator('#shelf-list .shelf-entry');
 
@@ -4056,7 +4081,7 @@ test('on a phone the tabs sit at the bottom with their full names, and cover not
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       const tabs = await box('.tabs');
       assert.equal(tabs.bottom, 760, 'still at the bottom after scrolling');
-      assert.ok((await box('.data-tools')).bottom <= tabs.top, `the last buttons clear the tabs at ${width}px`);
+      assert.ok((await box('#collection-list')).bottom <= tabs.top, `the last records clear the tabs at ${width}px`);
       await page.evaluate(() => window.scrollTo(0, 400));
       assert.ok((await box('#az-rail')).bottom <= tabs.top, `the letters clear the tabs at ${width}px`);
       await page.locator('#collection-list .tile').first().click();
@@ -4103,7 +4128,7 @@ test('titles in lists are the size of the text, and page titles keep clear of th
     for (const width of [390, 1100]) {
       const { context, page } = await openApp(browser, { setup: longCollection, viewport: { width, height: 844 } });
       const size = (selector) => page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-      await page.click('#view-switch [data-view="list"]');
+      await showAs(page, 'list');
       assert.equal(await size('#collection-list .record-title'), 16, `collection list at ${width}px`);
       await openTab(page, 'wishlist');
       assert.equal(await size('#collection-list .record-title'), 16, `wishlist at ${width}px`);
@@ -4129,9 +4154,9 @@ test('titles in lists are the size of the text, and page titles keep clear of th
   }
 });
 
-// ---------- Vinyl and CDs ----------
+// ---------- Vinyl, CDs and cassettes ----------
 
-// Aja on both media, two more records and one more CD, and a wish on each medium.
+// Aja on vinyl and CD, one more record, one more CD, a cassette, and a wish on vinyl and on CD.
 const bothMedia = (() => {
   const saved = (id, artist, title, year, format, extra = {}) => ({ id, artist, title, year, format, notes: '', addedAt: '2026-01-01T00:00:00.000Z', genres: ['rock'], genresCheckedAt: '2099-01-01T00:00:00.000Z', ...extra });
   return {
@@ -4151,37 +4176,65 @@ const withCollection = ({ records, wishlist = [] }) => (context) => context.addI
   localStorage.setItem('alexandria.wishlist.v1', w);
 }, [JSON.stringify(records), JSON.stringify(wishlist)]);
 
-const pickMedium = (page, name) => page.locator('#media-switch').getByRole('button', { name, exact: true }).click();
-// What the switch offers, with the one that's on in brackets, as a screen reader would tell them apart.
+// Chooses a format: on the chips, or on the collection's shelves, which have See all and All shelves.
+async function pickMedium(page, name) {
+  if (await page.locator('#media-switch').isVisible()) {
+    await page.locator('#media-switch').getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
+    return;
+  }
+  if (await page.locator('#all-shelves').isVisible()) await page.click('#all-shelves');
+  if (name !== 'All') await page.locator(`.shelf[data-medium="${name.toLowerCase()}"] header button`).click();
+}
+// What the chips offer, with the one that's on in brackets, as a screen reader would tell them apart.
 const switchShows = (page) => page.locator('#media-switch button:visible').evaluateAll((buttons) => buttons.map((b) => (b.getAttribute('aria-pressed') === 'true' ? `[${b.textContent}]` : b.textContent)).join(' '));
 
-test('the switch shows vinyl, CDs or both on the collection, the wishlist, Random and Stats', { skip: !chromium && 'playwright is not installed' }, async () => {
+// The shelves on the Collection page: each one's heading, count and titles, in order.
+const shelvesShow = (page) => page.locator('.shelf').evaluateAll((els) => els.map((el) => `${el.querySelector('h2').textContent} ${el.querySelector('header span').textContent}: ${[...el.querySelectorAll('.tile-title')].map((title) => title.textContent).join(', ')}`));
+
+test('the collection has a shelf for each format, and the chips choose one everywhere else', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
     const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection(bothMedia) });
     const tiles = () => page.locator('#collection-list .tile').evaluateAll((els) => els.map((el) => [...el.children].filter((part) => part.getAttribute('aria-hidden') !== 'true').map((part) => part.innerText).join(' / ')).sort());
-    assert.equal(await switchShows(page), '[All] Vinyl CD');
-    assert.equal(await text(page, '#collection-summary'), '5 albums by 4 artists');
-    assert.deepEqual(await tiles(), ['1999 / Prince', 'Aja / Steely Dan / CD', 'Aja / Steely Dan / Vinyl', 'Dummy / Portishead / CD', 'OK Computer / Radiohead / Vinyl'], 'each says what it is on, and a cassette is neither');
-
-    await page.click('#view-switch [data-view=list]');
-    assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · Vinyl · LP\nAja\nSteely Dan · 1977 · CD/);
-    await page.click('#view-switch [data-view=grid]');
-    assert.deepEqual(await page.locator('#filter-format optgroup').evaluateAll((groups) => groups.map((g) => g.label)), ['Vinyl', 'CD']);
+    assert.ok(await page.locator('#media-switch').isHidden(), 'the shelves say it, so there are no chips here');
+    assert.deepEqual(await shelvesShow(page), ['Vinyl 2: OK Computer, Aja', 'CDs 2: Dummy, Aja', 'Cassettes 1: 1999']);
+    assert.deepEqual(await tiles(), ['1999 / Prince', 'Aja / Steely Dan', 'Aja / Steely Dan', 'Dummy / Portishead', 'OK Computer / Radiohead'], 'the shelf says what they are on');
     await shot(page, 'cd-01-all');
 
-    await pickMedium(page, 'CD');
-    assert.equal(await switchShows(page), 'All Vinyl [CD]');
-    assert.equal(await text(page, '#collection-summary'), '2 CDs by 2 artists');
-    assert.deepEqual(await tiles(), ['Aja / Steely Dan', 'Dummy / Portishead']);
+    // The sheet beside the search sorts every shelf. Covers or a list is for one format.
+    await page.click('#sort-button');
+    assert.ok(await page.locator('#view-field').isHidden());
+    await page.click('#sort-dialog [data-sort=year]');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await shelvesShow(page), ['Vinyl 2: Aja, OK Computer', 'CDs 2: Aja, Dummy', 'Cassettes 1: 1999']);
+    await sortBy(page, 'artist');
 
-    assert.deepEqual(await page.locator('#filter-format option').allTextContents(), ['All formats', 'CD', 'Double CD', 'CD single', 'CD box set']);
-    assert.ok(await page.locator('#colors-btn').isHidden() && await page.locator('#shelf-btn').isHidden(), 'the vinyl tools are gone');
+    // A search leaves the shelves with a match
+    await page.fill('#filter-text', 'aja');
+    assert.deepEqual(await shelvesShow(page), ['Vinyl 1: Aja', 'CDs 1: Aja']);
+    await page.fill('#filter-text', '');
+
+    // See all opens one, and All shelves goes back. The keyboard goes along.
+    const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.textContent.trim());
+    await page.getByRole('button', { name: 'See all Cassettes' }).click();
+    assert.deepEqual(await tiles(), ['1999 / Prince']);
+    assert.equal(await text(page, '#shelf-name'), 'Cassettes');
+    assert.equal(await text(page, '#shelf-size'), '1');
+    await page.click('#all-shelves');
+    assert.equal(await focused(), 'See all Cassettes');
+    assert.equal(await page.locator('.shelf').count(), 3);
+    await page.getByRole('button', { name: 'See all CDs' }).click();
+    assert.deepEqual(await tiles(), ['Aja / Steely Dan', 'Dummy / Portishead']);
+    await showAs(page, 'list');
+    assert.match(await text(page, '#collection-list'), /Dummy\nPortishead · 1994 · Double CD\nAja\nSteely Dan · 1977 · CD/);
+    await showAs(page, 'grid');
     assert.deepEqual([await text(page, '#count-collection'), await text(page, '#count-wishlist')], ['2', '1']);
+
     await openTab(page, 'wishlist');
-    assert.match(await text(page, '#collection-list'), /^R\nOK Computer\nRadiohead · 1997\nGot it$/);
+    assert.equal(await switchShows(page), 'All 2 Vinyl 1 [CD 1] Cassette 0');
+    assert.match(await text(page, '#collection-list'), /^OK Computer\n[\s\S]*Radiohead · 1997\nGot it$/);
     await page.reload();
-    assert.equal(await switchShows(page), 'All Vinyl [CD]', 'remembered on this device');
+    assert.equal(await switchShows(page), 'All 2 Vinyl 1 [CD 1] Cassette 0', 'remembered on this device');
 
     // Got it keeps a wish on its own medium, while the album is owned on vinyl
     await page.getByRole('button', { name: 'Got it' }).click();
@@ -4206,11 +4259,11 @@ test('the switch shows vinyl, CDs or both on the collection, the wishlist, Rando
       await page.click('#spin-btn');
       picked.add(/CD$/.test(await text(page, '.pick-meta')));
     }
-    assert.equal(picked.size, 2, 'both come up on All');
+    assert.equal(picked.size, 2, 'CDs and the rest come up on All');
 
     // Stats counts what the switch shows
     await openTab(page, 'stats');
-    assert.equal(await text(page, '.stats-split'), '3 records and 2 CDs');
+    assert.equal(await text(page, '.stats-split'), '2 records, 2 CDs and 1 cassette');
     assert.match(await page.locator('.chart-label').textContent(), /5albums/);
     assert.equal(await page.locator('.stats-row').first().getAttribute('aria-label'), 'Rock, 4 albums, 80 percent');
     await shot(page, 'cd-02-stats-all');
@@ -4237,30 +4290,27 @@ test('a search that finds nothing in the collection or the wishlist goes on to A
     await page.fill('#filter-text', ' ok comp ');
     assert.equal(await text(page, '.no-match p'), 'No albums match "ok comp".');
     assert.equal(await found.innerText(), 'Add album');
+    await page.fill('#filter-text', '');
     await pickMedium(page, 'CD');
+    await page.fill('#filter-text', ' ok comp ');
     assert.equal(await found.innerText(), 'Add CD');
     await shot(page, 'find-to-add');
 
     // On vinyl, Add searches vinyl, with no second tap
+    await page.fill('#filter-text', '');
     await pickMedium(page, 'Vinyl');
+    await page.fill('#filter-text', ' ok comp ');
     assert.equal(await found.innerText(), 'Add record');
     await found.click();
     await page.locator('#search-results .result', { hasText: 'OK Computer' }).first().waitFor();
     assert.equal(await inAdd(), 'ok comp');
-    assert.equal(await switchShows(page), '[Vinyl] CD');
+    assert.equal(await switchShows(page), '[Vinyl] CD Cassette');
     await page.locator('#search-results .result', { hasText: 'OK Computer' }).first().getByRole('button', { name: 'Add' }).click();
 
     // Back shows it in the collection, under the same search
     await page.goBack();
     await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).waitFor();
     assert.equal(await page.inputValue('#filter-text'), ' ok comp ');
-
-    // An album that only the format filter hides isn't missing
-    await page.click('#filter-btn');
-    await page.selectOption('#filter-format', 'Double LP');
-    await page.fill('#filter-text', 'aja');
-    assert.equal(await text(page, '#collection-list'), 'No records match that search.');
-    await page.selectOption('#filter-format', '');
 
     // A new search leaves none of the last one's results up. The wishlist has the button too.
     await page.click('.segmented a[href="#wishlist"]');
@@ -4282,33 +4332,43 @@ test('a search that finds nothing in the collection or the wishlist goes on to A
   }
 });
 
-test('with no CDs, All still says records, and CD says how to start', { skip: !chromium && 'playwright is not installed' }, async () => {
+test('with one format, All shows its covers with no shelves or chips, and a wish for another brings the chips', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
-    const { context, page, errors } = await openApp(browser, { setup: withCollection({ records: bothMedia.records.filter((r) => !r.format.includes('CD')) }) });
-    assert.equal(await text(page, '#collection-summary'), '3 records by 3 artists');
-    assert.equal(await page.locator('#filter-format optgroup').count(), 0);
+    const { context, page, errors } = await openApp(browser, { setup: withCollection({ records: bothMedia.records.filter((r) => r.format.includes('LP')) }) });
+    assert.equal(await page.locator('.shelf').count(), 0);
+    assert.ok(await page.locator('#shelf-back').isHidden());
+    assert.equal(await page.getAttribute('#filter-text', 'placeholder'), 'Search records');
+    for (const tab of ['wishlist', 'random', 'stats']) {
+      await openTab(page, tab);
+      assert.ok(await page.locator('#media-switch').isHidden(), `nothing to choose on ${tab}`);
+      await openTab(page, 'collection');
+    }
     // Rows name the medium only once there are two kinds to tell apart, a wish for a CD included
-    const names = () => page.locator('#collection-list .tile .visually-hidden').allTextContents();
-    assert.deepEqual(await names(), []);
-    await page.click('#view-switch [data-view=list]');
+    await showAs(page, 'list');
     assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · LP/);
     await page.evaluate((wish) => {
       localStorage.setItem('alexandria.wishlist.v1', JSON.stringify([wish]));
       window.dispatchEvent(new Event('storage'));
     }, bothMedia.wishlist[1]);
     assert.match(await text(page, '#collection-list'), /Aja\nSteely Dan · 1977 · Vinyl · LP/);
-    await page.click('#view-switch [data-view=grid]');
-    assert.deepEqual(await names(), ['Vinyl', 'Vinyl'], 'and a cassette is neither');
+    await showAs(page, 'grid');
     await openTab(page, 'stats');
-    assert.match(await page.locator('.chart-label').textContent(), /3records/);
+    assert.equal(await switchShows(page), '[All 2] Vinyl 2 CD 0');
+    assert.match(await page.locator('.chart-label').textContent(), /2records/);
     await openTab(page, 'random');
     assert.equal(await text(page, '#spin-btn'), 'Pick a record');
-    await openTab(page, 'collection');
     await pickMedium(page, 'CD');
+    await openTab(page, 'collection');
     assert.equal(await text(page, '#collection-empty-title'), 'No CDs yet');
+    await page.click('#all-shelves');
+    assert.equal(await page.locator('#collection-list .tile').count(), 2);
+    await openTab(page, 'add');
+    await pickMedium(page, 'Cassette');
+    await openTab(page, 'collection');
+    assert.equal(await text(page, '#collection-empty-title'), 'No cassettes yet');
     await page.click('#collection-empty-add');
-    await page.locator('#add-heading', { hasText: 'Add a CD' }).waitFor();
+    await page.locator('#add-heading', { hasText: 'Add a cassette' }).waitFor();
     assert.deepEqual(errors, []);
     await context.close();
   } finally {
@@ -4321,10 +4381,10 @@ test('Add and Discography work on one medium, and going back to the collection r
   try {
     const { context, page, errors, mbCalls } = await openApp(browser, { setup: withCollection(bothMedia) });
     await openTab(page, 'add');
-    assert.equal(await switchShows(page), '[Vinyl] CD', 'vinyl, when none was ever picked');
+    assert.equal(await switchShows(page), '[Vinyl] CD Cassette', 'vinyl, when none was ever picked');
     assert.equal(await text(page, '#add-heading'), 'Add a record');
     await openTab(page, 'collection');
-    assert.equal(await switchShows(page), '[All] Vinyl CD', 'left alone, All comes back');
+    assert.equal(await page.locator('.shelf').count(), 3, 'left alone, the shelves come back');
 
     // A search follows the switch, and what it finds is added as a CD
     await openTab(page, 'add');
@@ -4341,7 +4401,7 @@ test('Add and Discography work on one medium, and going back to the collection r
     const okc = () => page.evaluate(() => JSON.parse(localStorage.getItem('alexandria.records.v1')).filter((r) => r.artist === 'Radiohead').map((r) => r.format).sort());
     assert.deepEqual(await okc(), ['Double CD', 'Double LP'], 'the format chosen under Add as');
     await openTab(page, 'collection');
-    assert.equal(await switchShows(page), 'All Vinyl [CD]', 'a tap there changes the one switch');
+    assert.equal(await text(page, '#shelf-name'), 'CDs', 'a tap there changes the one choice');
 
     // Vinyl's barcode while adding CDs is offered as vinyl
     await openTab(page, 'add');
@@ -4353,9 +4413,9 @@ test('Add and Discography work on one medium, and going back to the collection r
 
     // The discography is worked out for both at once, so switching asks for nothing
     await openTab(page, 'collection');
-    await pickMedium(page, 'All');
+    await page.click('#all-shelves');
     await openTab(page, 'discography');
-    assert.equal(await switchShows(page), 'Vinyl [CD]', 'the one picked last');
+    assert.equal(await switchShows(page), 'Vinyl [CD] Cassette', 'the one picked last');
     await page.selectOption('#disco-artist', { label: 'Radiohead (1)' });
     await discoReady(page);
     assert.deepEqual(await page.locator('#disco-filters .toggle').evaluateAll((els) => els.slice(0, 2).map((el) => el.innerText.replace(/\n.*/, ''))), ['CD only', 'Studio albums'], 'no 45s on CD');
@@ -4380,16 +4440,138 @@ test('Add and Discography work on one medium, and going back to the collection r
   }
 });
 
+test('a cassette can be found, scanned, wished for, opened and picked on Random', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { context, page, errors, mbCalls } = await openApp(browser, { viewport: { width: 390, height: 844 }, setup: withCollection({ records: bothMedia.records.slice(0, 2) }) });
+    const cassettes = async (key) => (await savedList(page, key)).filter((r) => r.format === 'Cassette').map((r) => [r.artist, r.title, r.pressing && r.pressing.id]);
+
+    // Its barcode says what it is, whatever you're adding
+    await openTab(page, 'add');
+    await page.fill('#search-form [name=q]', tuskCassette.barcode);
+    await page.press('#search-form [name=q]', 'Enter');
+    await page.locator('#search-status', { hasText: 'MusicBrainz lists that barcode on cassette. You can add it as a cassette.' }).waitFor();
+    await page.getByRole('button', { name: 'Add as cassette' }).waitFor();
+
+    // A search while adding cassettes looks for cassettes, and the wishlist keeps one
+    await pickMedium(page, 'Cassette');
+    assert.equal(await text(page, '#add-heading'), 'Add a cassette');
+    assert.deepEqual(await page.locator('#add-format option').allTextContents(), ['Cassette', 'Double cassette', 'Cassette single']);
+    await page.fill('#search-form [name=q]', 'tusk');
+    await page.waitForFunction(() => /Fleetwood Mac/.test(document.querySelector('#search-results').textContent) && !document.querySelector('#search-status').textContent.includes('barcode'));
+    assert.match(mbCalls.at(-1).searchParams.get('query'), /format:\(cassette\)/);
+    await page.locator('#search-results .result').getByRole('button', { name: 'Wishlist' }).click();
+    await page.locator('#toast.show').waitFor();
+    assert.deepEqual(await cassettes('wishlist'), [['Fleetwood Mac', 'Tusk\u00a0(Cassette)', null]]);
+    await openTab(page, 'collection');
+    await openTab(page, 'wishlist');
+    assert.equal(await switchShows(page), 'All 1 Vinyl 0 CD 0 [Cassette 1]');
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await page.locator('#toast.show', { hasText: 'Added Tusk' }).waitFor();
+    assert.equal((await cassettes('records')).length, 1);
+
+    // It has a shelf of its own, and its page has a case and a tape. A tap goes round the three views.
+    await openTab(page, 'collection');
+    await page.click('#all-shelves');
+    assert.deepEqual(await shelvesShow(page), ['Vinyl 1: Aja', 'CDs 1: Aja', 'Cassettes 1: Tusk']);
+    await page.locator('.shelf[data-medium=cassette] .tile').click();
+    await page.locator('.record-pressing h2', { hasText: 'Your edition' }).waitFor();
+    const art = page.locator('#record-art');
+    assert.equal(await page.locator('#record-art .tape-case').count(), 1);
+    assert.match(await page.locator('#record-art .tape').textContent(), /Tusk/);
+    const seen = [];
+    for (let i = 0; i < 4; i++) {
+      seen.push(await art.getAttribute('data-art'));
+      assert.match(await art.getAttribute('aria-label'), /tape|case/);
+      await art.click();
+    }
+    assert.equal(new Set(seen).size, 3);
+    assert.equal(seen[3], seen[0]);
+    await shot(page, 'tape-01-page');
+
+    // The edition is chosen from the cassettes only, and there is no vinyl color
+    await page.click('#record-edit');
+    assert.equal(await text(page, '#edit-heading'), 'Edit cassette');
+    assert.ok(await page.locator('#vinyl-choice').isHidden());
+    await page.getByRole('button', { name: 'Which edition do I have?' }).click();
+    await page.locator('.pressing-row').waitFor();
+    assert.deepEqual(await page.locator('.pressing-when').allTextContents(), ['1979-10-12 · US'], 'only the cassette');
+    await page.locator('.pressing-row').getByRole('button', { name: 'This one' }).click();
+    await page.click('#edit-form button[value=save]');
+    await page.locator('#toast.show', { hasText: 'Saved' }).waitFor();
+
+    // Changing it to a CD swaps the art, and back
+    for (const [format, part] of [['CD', '.cd'], ['Cassette', '.tape-case']]) {
+      await page.click('#record-edit');
+      await page.selectOption('#edit-form [name=format]', format);
+      await page.click('#edit-form button[value=save]');
+      await page.locator(`#record-art ${part}`).first().waitFor();
+      assert.equal(await page.locator('#record-art .tape-case').count(), format === 'CD' ? 0 : 1);
+    }
+
+    await openTab(page, 'random');
+    await pickMedium(page, 'Cassette');
+    assert.equal(await text(page, '#spin-btn'), 'Pick a cassette');
+    await page.click('#spin-btn');
+    assert.equal(await text(page, '.pick-title'), 'Tusk');
+    assert.equal(await page.locator('.big-disc[data-pick="now"]').getAttribute('data-medium'), 'cassette');
+    assert.match(await page.locator('.big-disc[data-pick="now"] .tape').textContent(), /Tusk/);
+    await shot(page, 'tape-02-random');
+    await openTab(page, 'stats');
+    await page.click('#stats-switch [data-by=artist]');
+    assert.match(await page.locator('.chart-label').textContent(), /1cassette/);
+    await assertNoJunkText(page, 'Stats on cassette');
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the menu and the sort sheet open, close and fit on a phone and on a computer', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const [width, colorScheme] of [[320, 'light'], [1280, 'dark']]) {
+      const { context, page, errors } = await openApp(browser, { viewport: { width, height: 700 }, colorScheme, setup: async (ctx) => {
+        await fakeSyncService().install()(ctx);
+        await withCollection(bothMedia)(ctx);
+      } });
+      for (const [button, sheet] of [['#menu-button', '#menu-dialog'], ['#sort-button', '#sort-dialog']]) {
+        await page.click(button);
+        await page.waitForFunction((q) => document.querySelector(q).getAnimations().every((a) => a.playState === 'finished'), sheet);
+        const box = await page.locator(sheet).boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 700, `${sheet} fits at ${width}px`);
+        const small = await page.locator(`${sheet} button:visible, ${sheet} a:visible`).evaluateAll((els) => els.filter((el) => el.offsetHeight < 40).map((el) => el.textContent));
+        assert.deepEqual(small, [], 'big enough to tap');
+        await shot(page, `sheet-${sheet.slice(1)}-${width}`);
+        await page.keyboard.press('Escape');
+        assert.ok(await page.locator(sheet).isHidden());
+        assert.equal(await page.evaluate(() => `#${document.activeElement.id}`), button, 'the keyboard goes back to the button');
+        // A tap outside closes it too
+        await page.click(button);
+        await page.mouse.click(10, 650 * (width < 640 ? 0.05 : 1));
+        assert.ok(await page.locator(sheet).isHidden(), `a tap outside closes ${sheet}`);
+      }
+      // Going somewhere from the menu closes it
+      await fromMenu(page, '#colors-btn');
+      await page.locator('#view-colors').waitFor();
+      assert.ok(await page.locator('#menu-dialog').isHidden());
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test('a soundtrack that never came out on CD can be found and added as a CD', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
     const { context, page, errors, mbCalls } = await openApp(browser, { viewport: { width: 390, height: 844 } });
     await openTab(page, 'add');
-    assert.match(await text(page, '#add-hint'), /plus studio albums that aren't confirmed on vinyl yet\.$/);
     await page.fill('#search-form [name=q]', 'skylark ost');
     await page.locator('#search-status', { hasText: 'No vinyl records found' }).waitFor();
     await pickMedium(page, 'CD');
-    assert.match(await text(page, '#add-hint'), /plus studio albums, EPs, soundtracks and mixtapes that aren't confirmed on CD yet\.$/);
     const row = page.locator('#search-results .result');
     await row.waitFor();
     assert.match(await row.innerText(), /^Skylark: Original Soundtrack\nSome Composer · 2018 · Album \+ Soundtrack\nCD not confirmed\nConfirm\n(Wishlist\n)?Add$/);
@@ -4429,7 +4611,7 @@ test('a soundtrack that never came out on CD can be found and added as a CD', { 
   }
 });
 
-test('the name, the switch and the sync button share one row at every width, and the tabs join them on a computer', { skip: !chromium && 'playwright is not installed' }, async () => {
+test('the name and the menu button share one row at every width, and the tabs join them on a computer', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
     const { context, page } = await openApp(browser, { setup: async (ctx) => {
@@ -4440,14 +4622,17 @@ test('the name, the switch and the sync button share one row at every width, and
     await page.addStyleTag({ content: '.brand { font-family: "DejaVu Sans", Verdana, sans-serif; font-weight: 700; }' });
     for (const width of [320, 360, 412, 761, 1280]) {
       await page.setViewportSize({ width, height: 800 });
-      const boxes = await page.evaluate(() => ['.brand', '#media-switch', '.tabs', '#sync-button'].filter((q) => getComputedStyle(document.querySelector(q)).position !== 'fixed').map((q) => {
+      const boxes = await page.evaluate(() => ['.brand', '.tabs', '#menu-button'].filter((q) => getComputedStyle(document.querySelector(q)).position !== 'fixed').map((q) => {
         const { left, right, top, bottom } = document.querySelector(q).getBoundingClientRect();
         return { q, left, right, middle: (top + bottom) / 2 };
       }));
-      assert.equal(boxes.length, width > 760 ? 4 : 3);
+      assert.equal(boxes.length, width > 760 ? 3 : 2);
       boxes.slice(1).forEach((box, i) => assert.ok(box.left >= boxes[i].right, `${box.q} runs into ${boxes[i].q} at ${width}px`));
       assert.ok(boxes.every((box) => Math.abs(box.middle - boxes[0].middle) < 2), `one row at ${width}px`);
       assert.ok(boxes[0].left >= 0 && boxes.at(-1).right <= width, `inside the screen at ${width}px`);
+      await openTab(page, 'wishlist');
+      const chips = await page.locator('#media-switch').evaluate((el) => ({ right: el.lastElementChild.getBoundingClientRect().right, end: document.documentElement.clientWidth, spare: el.scrollWidth - el.clientWidth }));
+      assert.ok(chips.right <= chips.end && chips.spare <= 0, `the chips fit at ${width}px`);
       const small = await page.locator('#media-switch button').evaluateAll((buttons) => buttons.filter((b) => b.offsetHeight < 36 || b.offsetWidth < 30).length);
       assert.equal(small, 0, `big enough to tap at ${width}px`);
     }
@@ -4487,11 +4672,8 @@ test('a CD\'s page and edit dialog talk about its edition, and have no vinyl col
     await page.locator('#toast.show', { hasText: 'Saved' }).waitFor();
     await page.locator('.record-pressing h2', { hasText: 'Your edition' }).waitFor();
     assert.equal(await page.locator('.record-pressing dt', { hasText: 'Vinyl' }).count(), 0);
-    assert.equal(await switchShows(page), 'All Vinyl [CD]');
-
-    // From one CD's page, the switch goes back to the list
-    await pickMedium(page, 'Vinyl');
-    await page.locator('#collection-summary', { hasText: '1 record by 1 artist' }).waitFor();
+    await backToList(page);
+    assert.equal(await text(page, '#shelf-name'), 'CDs');
     assert.deepEqual(errors, []);
     await context.close();
   } finally {
@@ -4521,7 +4703,7 @@ test('a CD on Random opens its small case in place, clear of the buttons, and it
       });
       let widest = 0;
       const [slot, button] = [await boxOf(page, '#pick-cover'), await boxOf(page, '#spin-btn')];
-      for (let ms = 600; ms <= 950; ms += 25) {
+      for (let ms = 600; ms <= 2100; ms += 100) {
         await page.evaluate((time) => window.opening.forEach((animation) => { animation.currentTime = time; }), ms);
         const [lid, tray] = [await boxOf(page, `${PICKED} .cd-face`), await boxOf(page, `${PICKED} .cd-tray`)];
         if (ms >= 800) assert.ok(lid.left >= slot.left - 6, `the lid stays in its place ${ms} ms in at ${width}px`);
@@ -4529,6 +4711,15 @@ test('a CD on Random opens its small case in place, clear of the buttons, and it
         widest = Math.max(widest, tray.width - lid.width);
       }
       assert.ok(widest > slot.width * 0.6, `the lid opens, by ${Math.round(widest)}px`);
+      // Slowly enough to see: the disc is still coming out after the big one has landed, and is gone before the lid shuts
+      const small = (time) => page.evaluate((at) => {
+        window.opening.forEach((animation) => { animation.currentTime = at; });
+        const style = getComputedStyle(document.querySelector('#pick-cover [data-pick="now"] .pick-inside'));
+        return { down: new DOMMatrix(style.transform).f, seen: Number(style.opacity) };
+      }, time);
+      const [landed, late] = [await small(1350), await small(1700)];
+      assert.ok(landed.down > 10 && landed.seen === 1, JSON.stringify(landed));
+      assert.equal(late.seen, 0);
     }
     // Made a record from its page, the pick gets a sleeve when you come back
     await page.waitForTimeout(100);
@@ -4816,13 +5007,16 @@ test('Random\'s next record is chosen again when the filters, the switch or that
     await pickMedium(page, 'All');
     await atRest(page);
     const vinyl = await picked(page);
-    await page.selectOption('#random-format', 'CD');
+    await page.selectOption('#random-artist', { label: 'Artist 2' });
     await touch.swipe([290, 600], [100, 600]);
-    await atRest(page);
+    await atRest(page, 1);
     assert.match(await picked(page), /^CD/, `from ${vinyl} to a CD`);
     assert.equal(await page.locator(`${PICKED} .cd-tray`).count(), 1);
 
     // The next record deleted on another tab while a finger holds it: nothing is picked
+    await page.selectOption('#random-artist', '');
+    await pickMedium(page, 'CD');
+    await atRest(page);
     const [last, gone] = [await picked(page), await next()];
     await touch.down(300, 600);
     await touch.move([300, 600], [150, 600]);
@@ -4850,9 +5044,9 @@ test('swiping right on Random goes back through the last three, and left comes f
     const right = () => touch.swipe([90, 600], [270, 600]);
     // Both sides are drawn and waiting, or only the ones named.
     const drawn = (...sides) => page.waitForFunction((want) => ['next', 'back'].every((side) => document.querySelectorAll(`.big-disc.waiting[data-pick="${side}"]`).length === Number(want.includes(side))), sides);
-    const go = async (swipe) => {
+    const go = async (swipe, discs = 2) => {
       await swipe();
-      await atRest(page);
+      await atRest(page, discs);
       assert.equal(await text(page, `${WORDS} .big-title`), await picked(page));
       return picked(page);
     };
@@ -4914,8 +5108,9 @@ test('swiping right on Random goes back through the last three, and left comes f
 
     // Changing a filter does the same
     await go(right);
-    await page.selectOption('#random-format', 'CD');
-    assert.match(await go(left), /^CD/);
+    const only = picks[3] === 'CD Seven' ? 'CD Eight' : 'CD Seven';
+    await page.selectOption('#random-artist', { label: only === 'CD Seven' ? 'Artist 6' : 'Artist 7' });
+    assert.equal(await go(left, 1), only);
     assert.equal(await go(right), picks[3], 'the filters only choose new ones');
 
     // Reloading the app forgets them
@@ -4998,6 +5193,132 @@ test('the notes on Random\'s record show whole, with no slanted letter cut off a
   }
 });
 
+test('on Random a cassette drops into the player, which stays put from one cassette to the next', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const tapes = shelfOf('One', 'Two', 'Three');
+    for (const record of tapes.records) record.format = 'Cassette';
+    const { context, page, errors } = await openRandom(browser, tapes);
+    const touch = await finger(page);
+    // How far the player is to the side, how far the tape is above its place, in tapes, and whether it plays.
+    const state = (which = 'now') => page.evaluate((pick) => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const [front, tape] = [box('.player.front'), box(`.big-disc[data-pick="${pick}"] .tape`)];
+      return {
+        aside: Math.round(front.left + front.width / 2 - document.documentElement.clientWidth / 2),
+        above: (front.top + front.height * 0.4207 - (tape.top + tape.height / 2)) / tape.height,
+        playing: document.querySelector('#pick-area').classList.contains('playing'),
+      };
+    }, which);
+    const inside = async (message) => {
+      const { aside, above, playing } = await state();
+      assert.ok(aside === 0 && Math.abs(above) < 0.02 && playing, `${message}: ${JSON.stringify({ aside, above, playing })}`);
+    };
+    assert.deepEqual([(await state()).aside, (await state()).playing], [0, false], 'before a pick the player is there and still');
+
+    // The new tape waits above the player, then falls in, and only then does it play
+    await page.click('#spin-btn');
+    await page.waitForTimeout(200);
+    const coming = await state();
+    assert.ok(coming.above > 1 && coming.aside === 0 && !coming.playing, JSON.stringify(coming));
+    await atRest(page);
+    await inside('in the player');
+    await shot(page, 'tape-03-player');
+
+    // Under a finger the tape comes up out of it, and goes back in when let go too soon
+    await touch.down(300, 600);
+    await touch.move([300, 600], [230, 600]);
+    await page.waitForTimeout(80);
+    const pulled = await state();
+    assert.ok(pulled.above > 0.2 && pulled.aside === 0 && !pulled.playing, JSON.stringify(pulled));
+    await touch.move([230, 600], [285, 600]);
+    await page.waitForTimeout(120);
+    await touch.up();
+    await atRest(page);
+    await inside('back in');
+
+    // A swipe picks another, and a second one right after it starts from the tape in its place
+    const first = await picked(page);
+    await touch.swipe([300, 600], [120, 600]);
+    await touch.swipe([300, 600], [120, 600]);
+    await atRest(page);
+    assert.notEqual(await picked(page), first);
+    await inside('after two quick swipes');
+    assert.deepEqual(errors, []);
+    await context.close();
+
+    // Between a record and a cassette, the player comes and goes with its tape
+    const mixed = shelfOf('Record', 'Tape');
+    mixed.records[1].format = 'Cassette';
+    const both = await openRandom(browser, mixed);
+    await pickUntil(both.page, 'Record');
+    await atRest(both.page);
+    assert.ok(await both.page.locator('.player.front').isHidden(), 'no player for a record');
+    for (const [title, sideways] of [['Tape', 1], ['Record', -1]]) {
+      await both.page.click('#spin-btn');
+      await both.page.waitForTimeout(350);
+      const x = await both.page.locator('.player.front').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e);
+      assert.ok(Math.sign(x) === sideways, `${title}: the player is at ${x}`);
+      await atRest(both.page);
+      assert.equal(await picked(both.page), title);
+      assert.equal(await both.page.locator('.player.front').isVisible(), title === 'Tape');
+    }
+    assert.deepEqual(both.errors, []);
+    await both.context.close();
+
+    // With reduced motion it's just there
+    const calm = await openRandom(browser, tapes, { ...TOUCH_PHONE, reducedMotion: 'reduce' });
+    await calm.page.click('#spin-btn');
+    await atRest(calm.page);
+    assert.ok(await calm.page.locator('.player.front').isVisible());
+    assert.equal(await calm.page.locator('.big-disc[data-pick="now"] .tape').evaluate((el) => getComputedStyle(el).transform), 'none');
+    assert.deepEqual(calm.errors, []);
+    await calm.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('on Random a needle comes down on a record, clear of its words, and there is none for a CD or a cassette', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const shelf = shelfOf('A Rather Long Title That Goes On and On for Lines', 'CD Two', 'Tape');
+    shelf.records[2].format = 'Cassette';
+    const [title] = shelf.records.map((record) => record.title);
+    const { context, page, errors } = await openRandom(browser, shelf, { ...TOUCH_PHONE, viewport: { width: 390, height: 844 } });
+    const needle = () => page.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const [head, area] = [box('.needle-head'), box('#pick-area')];
+      const [x, y] = [head.left + head.width / 2 - area.left - area.width / 2, area.bottom - head.bottom];
+      return { seen: getComputedStyle(document.querySelector('.needle')).opacity === '1', from: Math.hypot(x, y) / area.height, left: head.left, right: head.right, screen: area.right };
+    });
+    const settled = () => page.waitForFunction(() => !document.querySelector('.needle').getAnimations({ subtree: true }).length);
+    for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(250);
+      await pickUntil(page, title);
+      await atRest(page);
+      await settled();
+      const down = await needle();
+      assert.ok(down.seen && down.from > 0.35 && down.from < 0.95 && down.right < down.screen, `${width}px: ${JSON.stringify(down)}`);
+      const words = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.big-words[data-pick="now"] p')].map((p) => p.getBoundingClientRect().right)));
+      assert.ok(words <= down.left, `${width}px: the words end at ${words}, the needle is at ${down.left}`);
+      if (width === 390) await shot(page, 'needle-01');
+      // It's lifted aside while another comes in
+      await page.click('#spin-btn');
+      assert.equal(await page.evaluate(() => document.querySelector('#pick-area').classList.contains('playing')), false);
+      await atRest(page);
+      await settled();
+      assert.notEqual(await picked(page), title);
+      assert.equal((await needle()).seen, false, 'none for a CD or a cassette');
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Random keeps its pick through Details, and says why when there is nothing to pick', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
@@ -5013,13 +5334,6 @@ test('Random keeps its pick through Details, and says why when there is nothing 
     await atRest(page);
     assert.equal(await picked(page), last);
     assert.equal(await text(page, `${WORDS} .big-title`), last);
-    await page.selectOption('#random-format', 'CD single').catch(() => {});
-    await page.selectOption('#random-format', '12" single').catch(() => page.selectOption('#random-format', { index: 2 }));
-    await atRest(page, 1);
-    await touch.swipe([300, 600], [120, 600]);
-    assert.equal(await text(page, '#random-status'), 'No records match those filters.');
-    assert.equal(await picked(page), last);
-
     const empty = await openRandom(browser, { records: [] });
     await (await finger(empty.page)).swipe([300, 600], [120, 600]);
     assert.equal(await text(empty.page, '#random-status'), 'Add some records first, then come back for a pick.');
@@ -5138,7 +5452,7 @@ test('CDs in the cover grid sit in a case, all from one image', { skip: !chromiu
   }
 });
 
-test('with both on All, records show their disc in its color, as tall as a case, and nowhere else', { skip: !chromium && 'playwright is not installed' }, async () => {
+test('on the shelves, records show their disc in its color, as tall as a case, and nowhere else', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {
     const [aja, ajaCd, okc, tape, dummyCd] = bothMedia.records;
@@ -5171,13 +5485,6 @@ test('with both on All, records show their disc in its color, as tall as a case,
     await backToList(page);
     assert.match((await discs())['OK Computer'], /rgb\(46, 139, 58\)$/);
 
-    // The filter hides the CDs, and the records stay as they were
-    await page.click('#filter-btn');
-    await page.selectOption('#filter-format', 'LP');
-    assert.equal(await page.locator('.cd-closed').count(), 0);
-    assert.equal(Object.keys(await discs()).length, 2);
-    await page.selectOption('#filter-format', '');
-
     await pickMedium(page, 'Vinyl');
     assert.deepEqual(await discs(), {});
     await pickMedium(page, 'All');
@@ -5186,8 +5493,8 @@ test('with both on All, records show their disc in its color, as tall as a case,
     assert.deepEqual(errors, []);
     await context.close();
 
-    const vinylOnly = await openApp(browser, { setup: withCollection({ records: records.filter((r) => !r.format.includes('CD')), wishlist: bothMedia.wishlist }) });
-    assert.equal(await vinylOnly.page.locator('#collection-list .tile').count(), 4);
+    const vinylOnly = await openApp(browser, { setup: withCollection({ records: records.filter((r) => r.format.includes('LP')), wishlist: bothMedia.wishlist }) });
+    assert.equal(await vinylOnly.page.locator('#collection-list .tile').count(), 3);
     assert.equal(await vinylOnly.page.locator('.peek').count(), 0, 'a wish for a CD puts none in the grid');
     await vinylOnly.context.close();
   } finally {
@@ -5206,32 +5513,32 @@ test('Discography opened from an album shows that album\'s medium, and All comes
     await page.goto(`${PAGE_URL}#record/okc-cd`);
     await page.click('#record-discography');
     await discoReady(page);
-    assert.equal(await switchShows(page), 'Vinyl [CD]');
+    assert.equal(await switchShows(page), 'Vinyl [CD] Cassette');
     assert.match(await text(page, '#disco-owned'), /You have: CD$/);
     assert.match(await text(page, '#disco-filters'), /^CD only/);
     await openTab(page, 'collection');
-    assert.equal(await switchShows(page), '[All] Vinyl CD');
+    assert.equal(await page.locator('.shelf').count(), 3);
     await page.goBack();
     await page.locator('#disco-owned').waitFor();
-    assert.equal(await switchShows(page), 'Vinyl [CD]', 'Back finds it as it was');
+    assert.equal(await switchShows(page), 'Vinyl [CD] Cassette', 'Back finds it as it was');
     await openTab(page, 'add');
-    assert.equal(await switchShows(page), '[Vinyl] CD', 'the last one picked, for anything else');
+    assert.equal(await switchShows(page), '[Vinyl] CD Cassette', 'the last one picked, for anything else');
 
     // From a record in the list, with CD picked last
     await openTab(page, 'collection');
     await pickMedium(page, 'CD');
     await pickMedium(page, 'All');
-    await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).filter({ hasText: 'Vinyl' }).click();
+    await page.locator('#collection-list .tile', { hasText: 'OK Computer' }).first().click();
     await page.click('#record-discography');
     await discoReady(page);
-    assert.equal(await switchShows(page), '[Vinyl] CD');
+    assert.equal(await switchShows(page), '[Vinyl] CD Cassette');
     assert.match(await text(page, '#disco-owned'), /You have: Double LP$/);
 
     // A tap there is a choice like any other
     await pickMedium(page, 'CD');
     assert.match(await text(page, '#disco-owned'), /You have: CD$/);
     await openTab(page, 'collection');
-    assert.equal(await switchShows(page), 'All Vinyl [CD]');
+    assert.equal(await text(page, '#shelf-name'), 'CDs');
     assert.deepEqual(errors, []);
     await context.close();
   } finally {
@@ -5332,8 +5639,8 @@ test("after an update the app asks once if you'd like to see what's new, and som
     assert.equal(await asked(fresh.page), false);
     await seedShelf(fresh.page, [{ id: 'r1', artist: 'Radiohead', title: 'Kid A' }]);
     assert.equal(await asked(fresh.page), false);
-    assert.equal(await text(fresh.page, '.news-link'), `Version ${LATEST} · What's new`);
-    await fresh.page.click('.news-link a');
+    assert.equal(await fresh.page.locator('#news-version').textContent(), LATEST);
+    await fromMenu(fresh.page, '#news-btn');
     await fresh.page.locator('#view-news').waitFor();
     assert.equal(await fresh.page.locator('.news-release').count(), RELEASES.length);
     assert.equal(await fresh.page.locator('.news-unseen').count(), 0);
@@ -5344,7 +5651,7 @@ test("after an update the app asks once if you'd like to see what's new, and som
     for (const colorScheme of ['light', 'dark']) {
       const { context, page, errors } = await openApp(browser, { viewport: { width: 390, height: 844 }, colorScheme, asksNews: true, setup: withCollection(bothMedia) });
       await page.locator('#news-dialog').waitFor();
-      assert.match(await text(page, '#news-ask-text'), /Share your lists.* Would you like to look\?$/);
+      assert.match(await text(page, '#news-ask-text'), /^Cassettes, A shelf for each format, .* Would you like to look\?$/);
       await shot(page, `news-01-ask-${colorScheme}`);
       await page.getByRole('button', { name: 'Yes, show me' }).click();
       await page.locator('#view-news').waitFor();

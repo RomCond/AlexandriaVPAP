@@ -36,6 +36,14 @@
   --logo-record: #1a1f2c;
   --logo-groove: #2c3244;
   --logo-blue: #5b85ff;
+  /* The player and the needle on Random: the light on their case, the player's keys, their light metal and its
+     edge, and their dark parts and the lines on them. */
+  --gear-shine: 1;
+  --gear-key: #d3daea;
+  --gear: #eef1f9;
+  --gear-edge: #b9c2d8;
+  --gear-dark: #232a3c;
+  --gear-groove: #4b5677;
   /* Links and small actions on the record page: the accent, and the pastel blue in dark mode. */
   --accent-text: #1f4dff;
   /* The Stats chart: six colors in a fixed order, checked for color blindness, and a grey for the rest. */
@@ -81,6 +89,12 @@
     --logo-record: #141927;
     --logo-groove: #262e45;
     --logo-blue: #6e92ff;
+    --gear-shine: 0.12;
+    --gear-key: #39425c;
+    --gear: #c3cbe0;
+    --gear-edge: #7f8aa8;
+    --gear-dark: #242c42;
+    --gear-groove: #4d5980;
     --accent-text: #9cb5ff;
     --chart-1: #338ced;
     --chart-2: #e76624;
@@ -170,7 +184,7 @@ a { color: var(--accent); }
   -webkit-backdrop-filter: blur(10px);
 }
 
-/* Wider than the page below it, so the name, the switch and the tabs share a row. */
+/* Wider than the page below it, so the name, the tabs and the menu share a row. */
 .header-inner {
   max-width: 960px;
   display: flex;
@@ -201,35 +215,6 @@ a { color: var(--accent); }
   flex: none;
   width: 32px;
   height: 32px;
-}
-
-/* All, Vinyl or CD, next to the name on every screen. */
-.media-switch {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  margin: -6px 0;
-  padding: 3px;
-  border-radius: 11px;
-  background: var(--surface-2);
-}
-
-.media-switch button {
-  min-height: 38px;
-  padding: 4px 11px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.media-switch button:hover { color: var(--ink); }
-
-.media-switch button[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow);
 }
 
 .tabs {
@@ -275,36 +260,44 @@ a { color: var(--accent); }
   line-height: 1.6;
 }
 
-/* The sync button at the end of the header. Its dot says how sync is doing, and for the site's owner
+/* The menu's button at the end of the header. Its dot says how sync is doing, and for the site's owner
    a count says how many requests are waiting. It keeps a 44px tap target, and the negative margins
    keep it from making the row with the name taller on a phone. */
-.sync-button {
-  position: relative;
+.menu-button, .icon-button {
   flex: none;
   width: 44px;
-  margin: -7px 0;
   padding: 0;
+}
+
+.menu-button {
+  position: relative;
+  margin: -7px 0;
   border-color: transparent;
   border-radius: 12px;
   background: transparent;
-  color: var(--muted);
 }
 
-.sync-button:hover { color: var(--ink); background: var(--surface-2); }
+.menu-button:hover { background: var(--surface-2); }
 
-.sync-button svg {
+.menu-button svg {
   width: 26px;
   height: 26px;
+  fill: currentColor;
+}
+
+.icon-button svg {
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linejoin: round;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .sync-dot {
   position: absolute;
-  right: 7px;
-  bottom: 9px;
+  top: 7px;
+  right: 6px;
   width: 11px;
   height: 11px;
   border: 2px solid var(--bg);
@@ -312,19 +305,20 @@ a { color: var(--accent); }
   background: var(--muted);
 }
 
-.sync-button[data-tone="off"] .sync-dot { display: none; }
-.sync-button[data-tone="ok"] { color: var(--ink); }
-.sync-button[data-tone="ok"] .sync-dot { background: var(--ok); }
-.sync-button[data-tone="busy"] .sync-dot { background: var(--accent); animation: sync-pulse 0.9s ease-in-out infinite alternate; }
-.sync-button[data-tone="waiting"] .sync-dot { background: var(--bg); box-shadow: inset 0 0 0 2px var(--accent); }
-.sync-button[data-tone="paused"] .sync-dot { background: var(--muted); }
-.sync-button[data-tone="problem"] { color: var(--danger); }
-.sync-button[data-tone="problem"] .sync-dot { background: var(--danger); }
+/* The count takes the dot's place. */
+.menu-button:not([data-tone]) .sync-dot,
+.menu-button[data-tone="off"] .sync-dot,
+.sync-dot:has(+ .sync-count:not([hidden])) { display: none; }
+.menu-button[data-tone="ok"] .sync-dot { background: var(--ok); }
+.menu-button[data-tone="busy"] .sync-dot { background: var(--accent); animation: sync-pulse 0.9s ease-in-out infinite alternate; }
+.menu-button[data-tone="waiting"] .sync-dot { background: var(--bg); box-shadow: inset 0 0 0 2px var(--accent); }
+.menu-button[data-tone="paused"] .sync-dot { background: var(--muted); }
+.menu-button[data-tone="problem"] .sync-dot { background: var(--danger); }
 
 @keyframes sync-pulse { to { opacity: 0.25; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .sync-button[data-tone="busy"] .sync-dot { animation: none; }
+  .menu-button[data-tone="busy"] .sync-dot { animation: none; }
 }
 
 .sync-count {
@@ -395,29 +389,24 @@ a { color: var(--accent); }
   }
 
   .tabs .count { display: none; }
-  .sync-button { margin-left: auto; }
+  .menu-button { margin-left: auto; }
 }
 
 /* Between a phone and the full header, everything on the row is a little smaller. */
 @media (min-width: 761px) and (max-width: 959px) {
   .header-inner { gap: 10px; }
   .brand { gap: 8px; font-size: 0.8rem; letter-spacing: 0.06em; }
-  .media-switch button { padding: 4px 9px; }
   .tabs a { padding: 7px 8px; font-size: 0.84rem; }
   .tabs .count { display: none; }
 }
 
-/* The name, the switch and the sync button share one row from 320px up, so the name gives way first. */
 @media (max-width: 480px) {
   .header-inner { flex-wrap: nowrap; gap: 8px; }
-  .brand { gap: 7px; font-size: clamp(0.56rem, 8vw - 1.04rem, 1rem); letter-spacing: 0.06em; }
+  .brand { gap: 9px; font-size: 1rem; letter-spacing: 0.1em; }
   .logo { width: 28px; height: 28px; }
-  .media-switch button { padding: 4px 8px; font-size: 0.8rem; }
 }
 
 @media (max-width: 359px) {
-  .header-inner, .brand { gap: 6px; }
-  .media-switch button { padding: 4px 7px; }
   .count { display: none; }
 }
 
@@ -570,18 +559,17 @@ button.small {
   #scan-btn { grid-column: 1 / -1; }
 }
 
-.hint { margin: 8px 0 0; }
-
 .add-as {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
-  margin-top: 14px;
+  margin-top: 12px;
+  font-size: 0.925rem;
   font-weight: 600;
 }
 
-.add-as select { width: auto; }
+.add-as select { width: auto; min-height: 40px; padding: 6px 10px; }
 
 .check {
   display: flex;
@@ -807,56 +795,194 @@ details.card[open] > summary::before { content: "\2212"; }
 
 /* ---------- Browsing the collection ---------- */
 
-.segmented + .browse-tools { margin-top: 0; }
-
 .browse-tools {
   display: flex;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 18px;
 }
 
 .browse-tools input { flex: 1; min-width: 0; }
 
-.view-switch {
+.search-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-box input { padding-left: 40px; }
+
+.search-box svg {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* The formats to show: All, Vinyl, CD and Cassette, in a row that can scroll sideways. */
+.chips {
   display: flex;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  gap: 6px;
+  margin: 0 0 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.view-switch button {
-  min-height: 38px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
+.chips button {
+  flex: 1 0 auto;
+  gap: 5px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--muted);
+  font-size: 0.86rem;
 }
 
-.view-switch button[aria-pressed="true"] {
-  background: var(--surface);
+.chips small { font-size: 0.78rem; font-weight: 600; opacity: 0.75; }
+
+.chips button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+@media (min-width: 761px) {
+  .chips button { flex: none; padding: 6px 16px; }
+}
+
+/* The Collection with every format: a shelf for each, which scrolls sideways past the page's edge. */
+.shelf { margin-bottom: 20px; }
+
+.shelf header, .shelf-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.shelf h2, .shelf-back h2 { font-size: 1.1rem; }
+
+.shelf header span, .shelf-back span {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.shelf header button {
+  min-height: 36px;
+  margin-left: auto;
+  padding: 4px 0 4px 12px;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 0.9rem;
+}
+
+.shelf-back { gap: 10px; margin-bottom: 12px; }
+.shelf-back button { min-height: 38px; padding: 4px 12px; }
+
+.shelf ul {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 3px 16px 4px;
+  overflow-x: auto;
+  scroll-padding-left: 16px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.shelf li {
+  flex: 0 0 108px;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+/* A cassette's case is as tall as the sleeves on the shelf above it, and narrower. */
+.shelf[data-medium="cassette"] li { flex-basis: 88px; }
+.shelf .tape-box { aspect-ratio: auto; height: 95px; }
+
+@media (min-width: 761px) {
+  .shelf li { flex-basis: 140px; }
+  .shelf[data-medium="cassette"] li { flex-basis: 112px; }
+  .shelf .tape-box { height: 123px; }
+  .shelf ul { margin: 0 -3px; padding: 3px 3px 4px; scroll-padding-left: 3px; }
+}
+
+/* A window that comes up from the bottom on a phone, and hangs from its button on a computer. */
+.sheet[open] { display: block; }
+
+.sheet {
+  width: 100%;
+  max-width: none;
+  max-height: 85vh;
+  margin: auto 0 0;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: 22px 22px 0 0;
+}
+
+.sheet::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 10px;
+  border-radius: 9px;
+  background: var(--line);
+}
+
+.sheet h2 { margin: 14px 0 6px; font-size: 0.95rem; }
+.sheet hr { margin: 6px 0; border: 0; border-top: 1px solid var(--line); }
+
+#menu-dialog > button, #menu-dialog > a {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 1rem;
+  text-align: left;
+}
+
+#menu-dialog > :is(button, a):hover { background: var(--surface-2); }
+#menu-dialog .muted { font-size: 0.9rem; font-weight: 600; text-align: right; white-space: normal; }
+#sync-button[data-tone="problem"] .muted { color: var(--danger); }
+
+.sheet-row { display: flex; gap: 8px; }
+.sheet-row button { flex: 1; padding: 8px 6px; font-size: 0.88rem; }
+
+.sheet-row button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
   color: var(--accent);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }
 
-.view-switch svg { width: 20px; height: 20px; fill: currentColor; }
-
-#filter-btn.active { border-color: var(--accent); color: var(--accent); }
-#filter-btn .count { margin-left: 2px; }
-
-.filters {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 12px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+@media (min-width: 761px) {
+  .sheet {
+    width: 330px;
+    margin: var(--sheet-top, 64px) var(--sheet-right, 16px) auto auto;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+  }
+  .sheet::before { display: none; }
+  .sheet::backdrop { background: transparent; }
+  .sheet h2 { margin: 8px 4px 6px; }
+  .sheet-row { gap: 6px; }
 }
-
-.filters .field[hidden] + .field { grid-column: 1 / -1; }
 
 .browse.with-rail {
   display: grid;
@@ -878,8 +1004,8 @@ details.card[open] > summary::before { content: "\2212"; }
 /* Covers, three across on a phone, bigger on wider screens */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 14px 10px;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 16px 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1072,14 +1198,6 @@ button.wished {
   min-height: 32px;
   margin-left: -8px;
   padding: 2px 8px;
-}
-
-.data-tools {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 24px;
 }
 
 .sync-body > p { margin: 12px 0 0; }
@@ -1284,7 +1402,7 @@ button.wished {
 .import-summary p { margin: 0 0 6px; }
 .import-count { font-weight: 600; }
 
-.import-problem, .import-note {
+.import-problem {
   margin-top: 8px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
@@ -1296,18 +1414,13 @@ button.wished {
   color: var(--danger);
 }
 
-.import-note {
-  border: 1px solid var(--line);
-  color: var(--muted);
-}
-
-.import-problem ul, .import-note ul {
+.import-problem ul {
   margin: 6px 0 0;
   padding-left: 18px;
   overflow-wrap: anywhere;
 }
 
-.import-problem p:last-child, .import-note p:last-child { margin: 4px 0 0; }
+.import-problem p:last-child { margin: 4px 0 0; }
 
 .empty h2 { margin-bottom: 6px; font-size: 1.4rem; }
 .empty p { margin: 0 0 18px; }
@@ -1414,17 +1527,16 @@ button.wished {
 .pick-filters {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* As wide as a CD's case, which is wider than a sleeve, so the buttons stay where they are. The covers
-   slide inside it, with a little room around it for their shadow. */
+   slide inside it, with a little room around it for their shadow, and below it for a CD coming out. */
 .pick-cover {
   position: relative;
   width: 118px;
   height: 104px;
-  clip-path: inset(-6px);
+  clip-path: inset(-6px -6px -60px);
 }
 
 .pick-actions {
@@ -2859,7 +2971,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
 
 .tile:hover .cd-closed { box-shadow: 0 0 0 2px var(--accent); }
 
-/* With CDs beside them on All, records show their disc peeking out of the sleeve, in its vinyl's
+/* On the shelves, records show their disc peeking out of the sleeve, in its vinyl's
    color. The box is the size of a CD's case, so sleeves and cases are the same height. */
 .peek {
   position: relative;
@@ -2906,6 +3018,339 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .cd-art[data-art="disc"] .cd-disc { transform: translate3d(9.171%, 0, 2px) scale(1.08); }
 .cd-art[data-art="disc"] .cd-tray,
 .cd-art[data-art="disc"] .cd-lid { transform: translateY(115%); opacity: 0; }
+
+/* ---------- Cassette ---------- */
+
+/* A cassette's case (js/cassette.js): a tall clear box, 7 to 10, with its spine on the left and the
+   cover square on the card, over a band with the names. The card is the cover's main color. */
+.tape-case {
+  --card: var(--label, #46516b);
+  position: relative;
+  height: 100%;
+  aspect-ratio: 0.7;
+  overflow: hidden;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #aeb7c8, #dfe4ee 6%, #c3cbd9 11%, #e9edf4);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  text-align: left;
+  container-type: size;
+}
+
+.tape-case.has-album, .has-album .tape-case { --card: var(--album); }
+
+.tape-spine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 11%;
+  border-right: 1px solid rgb(0 0 0 / 0.33);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--card) 75%, #000), color-mix(in oklab, var(--card) 90%, #fff) 60%, color-mix(in oklab, var(--card) 60%, #000));
+}
+
+.tape-card {
+  position: absolute;
+  inset: 1.5% 2% 1.5% 12.5%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.tape-card > .cover, .tape-card > .sleeve-empty {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.tape-card > .sleeve-empty { display: grid; place-items: center; background: var(--surface-2); }
+
+.tape-band {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 7%;
+  border-top: max(1px, 0.6cqh) solid rgb(255 255 255 / 0.6);
+  color: #fff;
+  line-height: 1.15;
+}
+
+.tape-band > * {
+  overflow: hidden;
+  font-size: 7.6cqh;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tape-band span { font-size: 6.2cqh; font-weight: 400; opacity: 0.85; }
+
+/* The band has the names, so a card with no cover leaves them out. */
+.tape-card .cover-ph > * { display: none; }
+
+/* Light on the clear front. */
+.tape-case::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: linear-gradient(112deg, rgb(255 255 255 / 0.33) 0, transparent 26% 60%, rgb(255 255 255 / 0.2) 61%, transparent 78%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.46);
+}
+
+/* The tape itself, 400 by 254. The reels are pictures of their own, so they turn without the shell
+   being painted again. The band on its label is the cover's color, kept off black and white. */
+.tape {
+  --ink: var(--label, #5b7fd6);
+  position: relative;
+  aspect-ratio: 400 / 254;
+  color: #14182a;
+  text-align: left;
+  container-type: inline-size;
+}
+
+.tape.has-album, .has-album .tape { --ink: var(--album); }
+.tape > svg { display: block; width: 100%; height: auto; }
+.tape-ink { fill: var(--ink); }
+
+.tape-reel {
+  position: absolute;
+  top: 46.457%;
+  width: 9.5%;
+  aspect-ratio: 1;
+  animation: spin 4s linear infinite;
+  will-change: transform;
+}
+
+.tape-reel.left { left: 30.75%; }
+.tape-reel.right { left: 59.75%; }
+.tape-reel svg { display: block; width: 100%; height: 100%; }
+.tape.still .tape-reel, .pick-area:not(.playing) .tape-reel { animation-play-state: paused; }
+
+.tape-side {
+  position: absolute;
+  top: 14.5%;
+  left: 8%;
+  width: 9%;
+  color: var(--ink);
+  font-family: var(--font-heading);
+  font-size: 4.75cqw;
+  font-weight: var(--heading-weight);
+  line-height: 1.3;
+  text-align: center;
+}
+
+.tape-words {
+  position: absolute;
+  top: 9.5%;
+  right: 9%;
+  left: 17%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 26%;
+  line-height: 1.2;
+}
+
+.tape-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tape-words b { font-size: 5cqw; }
+.tape-words span { color: #4b5368; font-size: 3.6cqw; }
+
+/* A long title takes two smaller lines. */
+.tape-words.long b {
+  display: -webkit-box;
+  font-size: 4cqw;
+  line-height: 1.15;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tape-words.long span { font-size: 3.2cqw; }
+
+@supports (color: oklch(from red l c h)) {
+  .tape-band { color: oklch(from var(--card) clamp(0.2, (0.68 - l) * 100, 1) 0 0); }
+  .tape { --ink: oklch(from var(--label, #5b7fd6) clamp(0.45, l, 0.75) c h); }
+  .tape.has-album, .has-album .tape { --ink: oklch(from var(--album) clamp(0.45, l, 0.75) c h); }
+}
+
+/* In the cover grid, as tall as a CD's case. */
+.tape-box {
+  display: flex;
+  aspect-ratio: 1420 / 1250;
+  margin-bottom: 5px;
+}
+
+.tile:hover .tape-card .cover { box-shadow: none; }
+.tile:hover .tape-case { box-shadow: 0 0 0 2px var(--accent); }
+
+/* On its page: the case with the tape out beside it, in the same three states as a record. */
+.record-art.tape-art { aspect-ratio: 1.6; white-space: normal; }
+
+.tape-art .tape-case, .tape-art .tape {
+  position: absolute;
+  transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.45s ease;
+}
+
+.tape-art .tape-case {
+  top: 0;
+  left: 0;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+
+.tape-art .tape { top: 17%; right: 0; width: 66%; }
+.tape-art .tape > svg { filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.35)); }
+.tape-art.opening .tape { animation: tape-out 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes tape-out { from { transform: translateX(-45%); } }
+
+/* The case is 43.75% of the width, and the tape 66%. Away in the case, the tape is behind it on its
+   side, and too small to show. */
+.tape-art[data-art="cover"] .tape-case { transform: translateX(64.286%); }
+.tape-art[data-art="cover"] .tape { transform: translateX(-25.76%) rotate(90deg) scale(0.6); }
+.tape-art[data-art="disc"] .tape-case { transform: translate(64.286%, 115%); opacity: 0; }
+.tape-art[data-art="disc"] .tape { transform: translateX(-25.76%) scale(1.2); }
+
+/* On Random: the case in the box, and under it a player that the tape drops into. The tape is between the
+   player's back and its front, 85% as wide and 7.93% of the player's height above its middle. */
+.pick-art[data-medium="cassette"] { display: flex; justify-content: center; }
+.pick-art .tape-card .cover { position: relative; inset: auto; }
+.big-disc[data-medium="cassette"] { border-radius: 0; box-shadow: none; }
+.big-disc[data-medium="cassette"] :is(.big-roll, .big-light, .big-patch) { display: none; }
+
+.player, .big-disc[data-medium="cassette"] {
+  --player-w: min(100cqw - 24px, 560px, (100cqh - 24px) * 1.4828);
+  --player-h: calc(var(--player-w) * 0.6744);
+  --player-top: calc((100cqh - var(--player-h)) * 0.85);
+}
+
+.player {
+  position: absolute;
+  top: var(--player-top);
+  left: calc(50% - var(--player-w) / 2);
+  width: var(--player-w);
+  height: var(--player-h);
+  will-change: transform;
+}
+
+.player[hidden] { display: none; }
+.player svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.player.back { z-index: 0; }
+.player.back { filter: drop-shadow(0 8px 14px rgb(15 20 50 / 0.16)); }
+.player.front { z-index: 3; }
+.player-key { transition: transform 0.12s; }
+.playing .player-key.play { transform: translateY(-9px); }
+.player-sign { fill: var(--muted); }
+.player-sign.play { transition: fill 0.2s; }
+.playing .player-sign.play { fill: var(--accent); }
+.player-name { fill: #fff; font: 600 11px var(--font-heading); letter-spacing: 0.1em; }
+.player-kind { fill: #fff; font: 600 7px var(--font-body); letter-spacing: 0.14em; opacity: 0.75; }
+.player-shine { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; opacity: var(--gear-shine); }
+.player-shine.on-door { opacity: 0.35; }
+.player-shine.warm { opacity: 0.5; }
+.player-rim { fill: none; stroke: #fff; stroke-width: 1; opacity: 0.25; }
+.player-light { fill: #fff; opacity: 0.3; transition: opacity 0.2s; }
+.playing .player-light { opacity: 1; }
+.player-window { fill: none; stroke: var(--gear-dark); stroke-width: 6; }
+
+/* The parts of the player and the needle (js/players.js), in the site's colors like the logo. */
+.gear-case { fill: url(#player-case); stroke: var(--line); stroke-width: 1.5; }
+.gear-back { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
+.gear-door { fill: url(#player-door); }
+.gear-top { stop-color: var(--surface); }
+.gear-bottom { stop-color: var(--surface-2); }
+.door-top { stop-color: color-mix(in oklab, var(--accent) 88%, var(--gear-dark)); }
+.door-bottom { stop-color: color-mix(in oklab, var(--accent) 62%, var(--gear-dark)); }
+.gear-key { fill: var(--gear-key); stroke: color-mix(in oklab, var(--gear-key) 80%, var(--gear-edge)); stroke-width: 1.5; }
+.gear-seam { fill: none; stroke: var(--gear-edge); stroke-width: 1.5; stroke-linecap: round; }
+.gear-hole { fill: var(--gear-dark); }
+.gear-dots { fill: var(--gear-edge); }
+.gear-warm { fill: var(--chart-2); }
+.gear-groove { fill: none; stroke: var(--gear-edge); stroke-opacity: 0.55; stroke-width: 5; stroke-linecap: round; }
+.gear-knob { fill: var(--accent); }
+.gear-dark { fill: var(--gear-dark); stroke: var(--gear-groove); stroke-width: 1.5; }
+.gear-line { fill: none; stroke: var(--gear-groove); stroke-width: 1.5; stroke-linecap: round; }
+.gear-blue { fill: var(--logo-blue); }
+.gear-metal { fill: var(--gear); stroke: var(--gear-edge); stroke-width: 1.5; }
+.gear-tube { fill: none; stroke: var(--gear); stroke-width: 7; }
+.gear-tube.edge { stroke: var(--gear-edge); stroke-width: 10; }
+.gear-shine { fill: none; stroke: #fff; stroke-width: 2; opacity: 0.7; transform: translateX(-1.2px); }
+.gear-lift, .gear-prongs { fill: none; stroke: var(--gear-edge); stroke-width: 3; stroke-linecap: round; }
+
+.big-disc .tape {
+  position: absolute;
+  top: calc(var(--player-top) + var(--player-h) * 0.4207);
+  left: calc(50% - var(--player-w) * 0.0698); /* the door is left of the player's middle */
+  width: calc(var(--player-w) * 0.777);
+  translate: -50% -50%;
+  will-change: transform;
+}
+
+/* The needle beside a record on Random. js/app.js puts it in its place, with the arm's length and the
+   angle it plays at. Off the record it's turned to the side, and for a CD or a cassette it's gone. */
+.needle {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transition: transform 0.45s ease-in-out, opacity 0.3s;
+}
+
+.pick-area:not([data-medium="vinyl"]) .needle { opacity: 0; transform: translateX(120px); }
+.needle > div, .needle-arm > div { position: absolute; }
+.big-words[data-medium="vinyl"] { padding: 0; }
+.big-words[data-medium="vinyl"] p { max-width: min(560px, var(--clear)); }
+
+/* Each picture is as big as its drawing times --size, with the point the arm turns on in the same place. */
+.needle svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.needle-base {
+  inset: calc(-50px * var(--size));
+  filter: drop-shadow(0 3px 6px rgb(15 20 50 / 0.22));
+}
+
+/* What the arm rests on, where there's room for it beside the record. */
+.needle-post {
+  display: none;
+  top: calc(98px * var(--size));
+  left: calc(-20px * var(--size));
+  width: calc(40px * var(--size));
+  height: calc(28px * var(--size));
+  transform: rotate(var(--rest));
+  transform-origin: 50% calc(-98px * var(--size));
+}
+
+.needle.roomy .needle-post { display: block; }
+
+.needle-arm {
+  top: calc(-90px * var(--size));
+  left: calc(-60px * var(--size));
+  width: calc(120px * var(--size));
+  height: calc(400px * var(--size));
+  filter: drop-shadow(3px 5px 5px rgb(15 20 50 / 0.3));
+  transform: rotate(var(--rest));
+  transform-origin: 50% calc(90px * var(--size));
+  transition: transform 0.35s ease-in-out;
+}
+
+.playing .needle-arm { transform: rotate(var(--angle)); transition-duration: 0.9s; }
+
+/* A format's icon in a line of text. */
+.format-icon svg {
+  width: 15px;
+  height: 15px;
+  margin-right: 5px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  vertical-align: -2.5px;
+}
 
 /* ---------- Ways into a record's page ---------- */
 
@@ -3133,8 +3578,6 @@ button.swatch.auto:hover { background: var(--surface-2); }
 
 .news-dialog { width: min(380px, calc(100% - 32px)); }
 .news-dialog .dialog-actions button { flex: 1; }
-
-.news-link { margin: 16px 0 0; text-align: center; }
 
 .news-release header {
   display: flex;
