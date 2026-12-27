@@ -5184,6 +5184,92 @@ test('the notes on Random\'s record show whole, with no slanted letter cut off a
   }
 });
 
+test('on Random a cassette drops into the player, which stays put from one cassette to the next', { skip: !chromium && 'playwright is not installed' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const tapes = shelfOf('One', 'Two', 'Three');
+    for (const record of tapes.records) record.format = 'Cassette';
+    const { context, page, errors } = await openRandom(browser, tapes);
+    const touch = await finger(page);
+    // How far the player is to the side, how far the tape is above its place, in tapes, and whether it plays.
+    const state = (which = 'now') => page.evaluate((pick) => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const [front, tape] = [box('.player.front'), box(`.big-disc[data-pick="${pick}"] .tape`)];
+      return {
+        aside: Math.round(front.left + front.width / 2 - document.documentElement.clientWidth / 2),
+        above: (front.top + front.height * 0.4207 - (tape.top + tape.height / 2)) / tape.height,
+        playing: document.querySelector('#pick-area').classList.contains('playing'),
+      };
+    }, which);
+    const inside = async (message) => {
+      const { aside, above, playing } = await state();
+      assert.ok(aside === 0 && Math.abs(above) < 0.02 && playing, `${message}: ${JSON.stringify({ aside, above, playing })}`);
+    };
+    assert.deepEqual([(await state()).aside, (await state()).playing], [0, false], 'before a pick the player is there and still');
+
+    // The new tape waits above the player, then falls in, and only then does it play
+    await page.click('#spin-btn');
+    await page.waitForTimeout(200);
+    const coming = await state();
+    assert.ok(coming.above > 1 && coming.aside === 0 && !coming.playing, JSON.stringify(coming));
+    await atRest(page);
+    await inside('in the player');
+    await shot(page, 'tape-03-player');
+
+    // Under a finger the tape comes up out of it, and goes back in when let go too soon
+    await touch.down(300, 600);
+    await touch.move([300, 600], [230, 600]);
+    await page.waitForTimeout(80);
+    const pulled = await state();
+    assert.ok(pulled.above > 0.2 && pulled.aside === 0 && !pulled.playing, JSON.stringify(pulled));
+    await touch.move([230, 600], [285, 600]);
+    await page.waitForTimeout(120);
+    await touch.up();
+    await atRest(page);
+    await inside('back in');
+
+    // A swipe picks another, and a second one right after it starts from the tape in its place
+    const first = await picked(page);
+    await touch.swipe([300, 600], [120, 600]);
+    await touch.swipe([300, 600], [120, 600]);
+    await atRest(page);
+    assert.notEqual(await picked(page), first);
+    await inside('after two quick swipes');
+    assert.deepEqual(errors, []);
+    await context.close();
+
+    // Between a record and a cassette, the player comes and goes with its tape
+    const mixed = shelfOf('Record', 'Tape');
+    mixed.records[1].format = 'Cassette';
+    const both = await openRandom(browser, mixed);
+    await pickUntil(both.page, 'Record');
+    await atRest(both.page);
+    assert.ok(await both.page.locator('.player.front').isHidden(), 'no player for a record');
+    for (const [title, sideways] of [['Tape', 1], ['Record', -1]]) {
+      await both.page.click('#spin-btn');
+      await both.page.waitForTimeout(350);
+      const x = await both.page.locator('.player.front').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e);
+      assert.ok(Math.sign(x) === sideways, `${title}: the player is at ${x}`);
+      await atRest(both.page);
+      assert.equal(await picked(both.page), title);
+      assert.equal(await both.page.locator('.player.front').isVisible(), title === 'Tape');
+    }
+    assert.deepEqual(both.errors, []);
+    await both.context.close();
+
+    // With reduced motion it's just there
+    const calm = await openRandom(browser, tapes, { ...TOUCH_PHONE, reducedMotion: 'reduce' });
+    await calm.page.click('#spin-btn');
+    await atRest(calm.page);
+    assert.ok(await calm.page.locator('.player.front').isVisible());
+    assert.equal(await calm.page.locator('.big-disc[data-pick="now"] .tape').evaluate((el) => getComputedStyle(el).transform), 'none');
+    assert.deepEqual(calm.errors, []);
+    await calm.context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Random keeps its pick through Details, and says why when there is nothing to pick', { skip: !chromium && 'playwright is not installed' }, async () => {
   const browser = await chromium.launch();
   try {

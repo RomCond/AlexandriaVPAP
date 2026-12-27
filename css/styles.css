@@ -3115,7 +3115,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .tape-reel.left { left: 30.75%; }
 .tape-reel.right { left: 59.75%; }
 .tape-reel svg { display: block; width: 100%; height: 100%; }
-.tape.still .tape-reel, .big-disc.waiting .tape-reel { animation-play-state: paused; }
+.tape.still .tape-reel, .pick-area:not(.playing) .tape-reel { animation-play-state: paused; }
 
 .tape-side {
   position: absolute;
@@ -3201,21 +3201,46 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .tape-art[data-art="disc"] .tape-case { transform: translate(64.286%, 115%); opacity: 0; }
 .tape-art[data-art="disc"] .tape { transform: translateX(-25.76%) scale(1.2); }
 
-/* On Random: the case in the box, and the big tape rolling in where a record would. */
+/* On Random: the case in the box, and under it a player that the tape drops into. The tape is between the
+   player's back and its front, 85% as wide and 7.93% of the player's height above its middle. */
 .pick-art[data-medium="cassette"] { display: flex; justify-content: center; }
 .pick-art .tape-card .cover { position: relative; inset: auto; }
 .big-disc[data-medium="cassette"] { border-radius: 0; box-shadow: none; }
 .big-disc[data-medium="cassette"] :is(.big-roll, .big-light, .big-patch) { display: none; }
 
-.big-disc .tape {
-  position: absolute;
-  top: 25%;
-  left: 50%;
-  width: min(100cqw - 32px, 560px, 150cqh);
-  transform: translate(-50%, -50%);
+.player, .big-disc[data-medium="cassette"] {
+  --player-w: min(100cqw - 32px, 520px, (100cqh - 24px) * 1.3793);
+  --player-h: calc(var(--player-w) * 0.725);
+  --player-top: calc((100cqh - var(--player-h)) * 0.85);
 }
 
-.big-disc .tape > svg { filter: drop-shadow(0 14px 26px rgb(15 20 50 / 0.35)); }
+.player {
+  position: absolute;
+  top: var(--player-top);
+  left: calc(50% - var(--player-w) / 2);
+  width: var(--player-w);
+  height: var(--player-h);
+  will-change: transform;
+}
+
+.player[hidden] { display: none; }
+.player svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.player.back { z-index: 0; }
+.player.back svg { border-radius: 9%; box-shadow: 0 14px 30px rgb(15 20 50 / 0.35); }
+.player.front { z-index: 3; }
+.player-key { transition: transform 0.12s; }
+.player-light { fill: #6b2020; }
+.playing .player-key.play { transform: translateY(4px); }
+.playing .player-light { fill: #ff4a3d; filter: drop-shadow(0 0 4px #ff4a3d); }
+
+.big-disc .tape {
+  position: absolute;
+  top: calc(var(--player-top) + var(--player-h) * 0.4207);
+  left: 50%;
+  width: calc(var(--player-w) * 0.85);
+  translate: -50% -50%;
+  will-change: transform;
+}
 
 /* A format's icon in a line of text. */
 .format-icon svg {

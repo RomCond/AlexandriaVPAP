@@ -11,7 +11,7 @@ The app used to be called Record Catalog.
 - **Import a list.** If your records are already in a note or a spreadsheet, open the [menu](#the-menu), tap **Import** and paste the list or choose the file. The app then looks each record up on MusicBrainz in the background. See [Importing records](#importing-records).
 - **Browse the collection.** Each format has a shelf you slide sideways, with **See all** for the whole of it. The button beside the search box sorts by artist (ignoring a leading "The"), recently added, year, genre or title, and shows one format's covers as a grid, three across on a phone, or as a slim list. The app remembers both. Sorted by year or genre, records have a heading for each decade or genre. See [Genres](#genres). On a list of more than 20 records sorted by artist or title, a strip of letters shows on the right side. Tap a letter, or slide a finger along the strip, to jump to it. The search looks at artists, titles, notes, years and genres, and a whole format's name, like "45" or "box set", finds the records in it. Tap a record to open its page.
 - **Look at a record.** Each record has its own page, with the sleeve and the record pulled out in its vinyl's color, a CD's case with the disc out, or a cassette's case with its tape, the tracklist, credits, photos and links. See [Record pages](#record-pages).
-- **Pick one at random.** You can limit the pick to vinyl, CDs, cassettes or an artist. The app avoids repeating any of your last five picks. A big record in the pick's vinyl color, or its CD, turns on the lower half of the screen, and a cassette shows its tape with the reels turning. Tap **Pick another** or swipe left for the next one, and swipe right to go back. See [The Random page](#the-random-page).
+- **Pick one at random.** You can limit the pick to vinyl, CDs, cassettes or an artist. The app avoids repeating any of your last five picks. A big record in the pick's vinyl color, or its CD, turns on the lower half of the screen, and a cassette's tape drops into a player. Tap **Pick another** or swipe left for the next one, and swipe right to go back. See [The Random page](#the-random-page).
 - **Show the vinyl's color.** Pick your pressing from the album's vinyl pressings on MusicBrainz, or pick the color yourself. See [Vinyl colors and pressings](#vinyl-colors-and-pressings). For a whole collection, **Find colored pressings** lists only the albums that came out in color, and **Scan my shelf** sets each record's pressing from its barcode. See [Finding colored pressings](#finding-colored-pressings) and [Scan my shelf](#scan-my-shelf).
 - **See what you're missing.** Pick an artist, and the app compares their discography with your collection. It lists what you have and what you're missing, and **Copy list** puts the missing titles on your clipboard to take to the record store. Tap **Got it** when you find one, or **Wishlist** to save it for later. See [How the missing list works](#how-the-missing-list-works).
 - **See your shelf at a glance.** The Stats tab draws your collection as a colored record, or a silver disc for CDs, split by genre, artist or decade. See [Stats](#stats).
@@ -44,7 +44,7 @@ The wishlist, Random and Stats have chips at the top instead: **All**, **Vinyl**
 
 On CD and cassette, search looks up that format's releases, the page and edit screen say "edition" where a record's say "pressing", and there is no vinyl color.
 
-A cassette shows in its case, a tall box with a hinge down the side. The album's cover is the card inside, with the title and artist on a band below it in the cover's color. On its page the tape slides out of the case and its reels turn. On Random the tape fills the lower half of the screen, with its title and artist on the label. The app draws the tape itself, so there are no photos of real ones. If your device is set to reduce motion, nothing slides or turns.
+A cassette shows in its case, a tall box with a hinge down the side. The album's cover is the card inside, with the title and artist on a band below it in the cover's color. On its page the tape slides out of the case and its reels turn. On Random the tape drops into a pocket player that fills the lower half of the screen, with its title and artist on the label in the window. The app draws the tape and the player itself, so there are no photos of real ones. If your device is set to reduce motion, nothing slides or turns.
 
 CDs show in a clear jewel case. On a CD's page the case opens, the disc slides out and keeps turning, and the case closes behind it, in 1.7 seconds. On Random, a small case opens and closes in the box while the big disc rolls in. If your device is set to reduce motion, the case goes straight to that last picture and the disc stays still.
 
@@ -212,13 +212,15 @@ The panel above the collection lists the records the app couldn't match. They ha
 
 ## The Random page
 
-The chips choose the format. The box under them has the artist filter, the pick's cover, **Pick another** and **Details**. Under it, the top half of a big record fills the rest of the screen and turns once every 10 seconds, with the title, artist, year and format on it. The record has its pressing's vinyl color, or the one you chose, and its label shows the album's cover. A CD is a big silver disc, with a photo of the real one when there is one, and a cassette is a big tape with turning reels. Before the first pick the record is plain and still.
+The chips choose the format. The box under them has the artist filter, the pick's cover, **Pick another** and **Details**. Under it, the top half of a big record fills the rest of the screen and turns once every 10 seconds, with the title, artist, year and format on it. The record has its pressing's vinyl color, or the one you chose, and its label shows the album's cover. A CD is a big silver disc, with a photo of the real one when there is one, and a cassette is a tape in a player, with turning reels. Before the first pick the record is plain and still.
 
 There are three ways to pick another:
 
 - Tap **Pick another**. The old record rolls off to the left, and the new one rolls in from the right.
 - Swipe the record left, or drag it with a mouse. It follows your finger, with the next one coming in behind it. Let go past about a quarter of the screen's width, or flick it, and the next one is picked. Let go sooner and it rolls back. Swiping up and down still scrolls the page, and swipes that start at the very edge of the screen are left to the phone.
 - Press the left arrow key.
+
+A cassette does the same with its player. The old tape comes up out of the slot as it goes aside, and the new one falls in from above, then the play key goes down and the reels start. The player stays where it is from one cassette to the next, and rolls in or off with the tape when the other pick is a record or a CD.
 
 To go back to the record before, swipe right or press the right arrow key. You can go back through the last three. From there, swiping left or the left arrow key goes forward through the same records again, and then picks a new one. **Pick another** always picks a new one. So does swiping left once you change the artist. Going back passes over records you've deleted and ones the chips leave out, but not ones the artist filter leaves out. With nothing to go back to, the record moves a little and rolls back. The app forgets the last three when you close or reload it.
 
@@ -322,7 +324,7 @@ index.html            page markup for every view
 css/styles.css        styles, light and dark
 js/vinyl.js           a disc's look: vinyl color from pressing notes, the label from a disc photo
 js/cd.js              a CD's case, and how it opens
-js/cassette.js        a cassette's case and its tape
+js/cassette.js        a cassette's case, its tape and the player on Random
 js/random.js          choosing the next random pick, going back, and how records roll and follow a finger
 js/store.js           records, backups, caching, and the matching logic
 js/stats.js           groups the collection by genre, artist or decade for the Stats tab

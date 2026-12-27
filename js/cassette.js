@@ -2,7 +2,8 @@
  * A cassette's look: a tall case with the cover on its card, and the tape that goes in it.
  * - drawCase() makes the case, for the cover grid, the record page and Random's box.
  * - drawTape() makes the tape, with its title on the label and two reels that turn.
- * Both take their color from --album, the cover's main color, or --label until that is known.
+ * - drawPlayer() makes the player it drops into on Random.
+ * The case and the tape take their color from --album, the cover's main color, or --label until that is known.
  * The .tape rules in css/styles.css do the rest. Loaded as a plain script in the browser
  * (window.Alexandria.cassette).
  */
@@ -75,5 +76,43 @@
       el(`tape-words${title.length > LONG ? ' long' : ''}`, text('b', '', title), text('span', '', [artist, year].filter(Boolean).join(' · '))));
   }
 
-  (root.Alexandria = root.Alexandria || {}).cassette = { drawCase, drawTape };
+  const picture = (className, svg) => {
+    const node = el(className);
+    node.innerHTML = `<svg viewBox="0 0 400 290" aria-hidden="true" focusable="false">${svg}</svg>`;
+    return node;
+  };
+
+  // A key on the player, 46 by 28, with its sign drawn around its middle.
+  const key = (x, name, sign) => `<g class="player-key ${name}"><rect x="${x}" y="238" width="46" height="28" rx="5" fill="url(#player-key)" stroke="#000" stroke-opacity=".3"/><path d="${sign}" transform="translate(${x + 23} 252)" fill="#2a3040"/></g>`;
+
+  /*
+   * A pocket cassette player, 400 by 290, in two pictures: { back, front }. The tape goes between them,
+   * in through the slot along the top, and shows through the window in the door.
+   */
+  function drawPlayer() {
+    const back = picture('player back', `
+      <path d="M34 2H366a32 32 0 0 1 32 32V150H2V34A32 32 0 0 1 34 2Z" fill="#16203f"/>
+      <rect x="16" y="9" width="368" height="260" rx="14" fill="#090c17"/>
+      <path d="M34 3.5H366" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>`);
+    const front = picture('player front', `
+      <defs>
+        <linearGradient id="player-door" x2="0" y2="1"><stop stop-color="#4f7bff"/><stop offset=".1" stop-color="#2f59e6"/><stop offset="1" stop-color="#1c3cae"/></linearGradient>
+        <linearGradient id="player-metal" x2="0" y2="1"><stop stop-color="#f3f5f9"/><stop offset=".5" stop-color="#d0d6e2"/><stop offset="1" stop-color="#a5aec0"/></linearGradient>
+        <linearGradient id="player-key" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#c3cad8"/></linearGradient>
+      </defs>
+      <path fill-rule="evenodd" d="M24 16H376a24 24 0 0 1 24 24V218H0V40A24 24 0 0 1 24 16ZM56 34a14 14 0 0 0-14 14V184a14 14 0 0 0 14 14H344a14 14 0 0 0 14-14V48a14 14 0 0 0-14-14Z" fill="url(#player-door)"/>
+      <path d="M0 214H400V264a26 26 0 0 1-26 26H26A26 26 0 0 1 0 264Z" fill="url(#player-metal)"/>
+      <path d="M0 214.75H400" stroke="#0a1433" stroke-opacity=".55" stroke-width="1.5"/>
+      <path d="M22 17.5H378" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+      <rect x="42" y="34" width="316" height="164" rx="14" fill="none" stroke="#0a1433" stroke-opacity=".7" stroke-width="4"/>
+      <rect x="39" y="31" width="322" height="170" rx="17" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/>
+      <path d="M250 36H318L226 196H158Z" fill="#fff" opacity=".1"/><path d="M332 36H346L254 196H240Z" fill="#fff" opacity=".1"/>
+      <circle class="player-light" cx="30" cy="252" r="5.5"/>
+      ${key(58, 'rewind', 'M1-7V7L-9 0ZM11-7V7L1 0Z')}${key(110, 'play', 'M-6-8 8 0-6 8Z')}${key(162, 'forward', 'M-1-7V7L9 0ZM-11-7V7L-1 0Z')}${key(214, 'stop', 'M-6-6H6V6H-6Z')}
+      <g fill="#6d778c">${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="${282 + i * 8}" y="241" width="3.5" height="22" rx="1.75"/>`).join('')}</g>
+      <circle cx="358" cy="252" r="12.5" fill="#ff7a1a" stroke="#000" stroke-opacity=".25"/><path d="M350 247a10 10 0 0 1 11-4" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/>`);
+    return { back, front };
+  }
+
+  (root.Alexandria = root.Alexandria || {}).cassette = { drawCase, drawTape, drawPlayer };
 })(typeof self !== 'undefined' ? self : this);

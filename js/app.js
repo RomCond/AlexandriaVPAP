@@ -1928,16 +1928,22 @@
 
   // ---------- Random: drawing a pick ----------
 
+  // What the blank page before the first pick shows: the only kind there is to pick, or a record.
+  const blankMedium = () => {
+    const kinds = mediaOf(allNow());
+    return kinds.length === 1 ? kinds[0] : emptyMedium();
+  };
+
   // Everything that changes how a pick is drawn, so it's drawn again only when it has to be.
   function sheetKey(record) {
     const size = area().clientHeight;
-    if (!record) return `${emptyMedium()}|${size}`;
+    if (!record) return `${blankMedium()}|${size}`;
     return JSON.stringify([record.id, record.title, record.artist, record.year, record.notes, formatText(record), S.mediumOf(record), coverUrl(record, 500), V.discLook(record).vinyl, size]);
   }
 
   // `old` is the same pick's sheet from before, whose pictures are kept, so they don't blink.
   function drawSheet(record, old = null) {
-    const medium = record ? S.mediumOf(record) : emptyMedium();
+    const medium = record ? S.mediumOf(record) : blankMedium();
     const canvas = h('canvas', { class: 'big-print' });
     const roll = h('div', { class: 'big-roll' }, canvas);
     const patch = h('div', { class: 'big-patch' });
@@ -1945,7 +1951,7 @@
     const words = h('div', { class: 'big-words', 'aria-hidden': 'true' }, ...pickWords(record));
     const box = h('div', { class: 'pick-art', 'aria-hidden': 'true', 'data-medium': medium });
     const isTape = medium === 'cassette';
-    const made = { key: sheetKey(record), record, disc, roll, patch, words, cover: box, pictures: null, lid: null, inside: null, gone: false, spin: null };
+    const made = { key: sheetKey(record), record, disc, roll, patch, words, cover: box, tape: null, pictures: null, lid: null, inside: null, gone: false, spin: null };
     const width = isTape ? 1 : area().clientHeight * 2; // the disc's, on the page. A tape needs none.
     canvas.width = Math.max(1, Math.min(DISC_PIXELS, Math.round(width * (window.devicePixelRatio || 1))));
     canvas.height = canvas.width;
@@ -1981,8 +1987,9 @@
         });
       }
     } else if (isTape) {
-      // The tape comes in where a disc would, with the words on its label.
-      disc.append(Tape.drawTape(record || { title: "Can't decide?", artist: 'Let your shelf choose.' }, { still: !record }));
+      // The tape has the words on its label. The player around it is the same one for every cassette.
+      made.tape = Tape.drawTape(record || { title: "Can't decide?", artist: 'Let your shelf choose.' }, { still: !record });
+      disc.append(made.tape);
       words.hidden = true;
       box.append(Tape.drawCase(record || {}, front));
       pictures.paint = () => {};
@@ -2059,7 +2066,60 @@
     return img && { img, crop: photo.crop };
   }
 
+  // The player cassettes go in. It stays where it is from one cassette to the next, and comes and goes
+  // with the tape when the other pick is a record or a CD.
+  let player = null;
+  const RAISED = 'translateY(-112%)'; // a tape above the player's slot
+  const DROP_MS = 460;
+
+  function showPlayer(...sheets) {
+    const wanted = sheets.some((made) => made && made.tape);
+    if (wanted && !player) {
+      player = Tape.drawPlayer();
+      area().prepend(player.back);
+      area().append(player.front);
+    }
+    if (!player) return;
+    for (const part of [player.back, player.front]) {
+      part.hidden = !wanted;
+      part.style.transform = '';
+    }
+  }
+
+  /*
+   * Where a disc, its tape and the player are at one step of a move, for the old pick or the next. A tape
+   * leaves by going up out of the player as it goes aside, and the next one comes in above it and waits
+   * there to drop. `stays` says the player isn't going anywhere.
+   */
+  function poseOf(made, part, step, stays) {
+    const { x } = step[part];
+    if (!made.tape) return { disc: shift(x) };
+    if (part === 'next') return { disc: shift(x), tape: RAISED, player: stays ? null : shift(x) };
+    if (!stays) return { disc: shift(x), tape: 'none', player: shift(x) };
+    const out = Math.min(1, (Math.abs(x) / reach()) * 2.6);
+    return { disc: shift(x * out), tape: `translateY(${(-112 * Math.sin((out * Math.PI) / 2)).toFixed(2)}%)`, player: null };
+  }
+
+  const playerStays = (old, next) => Boolean(old && old.tape && (!next || next.tape));
+
+  // The tape falls into the player, gives a little, and the player with it. It takes DROP_MS after `delay`.
+  function dropTape({ tape }, delay) {
+    const timing = { delay, duration: DROP_MS, fill: 'both' };
+    const parts = [player.back, player.front].map((part) => part.firstElementChild.animate([
+      { transform: 'none' }, { transform: 'none', offset: 0.6 }, { transform: 'translateY(4px)', offset: 0.7 }, { transform: 'none' },
+    ], timing));
+    return [tape.animate([
+      { transform: RAISED, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+      { transform: 'none', offset: 0.62, easing: 'ease-out' },
+      { transform: 'translateY(-4%)', offset: 0.8, easing: 'ease-in' },
+      { transform: 'none' },
+    ], timing), ...parts];
+  }
+
   function showSheet(made) {
+    showPlayer(made);
+    area().classList.toggle('playing', Boolean(made.tape && made.record));
+    if (made.tape) made.tape.style.transform = '';
     made.disc.classList.remove('waiting');
     for (const part of [made.disc, made.cover, made.words]) part.dataset.pick = 'now';
     for (const part of [made.disc, made.roll, made.cover]) part.style.transform = '';
@@ -2143,17 +2203,21 @@
     const old = leaving.sheet;
     for (const part of [old.disc, old.cover, old.words]) part.dataset.pick = 'old';
     showSheet(next);
+    showPlayer(old, next);
+    area().classList.remove('playing');
     if (stillness.matches) {
       const fade = (parts, frames) => parts.map((part) => part.animate(frames, { duration: FADE_MS, fill: 'both' }));
       rolling = [
         ...fade([next.disc, next.cover, next.words], [{ opacity: 0 }, { opacity: 1 }]),
         ...fade([old.cover, old.words], [{ opacity: 1 }, { opacity: 0 }]),
       ];
+      if (player && Boolean(old.tape) !== Boolean(next.tape)) rolling.push(...fade([player.back, player.front], [{ opacity: old.tape ? 1 : 0 }, { opacity: next.tape ? 1 : 0 }]));
     } else {
       next.spin.play();
       const place = at || ((t) => from + (way * far - from) * ease(t));
       play(old, next, stepsOf(ms, place, way, far), ms);
       openCase(next, ms);
+      if (next.tape) rolling.unshift(...dropTape(next, ms * 0.76)); // first, since the move is over when it's in
     }
     whenOver(rolling[0]);
   }
@@ -2187,9 +2251,14 @@
   function play(old, next, steps, ms) {
     rolling = [];
     const run = (part, frames) => rolling.push(part.animate(frames, { duration: ms, fill: 'both' }));
+    const stays = playerStays(old, next);
+    showPlayer(old, next);
     for (const [made, side] of [[old, 'old'], [next, 'next']]) {
       if (!made) continue;
-      run(made.disc, steps.map((step) => ({ transform: shift(step[side].x) })));
+      const poses = steps.map((step) => poseOf(made, side, step, stays));
+      run(made.disc, poses.map(({ disc }) => ({ transform: disc })));
+      if (made.tape) run(made.tape, poses.map(({ tape }) => ({ transform: tape })));
+      if (made.tape && !stays) for (const part of [player.back, player.front]) run(part, poses.map((pose) => ({ transform: pose.player })));
       run(made.roll, steps.map((step) => ({ transform: turned(step[side].turn) })));
       run(made.cover, steps.map((step) => ({ transform: shift(step[side].cover * SLIDE), opacity: 1 })));
       run(made.words, steps.map((step) => ({ opacity: step[side].words })));
@@ -2246,6 +2315,7 @@
     made.disc.style.transform = made.roll.style.transform = made.cover.style.transform = '';
     for (const part of [made.words, made.patch, made.cover]) part.style.opacity = 0;
     made.spin.pause();
+    if (made.tape) made.tape.style.transform = '';
     // A CD goes back in its case.
     if (made.lid) for (const part of [made.lid, made.inside]) part.getAnimations().forEach((animation) => animation.cancel());
   }
@@ -2268,9 +2338,15 @@
     drag.shown = coming ? Math.max(-reach(), Math.min(reach(), x)) : R.give(x, area().clientWidth);
     if (stillness.matches) return;
     const step = R.look(drag.shown || (side === 'next' ? -0.01 : 0.01), reach(), area().clientHeight);
+    const stays = playerStays(sheet, coming);
+    showPlayer(sheet, coming);
+    area().classList.remove('playing');
     for (const [made, part] of [[sheet, 'old'], [coming, 'next']]) {
       if (!made) continue;
-      made.disc.style.transform = shift(step[part].x);
+      const pose = poseOf(made, part, step, stays);
+      made.disc.style.transform = pose.disc;
+      if (made.tape) made.tape.style.transform = pose.tape;
+      if (pose.player) for (const piece of [player.back, player.front]) piece.style.transform = pose.player;
       made.roll.style.transform = turned(step[part].turn);
       made.cover.style.transform = shift(step[part].cover * SLIDE);
       made.cover.style.opacity = 1;

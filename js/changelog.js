@@ -24,7 +24,7 @@
       version: '1.10.0',
       date: '2026-12-27',
       changes: [
-        { kind: 'new', name: 'Cassettes', text: 'Keep cassettes beside your vinyl and CDs. On Add, tap Cassette, then search or scan the barcode. Each one has a case with the cover in it, and a tape whose reels turn on its page and on Random.' },
+        { kind: 'new', name: 'Cassettes', text: 'Keep cassettes beside your vinyl and CDs. On Add, tap Cassette, then search or scan the barcode. Each one has a case with the cover in it, and on Random its tape drops into a player.' },
         { kind: 'new', name: 'A shelf for each format', text: 'The Collection page has a shelf for vinyl, one for CDs and one for cassettes. Slide a shelf sideways, or tap See all to open it. All shelves takes you back.' },
         { kind: 'better', name: 'One menu for the extras', text: "Sync, Share my lists, Import, Export backup, Find colored pressings, Scan my shelf and What's new are now in one menu. Tap the three dots at the top of any page." },
         { kind: 'better', name: 'Sorting in one place', text: 'The button beside the search box sorts your collection. After See all, it also switches between covers and a list. To find one format, like 45 or box set, type its name in the search box.' },
