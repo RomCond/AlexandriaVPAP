@@ -1517,12 +1517,12 @@ button.wished {
 }
 
 /* As wide as a CD's case, which is wider than a sleeve, so the buttons stay where they are. The covers
-   slide inside it, with a little room around it for their shadow. */
+   slide inside it, with a little room around it for their shadow, and below it for a CD coming out. */
 .pick-cover {
   position: relative;
   width: 118px;
   height: 104px;
-  clip-path: inset(-6px);
+  clip-path: inset(-6px -6px -60px);
 }
 
 .pick-actions {

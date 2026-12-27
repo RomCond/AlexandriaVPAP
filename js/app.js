@@ -2268,14 +2268,29 @@
   const shift = (x) => `translateX(${x.toFixed(2)}px)`;
   const turned = (deg) => `rotate(${deg.toFixed(3)}deg)`;
 
-  // A CD's small case opens and shuts as it arrives, and its disc is gone from it: it's the big one.
-  // The lid stops short of the box's edge and of the buttons.
+  // A CD's small case opens as it arrives, its disc comes out and is gone, since it's the big one now, and
+  // the case shuts. That goes on after the big disc has landed, slowly enough to see. The lid stops short of
+  // the box's edge and of the buttons.
+  const CASE_MS = 1900;
+
   function openCase({ lid, inside }, ms) {
     if (!lid) return;
-    const timing = { delay: ms * 0.62, duration: Math.max(360, ms * 0.38), fill: 'both' };
+    const timing = { delay: ms * 0.6, duration: CASE_MS, fill: 'both' };
     const shut = 'perspective(1100px) rotateY(0deg)';
-    const opening = lid.animate([{ transform: shut, easing: 'ease-out' }, { transform: 'perspective(1100px) rotateY(-78deg)', easing: 'ease-in-out' }, { transform: shut }], timing);
-    inside.animate([{ opacity: 1 }, { opacity: 1, offset: 0.42 }, { opacity: 0, offset: 0.58 }, { opacity: 0 }], timing);
+    const open = 'perspective(1100px) rotateY(-78deg)';
+    const opening = lid.animate([
+      { transform: shut, easing: 'ease-in-out' },
+      { transform: open, offset: 0.32 },
+      { transform: open, offset: 0.7, easing: 'ease-in-out' },
+      { transform: shut },
+    ], timing);
+    inside.animate([
+      { opacity: 1, transform: 'none' },
+      { opacity: 1, transform: 'none', offset: 0.32, easing: 'ease-in' },
+      { opacity: 1, transform: 'translateY(38%) rotate(60deg)', offset: 0.54, easing: 'ease-out' },
+      { opacity: 0, transform: 'translateY(72%) rotate(130deg)', offset: 0.7 },
+      { opacity: 0, transform: 'translateY(72%) rotate(130deg)' },
+    ], timing);
     opening.onfinish = () => opening.cancel();
   }
 
