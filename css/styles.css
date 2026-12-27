@@ -3209,8 +3209,8 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .big-disc[data-medium="cassette"] :is(.big-roll, .big-light, .big-patch) { display: none; }
 
 .player, .big-disc[data-medium="cassette"] {
-  --player-w: min(100cqw - 32px, 520px, (100cqh - 24px) * 1.3793);
-  --player-h: calc(var(--player-w) * 0.725);
+  --player-w: min(100cqw - 24px, 560px, (100cqh - 24px) * 1.4828);
+  --player-h: calc(var(--player-w) * 0.6744);
   --player-top: calc((100cqh - var(--player-h)) * 0.85);
 }
 
@@ -3226,18 +3226,21 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .player[hidden] { display: none; }
 .player svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .player.back { z-index: 0; }
-.player.back svg { border-radius: 9%; box-shadow: 0 14px 30px rgb(15 20 50 / 0.35); }
+.player.back { filter: drop-shadow(0 12px 14px rgb(15 20 50 / 0.35)); }
 .player.front { z-index: 3; }
 .player-key { transition: transform 0.12s; }
 .player-light { fill: #6b2020; }
-.playing .player-key.play { transform: translateY(4px); }
+.playing .player-key.play { transform: translateY(-9px); }
 .playing .player-light { fill: #ff4a3d; filter: drop-shadow(0 0 4px #ff4a3d); }
+.player-print { fill: #333a4a; font: 600 6.2px var(--font-body, sans-serif); letter-spacing: 0.06em; }
+.player-print.on-blue { fill: #dfe8fb; font-size: 7px; letter-spacing: 0.14em; }
+.player-name { fill: #f2f5fb; font: 700 11px var(--font-heading); letter-spacing: 0.2em; }
 
 .big-disc .tape {
   position: absolute;
   top: calc(var(--player-top) + var(--player-h) * 0.4207);
-  left: 50%;
-  width: calc(var(--player-w) * 0.85);
+  left: calc(50% - var(--player-w) * 0.0698); /* the door is left of the player's middle */
+  width: calc(var(--player-w) * 0.777);
   translate: -50% -50%;
   will-change: transform;
 }
@@ -3258,51 +3261,39 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .big-words[data-medium="vinyl"] { padding: 0; }
 .big-words[data-medium="vinyl"] p { max-width: min(560px, var(--clear)); }
 
+/* Each picture is as big as its drawing times --size, with the point the arm turns on in the same place. */
+.needle svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
 .needle-base {
-  inset: calc(-25px * var(--size));
-  border-radius: 50%;
-  background: radial-gradient(circle, #59627a 0 22%, #e9edf4 23% 40%, #aab3c5 42% 66%, #d9dee8 68% 92%, #8d97ab 94%);
-  box-shadow: 0 3px 10px rgb(8 11 24 / 0.45);
+  inset: calc(-50px * var(--size));
+  filter: drop-shadow(0 3px 5px rgb(8 11 24 / 0.4));
 }
 
-.needle-arm {
-  width: 0;
-  height: 0;
-  filter: drop-shadow(5px 5px 4px rgb(8 11 24 / 0.45));
+/* What the arm rests on, where there's room for it beside the record. */
+.needle-post {
+  display: none;
+  top: calc(98px * var(--size));
+  left: calc(-20px * var(--size));
+  width: calc(40px * var(--size));
+  height: calc(28px * var(--size));
   transform: rotate(var(--rest));
+  transform-origin: 50% calc(-98px * var(--size));
+}
+
+.needle.roomy .needle-post { display: block; }
+
+.needle-arm {
+  top: calc(-90px * var(--size));
+  left: calc(-60px * var(--size));
+  width: calc(120px * var(--size));
+  height: calc(400px * var(--size));
+  filter: drop-shadow(4px 6px 4px rgb(8 11 24 / 0.45));
+  transform: rotate(var(--rest));
+  transform-origin: 50% calc(90px * var(--size));
   transition: transform 0.35s ease-in-out;
 }
 
 .playing .needle-arm { transform: rotate(var(--angle)); transition-duration: 0.9s; }
-
-.needle-tube {
-  top: 0;
-  left: calc(-3.5px * var(--size));
-  width: calc(7px * var(--size));
-  height: var(--arm);
-  border-radius: 4px;
-  background: linear-gradient(90deg, #8d97ab, #fff 40%, #dfe4ed 60%, #7c869a);
-}
-
-.needle-weight {
-  bottom: calc(6px * var(--size));
-  left: calc(-9px * var(--size));
-  width: calc(18px * var(--size));
-  height: calc(24px * var(--size));
-  border-radius: 4px;
-  background: linear-gradient(90deg, #2a3040, #6d778c 40%, #1a1e29);
-}
-
-/* The needle itself is at the end of the arm, so its holder ends there. */
-.needle-head {
-  top: calc(var(--arm) - 34px * var(--size));
-  left: calc(-9px * var(--size));
-  width: calc(18px * var(--size));
-  height: calc(36px * var(--size));
-  border-radius: 4px 4px 7px 7px;
-  background: linear-gradient(#0000 78%, var(--accent) 78%), linear-gradient(90deg, #1a1e29, #4a5368 45%, #12151f);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
-}
 
 /* A format's icon in a line of text. */
 .format-icon svg {

@@ -9,6 +9,7 @@
   const V = Alexandria.vinyl;
   const CD = Alexandria.cd;
   const Tape = Alexandria.cassette;
+  const Players = Alexandria.players;
   const R = Alexandria.random;
   const mb = Alexandria.mb;
   const U = Alexandria.update;
@@ -2077,7 +2078,7 @@
   function showPlayer(...sheets) {
     const wanted = sheets.some((made) => made && made.tape);
     if (wanted && !player) {
-      player = Tape.drawPlayer();
+      player = Players.drawPlayer();
       area().prepend(player.back);
       area().append(player.front);
     }
@@ -2129,27 +2130,25 @@
     const { clientWidth: width, clientHeight: radius } = area();
     area().dataset.medium = medium;
     if (!needle) {
-      needle = h('div', { class: 'needle', 'aria-hidden': 'true' },
-        h('div', { class: 'needle-base' }),
-        h('div', { class: 'needle-arm' }, h('div', { class: 'needle-weight' }), h('div', { class: 'needle-tube' }), h('div', { class: 'needle-head' })));
+      needle = Players.drawNeedle();
       area().append(needle);
     }
     // From the record's middle: where the base is, and where the needle comes down.
-    const base = [Math.min(radius * 0.82, width / 2 - 34), radius - Math.max(28, radius * 0.09)];
+    const base = [Math.min(radius * 0.82, width / 2 - 36), radius * 0.83];
     const across = Math.min(radius * 0.66, width / 2 - 48);
-    const down = [across, Math.max(radius * 0.3, Math.sqrt((radius * 0.62) ** 2 - across ** 2) || 0)];
-    const size = Math.max(0.6, Math.min(1.25, radius / 380));
-    const [dx, dy] = [base[0] - down[0], base[1] - down[1]];
+    const [dx, dy] = [base[0] - across, base[1] - radius * 0.26];
+    const size = Math.hypot(dx, dy) / 300; // the arm is drawn 300 long
     needle.style.left = `${width / 2 + base[0]}px`;
     needle.style.top = `${radius - base[1]}px`;
-    needle.style.setProperty('--arm', `${Math.hypot(dx, dy)}px`);
     const angle = (Math.atan2(dx, dy) * 180) / Math.PI;
     needle.style.setProperty('--angle', `${angle}deg`);
     // Off the record where there's room beside it. On a phone that would be off the screen.
-    needle.style.setProperty('--rest', `${width / 2 > radius * 1.1 ? -18 : angle - 16}deg`);
+    const room = width / 2 > radius * 1.15;
+    needle.style.setProperty('--rest', `${room ? -18 : angle - 16}deg`);
+    needle.classList.toggle('roomy', room);
     needle.style.setProperty('--size', size);
     // How wide the words on a record can be and stay clear of it.
-    area().style.setProperty('--clear', `${2 * (across - 14 * size)}px`);
+    area().style.setProperty('--clear', `${2 * (across - 24 * size)}px`);
   }
 
   const mediumOfSheet = (made) => made.disc.dataset.medium;
@@ -2311,7 +2310,7 @@
   // A CD's small case opens as it arrives, its disc comes out and is gone, since it's the big one now, and
   // the case shuts. That goes on after the big disc has landed, slowly enough to see. The lid stops short of
   // the box's edge and of the buttons.
-  const CASE_MS = 1900;
+  const CASE_MS = 1500;
 
   function openCase({ lid, inside }, ms) {
     if (!lid) return;

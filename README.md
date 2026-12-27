@@ -44,9 +44,9 @@ The wishlist, Random and Stats have chips at the top instead: **All**, **Vinyl**
 
 On CD and cassette, search looks up that format's releases, the page and edit screen say "edition" where a record's say "pressing", and there is no vinyl color.
 
-A cassette shows in its case, a tall box with a hinge down the side. The album's cover is the card inside, with the title and artist on a band below it in the cover's color. On its page the tape slides out of the case and its reels turn. On Random the tape drops into a pocket player that fills the lower half of the screen, with its title and artist on the label in the window. The app draws the tape and the player itself, so there are no photos of real ones. If your device is set to reduce motion, nothing slides or turns.
+A cassette shows in its case, a tall box with a hinge down the side. The album's cover is the card inside, with the title and artist on a band below it in the cover's color. On its page the tape slides out of the case and its reels turn. On Random the tape drops into a pocket player that fills the lower half of the screen, with its title and artist on the label in the window. The player is drawn after the first pocket ones of 1979: blue and silver metal, with an orange button and two headphone jacks. The app draws it and the tape itself, so there are no photos of real ones. If your device is set to reduce motion, nothing slides or turns.
 
-CDs show in a clear jewel case. On a CD's page the case opens, the disc slides out and keeps turning, and the case closes behind it, in 1.7 seconds. On Random, a small case opens in the box as the big disc lands, its own disc drops out of it, and it closes, in about two seconds. You can pick another before it's done. If your device is set to reduce motion, the case goes straight to that last picture and the disc stays still.
+CDs show in a clear jewel case. On a CD's page the case opens, the disc slides out and keeps turning, and the case closes behind it, in 1.7 seconds. On Random, a small case opens in the box as the big disc lands, its own disc drops out of it, and it closes, in about a second and a half. You can pick another before it's done. If your device is set to reduce motion, the case goes straight to that last picture and the disc stays still.
 
 The disc is a photo of the real one when the Cover Art Archive has one, and plain silver when it doesn't. Your edition's photo comes first. Without one, the app uses another CD edition of the album, since they nearly always share a design: the one closest in year and country, trying at most five. It cuts the disc out of the photo, and stays with silver when it can't tell where the disc is. The disc starts silver and the photo fades in. The app looks for a photo only when a CD is on Random or on its page, and keeps the answer on the device for four weeks, along with the page's details. It doesn't sync.
 
@@ -214,7 +214,7 @@ The panel above the collection lists the records the app couldn't match. They ha
 
 The chips choose the format. The box under them has the artist filter, the pick's cover, **Pick another** and **Details**. Under it, the top half of a big record fills the rest of the screen and turns once every 10 seconds, with the title, artist, year and format on it. The record has its pressing's vinyl color, or the one you chose, and its label shows the album's cover. A CD is a big silver disc, with a photo of the real one when there is one, and a cassette is a tape in a player, with turning reels. Before the first pick the record is plain and still.
 
-A record has a needle beside it. Its arm comes down on the record once it has landed, lifts off to the side while you swipe or pick another, and goes away for a CD or a cassette.
+A record has a needle beside it, on an S-shaped arm like a direct-drive turntable's. The arm comes down on the record once it has landed, lifts off to the side while you swipe or pick another, and goes away for a CD or a cassette.
 
 There are three ways to pick another:
 
@@ -326,7 +326,8 @@ index.html            page markup for every view
 css/styles.css        styles, light and dark
 js/vinyl.js           a disc's look: vinyl color from pressing notes, the label from a disc photo
 js/cd.js              a CD's case, and how it opens
-js/cassette.js        a cassette's case, its tape and the player on Random
+js/cassette.js        a cassette's case and its tape
+js/players.js         the pocket player and the needle on Random
 js/random.js          choosing the next random pick, going back, and how records roll and follow a finger
 js/store.js           records, backups, caching, and the matching logic
 js/stats.js           groups the collection by genre, artist or decade for the Stats tab

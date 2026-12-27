@@ -4703,7 +4703,7 @@ test('a CD on Random opens its small case in place, clear of the buttons, and it
       });
       let widest = 0;
       const [slot, button] = [await boxOf(page, '#pick-cover'), await boxOf(page, '#spin-btn')];
-      for (let ms = 600; ms <= 2500; ms += 100) {
+      for (let ms = 600; ms <= 2100; ms += 100) {
         await page.evaluate((time) => window.opening.forEach((animation) => { animation.currentTime = time; }), ms);
         const [lid, tray] = [await boxOf(page, `${PICKED} .cd-face`), await boxOf(page, `${PICKED} .cd-tray`)];
         if (ms >= 800) assert.ok(lid.left >= slot.left - 6, `the lid stays in its place ${ms} ms in at ${width}px`);
@@ -4717,7 +4717,7 @@ test('a CD on Random opens its small case in place, clear of the buttons, and it
         const style = getComputedStyle(document.querySelector('#pick-cover [data-pick="now"] .pick-inside'));
         return { down: new DOMMatrix(style.transform).f, seen: Number(style.opacity) };
       }, time);
-      const [landed, late] = [await small(1500), await small(2000)];
+      const [landed, late] = [await small(1350), await small(1700)];
       assert.ok(landed.down > 10 && landed.seen === 1, JSON.stringify(landed));
       assert.equal(late.seen, 0);
     }
