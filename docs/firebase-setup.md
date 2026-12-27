@@ -62,8 +62,8 @@ The web config is public by design. Anyone who opens your site can read these va
 
 ## 6. Sign in and copy your account id
 
-1. Open your site. A cloud button now shows at the top right, next to the tabs. On a phone it's next to the name, Alexandria.
-2. Tap the cloud button, then **Sign in with Google**, and choose your account.
+1. Open your site. Tap the three dots at the top right for the menu, which now has **Sync**.
+2. Tap **Sync**, then **Sign in with Google**, and choose your account.
 3. The window says "Firebase didn't allow that." Until you publish the rules in step 7, that message is expected.
 4. Open **Setting up this site?** and click **Copy**. That's your account id.
 
@@ -81,7 +81,7 @@ Keep the filled-in rules in the console only. Don't commit them, because the rep
 
 ## 8. Check that you're the owner, and sync your devices
 
-1. In the app, tap the cloud button, then **Sign out** and **Sign in with Google** again. The window now says "Synced just now." Under it are **Requests** and **People who sync**, which only you see.
+1. In the app, tap **Sync** in the menu, then **Sign out** and **Sign in with Google** again. The window now says "Synced just now." Under it are **Requests** and **People who sync**, which only you see.
 2. On your other device, open the site and sign in with the same Google account. Signing in syncs right away, so the device gets your collection, and its own records go up to Firebase.
 3. If the first device is still open, it gets the other device's records within a second or two, with no tap.
 
@@ -115,19 +115,19 @@ If the listener fails for another reason, the app doesn't start it again in a lo
 
 Nothing syncs while the device is offline. Changes wait on the device and go up once it's back online. When a sync fails, the app tries again after 15 seconds, then 1, 5, 15 and 30 minutes, and changes from other devices don't cut that wait short. When the day's free reads run out, it stops syncing on its own until you tap **Sync now**. **Sync now** still works at any time. Signing out stops syncing and keeps the records on that device.
 
-The cloud button shows how sync is doing without opening it. A green dot means synced, a blinking blue dot means it's working, and a red dot means something went wrong. A blue ring means changes are waiting to sync, or, for a friend, that they're waiting for your approval. No dot means signed out or offline, and the button's label says which. A number on the button is how many requests are waiting for you. The app checks for new requests when the page opens and each time you tap **Sync now**.
+The dot on the menu button shows how sync is doing without opening it. A green dot means synced, a blinking blue dot means it's working, and a red dot means something went wrong. A blue ring means changes are waiting to sync, or, for a friend, that they're waiting for your approval. No dot means signed out or offline, and the button's label says which. A number on the button is how many requests are waiting for you. The app checks for new requests when the page opens and each time you tap **Sync now**.
 
 ## 9. A friend's first request
 
 What your friend does:
 
-1. They open your site, tap the cloud button, and tap **Sign in with Google**.
+1. They open your site, tap **Sync** in the menu, and tap **Sign in with Google**.
 2. They tap **Request access**. The window tells them first that asking shares their name and email with you, and that their collection is kept in your Firebase project.
 3. The window says they're waiting for you to approve. They can tap **Withdraw request** to take it back, with their name and email, until you decide.
 
 What you do:
 
-1. Open the site. The cloud button shows **1**.
+1. Open the site. The menu button shows **1**.
 2. Tap it. Under **Requests**, you see your friend's name and email. Google provides both, and the rules check that they belong to the account that asked, so nobody can ask under someone else's name.
 3. Tap **Approve**, or tap **Deny** and then **Deny** again to confirm.
 
@@ -137,10 +137,10 @@ Then your friend taps **Check again**. Once you've approved, their collection sy
 
 You can stop all syncing for a while, for example while you sort out a problem or keep an eye on the day's reads.
 
-1. Tap the cloud button.
+1. Tap **Sync** in the menu.
 2. Turn on **Pause sync for everyone**. Only you see the switch.
 
-While sync is paused, nobody syncs, you included. Each app stops reading and writing its collection in Firebase and stops listening for changes. People can still add, edit and remove records, which stay on their devices. Their window says "Sync is paused by the owner. Your records are saved on this device and will sync when it resumes." Their cloud button shows a grey dot, and its label says sync is paused. Approving, denying and removing people still works.
+While sync is paused, nobody syncs, you included. Each app stops reading and writing its collection in Firebase and stops listening for changes. People can still add, edit and remove records, which stay on their devices. Their window says "Sync is paused by the owner. Your records are saved on this device and will sync when it resumes." Their menu button shows a grey dot, and its label says sync is paused. Approving, denying and removing people still works.
 
 To resume, turn the switch off. Every app that is open syncs within a second or two, and the changes made while paused go up and merge as usual. An app that was closed syncs when it opens.
 
@@ -158,7 +158,7 @@ The switch needs the rules from this version of `firestore.rules`. Until you pub
 4. Replace everything in the editor with what you copied.
 5. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, the one under **Setting up this site?** in the app, and keep the quotes around it.
 6. Click **Publish**.
-7. In the app, tap the cloud button, turn **Pause sync for everyone** on, check that the window says sync is paused, and turn it off again.
+7. In the app, tap **Sync** in the menu, turn **Pause sync for everyone** on, check that the window says sync is paused, and turn it off again.
 
 Keep the filled-in rules in the console only. Don't commit them.
 
@@ -172,7 +172,7 @@ Keep the filled-in rules in the console only. Don't commit them.
 4. Replace everything in the editor with what you copied.
 5. Find `PASTE_YOUR_ACCOUNT_ID_HERE`. It appears once, in `isOwner()`. Replace it with your account id, and keep the quotes around it. The rules you are replacing have it in the same place, so copy it from there first.
 6. Click **Publish**.
-7. In the app, open **Share** and tap **Try again**, or reload the page.
+7. In the app, open **Share my lists** in the menu and tap **Try again**, or reload the page.
 
 Keep the filled-in rules in the console only. Don't commit them.
 
@@ -180,7 +180,7 @@ A link opens a separate copy, so nobody gets to read a synced collection. The pe
 
 ## Remove someone's access
 
-Tap the cloud button. Under **People who sync**, tap **Remove access** next to the person, then **Remove access** again to confirm. Their next sync stops, and the records on their devices stay there. Their copy in Firebase stays too, and only the Firebase console can delete it, under `users/<their account id>/`.
+Tap **Sync** in the menu. Under **People who sync**, tap **Remove access** next to the person, then **Remove access** again to confirm. Their next sync stops, and the records on their devices stay there. Their copy in Firebase stays too, and only the Firebase console can delete it, under `users/<their account id>/`.
 
 Denying and removing can't be undone in the app. The rules don't let a denied person ask again, so a stranger you turned away can't keep asking. To let someone back in, open **Firestore** in the console, open the `access` collection, and delete their document. They can then ask again, and you approve them as before.
 
@@ -245,7 +245,7 @@ The `apiKey` in `js/sync-config.js` is public by design, and the access rules ar
 8. If you run the app with `npm start`, also add `localhost` and `localhost/*`. Without them, sync stops working there.
 9. Check that the list has all the addresses, then click **Save**. You return to the list of keys.
 
-To test it, open your site, tap the cloud button, tap **Sign out**, then **Sign in with Google**, then **Sync now**. The window should say "Synced just now." If it doesn't, check the addresses for typing mistakes, wait a little and try again.
+To test it, open your site, tap **Sync** in the menu, tap **Sign out**, then **Sign in with Google**, then **Sync now**. The window should say "Synced just now." If it doesn't, check the addresses for typing mistakes, wait a little and try again.
 
 To undo it, open the key again, set **Application restrictions** to **None**, and click **Save**. If sync still fails, wait a little and try again. Records stay on each device in the meantime.
 
@@ -278,7 +278,7 @@ Until you publish, syncs fail with "Firebase didn't allow that." A device that s
 
 ## Turn sync off
 
-To run the app only on each device, with nothing loaded from Firebase, open `js/sync-config.js`, change `enabled: true` to `enabled: false`, then commit and push. The cloud button goes away for everyone, and every record stays on the device it's on. To turn sync back on, change it back to `true`. Your Firebase project and its copies stay as they were, so the next sync merges each device with them again.
+To run the app only on each device, with nothing loaded from Firebase, open `js/sync-config.js`, change `enabled: true` to `enabled: false`, then commit and push. **Sync** leaves the menu for everyone, and every record stays on the device it's on. To turn sync back on, change it back to `true`. Your Firebase project and its copies stay as they were, so the next sync merges each device with them again.
 
 ## Fix a sync message
 

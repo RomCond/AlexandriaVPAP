@@ -13,14 +13,14 @@
   const KEYS = {
     records: 'alexandria.records.v1',
     wishlist: 'alexandria.wishlist.v1',
-    confirmed: 'alexandria.confirmed.v2', // releases you've confirmed came out on vinyl or CD, and when (v2: with times)
+    confirmed: 'alexandria.confirmed.v2', // releases you've confirmed came out on vinyl, CD or cassette, and when (v2: with times)
     deleted: 'alexandria.deleted.v1', // what you deleted and when, so syncing another device's copy doesn't bring it back
-    discographies: 'alexandria.discographies.v7', // v7: which releases came out on CD, beside vinyl
+    discographies: 'alexandria.discographies.v8', // v8: which releases came out on cassette, beside vinyl and CD
     details: 'alexandria.details.v1', // what the record page shows from MusicBrainz and the Cover Art Archive, by release
     prefs: 'alexandria.prefs.v1',
   };
   // Discography caches nothing reads anymore, which createStore deletes.
-  const OLD_DISCOGRAPHIES = ['alexandria.discographies.v6'];
+  const OLD_DISCOGRAPHIES = ['alexandria.discographies.v6', 'alexandria.discographies.v7'];
   // Keys saved before the app was called Alexandria. createStore moves each renamed one to its
   // current key and deletes the rest. These are the only places the old names may appear.
   const PRE_ALEXANDRIA_KEYS = {
@@ -43,11 +43,13 @@
   const FORMATS = {
     vinyl: ['LP', 'Double LP', 'EP', '45', '10"', '12" single', 'Box set', 'Other'],
     cd: ['CD', 'Double CD', 'CD single', 'CD box set'],
+    cassette: ['Cassette', 'Double cassette', 'Cassette single'],
   };
   const MEDIA = Object.keys(FORMATS);
-  // A record's format decides its medium. Anything that isn't a CD format counts as vinyl, including
-  // formats from earlier versions, like Cassette.
-  const mediumOf = (record) => (FORMATS.cd.includes(record.format) ? 'cd' : 'vinyl');
+  // A record's format decides its medium. A format the app doesn't know counts as vinyl.
+  const mediumOf = (record) => MEDIA.find((medium) => FORMATS[medium].includes(record.format)) || 'vinyl';
+  // How a message names each medium, as in "on CD".
+  const MEDIUM_NAMES = { vinyl: 'vinyl', cd: 'CD', cassette: 'cassette' };
   // 45s (7") and 10" records are only offered when the person turns them on.
   const SMALL_FORMATS = ['45', '10"'];
   // Owning a record in one of these formats shows its release came out on that medium ("Other" might not be vinyl).
@@ -379,29 +381,36 @@
   const spreadNewer = ({ newer, ...record }) => (newer ? { ...record, ...newer } : record);
 
   /*
-   * Versions from before CDs keep one copy per album whatever its format. A tab still running one, in
-   * this browser or on another device, would drop the CD of an album you also have on vinyl, or the
-   * other way round, and take it out of storage and Firebase. So a CD is saved and synced with a mark
-   * on its title and release group, which those versions read as another album and leave alone. The
-   * no-break space tells the mark from a title you typed. It also sorts the marked copy as the newer
-   * one when an old version holds the same CD without it (see mergeEntries), so the two settle.
+   * Versions from before CDs keep one copy per album whatever its format, and versions from before
+   * cassettes take a cassette for vinyl. A tab still running one, in this browser or on another
+   * device, would drop the CD of an album you also have on vinyl, or the other way round, and take it
+   * out of storage and Firebase. So a CD or a cassette is saved and synced with a mark on its title
+   * and release group, which those versions read as another album and leave alone. The no-break space
+   * tells the mark from a title you typed. It also sorts the marked copy as the newer one when an old
+   * version holds the same record without it (see mergeEntries), so the two settle.
    */
-  const CD_TITLE = '\u00a0(CD)';
-  const CD_GROUP = 'cd:';
-  const packRecord = (record) => spreadNewer(mediumOf(record) === 'cd'
-    ? { ...record, title: record.title + CD_TITLE, releaseGroupId: record.releaseGroupId && CD_GROUP + record.releaseGroupId }
-    : record);
+  const MARKS = {
+    cd: { title: '\u00a0(CD)', group: 'cd:' },
+    cassette: { title: '\u00a0(Cassette)', group: 'cassette:' },
+  };
+  function packRecord(record) {
+    const mark = MARKS[mediumOf(record)];
+    return spreadNewer(mark
+      ? { ...record, title: record.title + mark.title, releaseGroupId: record.releaseGroupId && mark.group + record.releaseGroupId }
+      : record);
+  }
 
   function unpackRecord(input) {
     const saved = gatherNewer(input);
     const { title, releaseGroupId } = saved;
-    const marked = typeof title === 'string' && title.endsWith(CD_TITLE);
-    const linked = typeof releaseGroupId === 'string' && releaseGroupId.startsWith(CD_GROUP);
+    const marks = Object.values(MARKS);
+    const marked = typeof title === 'string' && marks.find((mark) => title.endsWith(mark.title));
+    const linked = typeof releaseGroupId === 'string' && marks.find((mark) => releaseGroupId.startsWith(mark.group));
     if (!marked && !linked) return saved;
     return {
       ...saved,
-      title: marked ? title.slice(0, -CD_TITLE.length) : title,
-      releaseGroupId: linked ? releaseGroupId.slice(CD_GROUP.length) : releaseGroupId,
+      title: marked ? title.slice(0, -marked.title.length) : title,
+      releaseGroupId: linked ? releaseGroupId.slice(linked.group.length) : releaseGroupId,
     };
   }
 
@@ -439,7 +448,7 @@
     return ['album', 'ep', 'single'].includes(primary) ? primary : 'other';
   }
 
-  const SINGLE_FORMATS = ['45', '12" single', 'CD single'];
+  const SINGLE_FORMATS = ['45', '12" single', 'CD single', 'Cassette single'];
   const CATEGORY_RANK = { album: 0, ep: 1, single: 2, live: 3, compilation: 4, other: 5 };
 
   // When a title matches more than one release group (an album and its title single),
@@ -454,9 +463,9 @@
   const DELUXE_WORDS = /\b(deluxe|expanded)\b/i;
 
   // What a confirmation is about: a release group, plus ":deluxe" for its deluxe edition, plus ":cd"
-  // for a confirmation that it came out on CD. Matches the keys of compareDiscography's lines.
+  // or ":cassette" for a confirmation that it came out on one. Matches the keys of compareDiscography's lines.
   function releaseKey(releaseGroupId, deluxe, medium) {
-    return releaseGroupId ? `${releaseGroupId}${deluxe ? ':deluxe' : ''}${medium === 'cd' ? ':cd' : ''}` : null;
+    return releaseGroupId ? `${releaseGroupId}${deluxe ? ':deluxe' : ''}${medium && medium !== 'vinyl' ? `:${medium}` : ''}` : null;
   }
 
   // You keep one copy of each album on each medium: the same release group, or the same artist and
@@ -564,6 +573,8 @@
   function formatFromNote(note, medium) {
     if (medium === 'cd' && /\bsingle\b/i.test(note)) return 'CD single';
     if (medium === 'cd' && /\bbox\b/i.test(note)) return 'CD box set';
+    if (medium === 'cassette' && /\bsingle\b/i.test(note)) return 'Cassette single';
+    if (medium === 'cassette' && /\bbox\b/i.test(note)) return 'Cassette';
     if (/\b45\b|\bsingle\b|7"/i.test(note)) return '45';
     if (/10"/.test(note)) return '10"';
     if (/\bbox\b/i.test(note)) return 'Box set';
@@ -578,7 +589,7 @@
    * One record from an import, or null without an artist and a title. Brackets at the end of a title
    * become notes, like "(Signed)" or "(I have 2)", except deluxe or expanded editions, which stay in
    * the title; "(Single)" or "(45)" also makes it a 45 unless a format is given. "(Single)" is a CD
-   * single when `medium`, what the rest of the import is added as, is 'cd'.
+   * or cassette single when `medium`, what the rest of the import is added as, is one of those.
    */
   function readEntry({ artist, title, year = null, format = null, notes = [], medium }) {
     const name = String(artist || '').trim();
@@ -658,6 +669,11 @@
       ['Double CD', /\b2\s*x?\s*(?:sa|hd)?cd|\bdouble\b/i],
       ['CD single', /\bsingle\b|\bmaxi\b/i],
       ['CD', /./],
+    ],
+    cassette: [
+      ['Cassette single', /\bsingle\b|\bmaxi\b/i],
+      ['Double cassette', /\b2\s*x?\s*cass|\bdouble\b/i],
+      ['Cassette', /./],
     ],
   };
   const formatFromColumn = (value, medium) => (COLUMN_FORMATS[medium].find(([, pattern]) => pattern.test(value)) || [null])[0];
@@ -755,7 +771,7 @@
     return rows;
   }
 
-  // The medium a format column names, or 'cassette', or null when it names none. "2xLP + CD" is
+  // The medium a format column names, or null when it names none. "2xLP + CD" is
   // vinyl, and "CD + Cassette" a CD.
   const COLUMN_MEDIA = [
     ['vinyl', /\b(?:\d*x?lp|vinyl|45|33)\b|\d+"|\d+ ?inch/i],
@@ -769,8 +785,8 @@
   /*
    * Reads a spreadsheet's rows of cells whose first row names the columns, or returns null when that
    * row names no artist and title column. Returns { app, columns: [name], ignored: [name], items,
-   * unreadable: [row], cassettes: [row], merged }, where app names the app that exported it, if known,
-   * columns are the ones read, ignored are the rest, and cassettes are rows left out.
+   * unreadable: [row], merged }, where app names the app that exported it, if known, columns are the
+   * ones read, and ignored are the rest.
    */
   function readTable(rows, medium) {
     const [head, ...body] = rows.filter((cells) => cells.some((cell) => cell.trim()));
@@ -784,14 +800,9 @@
     };
     const entries = [];
     const unreadable = [];
-    const cassettes = [];
     for (const cells of body) {
       const format = cell(cells, 'format');
       const named = columnMedium(format);
-      if (named === 'cassette') {
-        cassettes.push(rowText(cells));
-        continue;
-      }
       const entry = readEntry({
         artist: layout.artist(cell(cells, 'artist')),
         title: cell(cells, 'title'),
@@ -810,7 +821,6 @@
       ignored: head.filter((name, index) => name.trim() && !used.includes(index)).map((name) => name.trim()),
       ...foldRepeats(entries, medium),
       unreadable,
-      cassettes,
     };
   }
 
@@ -873,7 +883,7 @@
   /*
    * Reads pasted text or what fileContent read from a file, whichever kind it is:
    *   { kind: 'backup', records, wishlist, vinylConfirmed }                          an Alexandria backup, for importBackup
-   *   { kind: 'table', app, columns, ignored, items, unreadable, cassettes, merged } a spreadsheet whose first row names the columns
+   *   { kind: 'table', app, columns, ignored, items, unreadable, merged } a spreadsheet whose first row names the columns
    *   { kind: 'list', items, unreadable, merged }                                    one "Artist - Title" per line
    * Items are { artist, title, year, format, notes }. A null format means the import didn't name one,
    * and it counts as `medium`, the medium the import adds such records as.
@@ -1347,7 +1357,7 @@
         return wish;
       },
 
-      // ----- Confirmations: releases MusicBrainz doesn't list on vinyl or CD, but you know came out on it -----
+      // ----- Confirmations: releases MusicBrainz doesn't list on a medium, but you know came out on it -----
 
       // Whether you've confirmed it, or own it on that medium.
       isConfirmed(key) {
@@ -1386,10 +1396,10 @@
         if (index < 0) throw new Error('That record no longer exists.');
         const before = records[index];
         const next = cleanRecord({ ...before, ...patch, id, addedAt: before.addedAt });
-        // Moving a record to the other medium must not leave two copies there, since a sync keeps one.
+        // Moving a record to another medium must not leave two copies there, since a sync keeps one.
         const moved = mediumOf(next) !== mediumOf(before);
         const copy = moved && records.find((record) => record.id !== id && sameAlbum(record, next));
-        if (copy) throw new Error(`"${copy.title}" is already in your collection on ${mediumOf(next) === 'cd' ? 'CD' : 'vinyl'}.`);
+        if (copy) throw new Error(`"${copy.title}" is already in your collection on ${MEDIUM_NAMES[mediumOf(next)]}.`);
         // A different artist name means the old MusicBrainz artist link no longer applies,
         // unless the change comes with a new one.
         if (!('artistId' in patch) && normArtist(next.artist) !== normArtist(before.artist)) next.artistId = null;
@@ -1698,6 +1708,7 @@
     KEYS,
     FORMATS,
     MEDIA,
+    MEDIUM_NAMES,
     mediumOf,
     SMALL_FORMATS,
     CATEGORIES,
