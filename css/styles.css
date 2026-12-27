@@ -36,6 +36,14 @@
   --logo-record: #1a1f2c;
   --logo-groove: #2c3244;
   --logo-blue: #5b85ff;
+  /* The player and the needle on Random: the light on their case, the player's keys, their light metal and its
+     edge, and their dark parts and the lines on them. */
+  --gear-shine: 1;
+  --gear-key: #d3daea;
+  --gear: #eef1f9;
+  --gear-edge: #b9c2d8;
+  --gear-dark: #232a3c;
+  --gear-groove: #4b5677;
   /* Links and small actions on the record page: the accent, and the pastel blue in dark mode. */
   --accent-text: #1f4dff;
   /* The Stats chart: six colors in a fixed order, checked for color blindness, and a grey for the rest. */
@@ -81,6 +89,12 @@
     --logo-record: #141927;
     --logo-groove: #262e45;
     --logo-blue: #6e92ff;
+    --gear-shine: 0.12;
+    --gear-key: #39425c;
+    --gear: #c3cbe0;
+    --gear-edge: #7f8aa8;
+    --gear-dark: #242c42;
+    --gear-groove: #4d5980;
     --accent-text: #9cb5ff;
     --chart-1: #338ced;
     --chart-2: #e76624;
@@ -3226,15 +3240,46 @@ button.swatch.auto:hover { background: var(--surface-2); }
 .player[hidden] { display: none; }
 .player svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .player.back { z-index: 0; }
-.player.back { filter: drop-shadow(0 12px 14px rgb(15 20 50 / 0.35)); }
+.player.back { filter: drop-shadow(0 8px 14px rgb(15 20 50 / 0.16)); }
 .player.front { z-index: 3; }
 .player-key { transition: transform 0.12s; }
-.player-light { fill: #6b2020; }
 .playing .player-key.play { transform: translateY(-9px); }
-.playing .player-light { fill: #ff4a3d; filter: drop-shadow(0 0 4px #ff4a3d); }
-.player-print { fill: #333a4a; font: 600 6.2px var(--font-body, sans-serif); letter-spacing: 0.06em; }
-.player-print.on-blue { fill: #dfe8fb; font-size: 7px; letter-spacing: 0.14em; }
-.player-name { fill: #f2f5fb; font: 700 11px var(--font-heading); letter-spacing: 0.2em; }
+.player-sign { fill: var(--muted); }
+.player-sign.play { transition: fill 0.2s; }
+.playing .player-sign.play { fill: var(--accent); }
+.player-name { fill: #fff; font: 600 11px var(--font-heading); letter-spacing: 0.1em; }
+.player-kind { fill: #fff; font: 600 7px var(--font-body); letter-spacing: 0.14em; opacity: 0.75; }
+.player-shine { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; opacity: var(--gear-shine); }
+.player-shine.on-door { opacity: 0.35; }
+.player-shine.warm { opacity: 0.5; }
+.player-rim { fill: none; stroke: #fff; stroke-width: 1; opacity: 0.25; }
+.player-light { fill: #fff; opacity: 0.3; transition: opacity 0.2s; }
+.playing .player-light { opacity: 1; }
+.player-window { fill: none; stroke: var(--gear-dark); stroke-width: 6; }
+
+/* The parts of the player and the needle (js/players.js), in the site's colors like the logo. */
+.gear-case { fill: url(#player-case); stroke: var(--line); stroke-width: 1.5; }
+.gear-back { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
+.gear-door { fill: url(#player-door); }
+.gear-top { stop-color: var(--surface); }
+.gear-bottom { stop-color: var(--surface-2); }
+.door-top { stop-color: color-mix(in oklab, var(--accent) 88%, var(--gear-dark)); }
+.door-bottom { stop-color: color-mix(in oklab, var(--accent) 62%, var(--gear-dark)); }
+.gear-key { fill: var(--gear-key); stroke: color-mix(in oklab, var(--gear-key) 80%, var(--gear-edge)); stroke-width: 1.5; }
+.gear-seam { fill: none; stroke: var(--gear-edge); stroke-width: 1.5; stroke-linecap: round; }
+.gear-hole { fill: var(--gear-dark); }
+.gear-dots { fill: var(--gear-edge); }
+.gear-warm { fill: var(--chart-2); }
+.gear-groove { fill: none; stroke: var(--gear-edge); stroke-opacity: 0.55; stroke-width: 5; stroke-linecap: round; }
+.gear-knob { fill: var(--accent); }
+.gear-dark { fill: var(--gear-dark); stroke: var(--gear-groove); stroke-width: 1.5; }
+.gear-line { fill: none; stroke: var(--gear-groove); stroke-width: 1.5; stroke-linecap: round; }
+.gear-blue { fill: var(--logo-blue); }
+.gear-metal { fill: var(--gear); stroke: var(--gear-edge); stroke-width: 1.5; }
+.gear-tube { fill: none; stroke: var(--gear); stroke-width: 7; }
+.gear-tube.edge { stroke: var(--gear-edge); stroke-width: 10; }
+.gear-shine { fill: none; stroke: #fff; stroke-width: 2; opacity: 0.7; transform: translateX(-1.2px); }
+.gear-lift, .gear-prongs { fill: none; stroke: var(--gear-edge); stroke-width: 3; stroke-linecap: round; }
 
 .big-disc .tape {
   position: absolute;
@@ -3266,7 +3311,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
 
 .needle-base {
   inset: calc(-50px * var(--size));
-  filter: drop-shadow(0 3px 5px rgb(8 11 24 / 0.4));
+  filter: drop-shadow(0 3px 6px rgb(15 20 50 / 0.22));
 }
 
 /* What the arm rests on, where there's room for it beside the record. */
@@ -3287,7 +3332,7 @@ button.swatch.auto:hover { background: var(--surface-2); }
   left: calc(-60px * var(--size));
   width: calc(120px * var(--size));
   height: calc(400px * var(--size));
-  filter: drop-shadow(4px 6px 4px rgb(8 11 24 / 0.45));
+  filter: drop-shadow(3px 5px 5px rgb(15 20 50 / 0.3));
   transform: rotate(var(--rest));
   transform-origin: 50% calc(90px * var(--size));
   transition: transform 0.35s ease-in-out;
